@@ -10,15 +10,15 @@ import OfficialPrintSheet from '@/Components/OfficialPrintSheet';
 import { numberToWordsFR } from '@/lib/numberToWords';
 import { openPrintPreview } from '@/lib/printPreview';
 import type { RequisitionSuivi } from '@/types/requisitionsList';
-import { 
-    Search, 
-    Printer, 
-    Download, 
-    CheckCircle2, 
-    AlertCircle, 
-    ShieldCheck, 
-    Ban, 
-    Lock, 
+import {
+    Search,
+    Printer,
+    Download,
+    CheckCircle2,
+    AlertCircle,
+    ShieldCheck,
+    Ban,
+    Lock,
     Eye,
     Filter,
     Activity,
@@ -26,7 +26,7 @@ import {
     FolderKanban,
     Building2,
     TrendingUp,
-    AlertTriangle
+    AlertTriangle,
 } from 'lucide-react';
 
 interface Justificatif {
@@ -64,7 +64,7 @@ interface RequisitionAdmin {
     observation: string | null;
     derniere_observation?: string | null;
     is_urgent?: boolean;
-    is_delayed?: boolean; // NOUVEAU: Pour la gestion des 48h
+    is_delayed?: boolean;
     statusCode: string;
     statusLabel: string;
     canDecide: boolean;
@@ -104,7 +104,8 @@ interface AdminStats {
     urgences_count: number;
     total_dossiers: number;
     validees_count: number;
-    renvoyees_finance_count: number;
+    renvoyees_pm_count?: number;
+    renvoyees_finance_count?: number;
     total_usd: number;
     total_fc: number;
     decaisse_usd: number;
@@ -121,25 +122,11 @@ interface ProjectStat {
     total_fc: number;
 }
 
-interface CaisseStat {
-    id: number | string;
-    name: string;
-    code?: string;
-    devise: string;
-    solde_actuel: number;
-    is_ouverte: boolean;
-    total_dossiers: number;
-    total_usd: number;
-    total_fc: number;
-    decaisse_usd: number;
-}
-
 interface Props extends PageProps {
     requisitions?: RequisitionAdmin[];
     historyRequisitions?: HistoryRequisition[];
     adminStats?: AdminStats;
     projectsStats?: ProjectStat[];
-    caissesStats?: CaisseStat[];
     isInterim?: boolean;
 }
 
@@ -151,25 +138,21 @@ export default function AdminManagerDashboard({
     historyRequisitions = [],
     adminStats,
     projectsStats = [],
-    caissesStats = [],
     isInterim = false,
 }: Props) {
     const { auth } = usePage<PageProps>().props;
     const user = auth.user;
 
     const [requisitions, setRequisitions] = useState<RequisitionAdmin[]>(initialRequisitions);
-    
-    // Filtres table à viser
+
     const [search, setSearch] = useState('');
     const [filterNature, setFilterNature] = useState<string>('All');
     const [filterUrgency, setFilterUrgency] = useState<string>('All');
     const [filterProject, setFilterProject] = useState<string>('All');
-    
-    // Filtres table historique
+
     const [historySearch, setHistorySearch] = useState('');
     const [historyStatusFilter, setHistoryStatusFilter] = useState<string>('All');
 
-    // Modales & États
     const [selected, setSelected] = useState<RequisitionAdmin | null>(null);
     const [historySelected, setHistorySelected] = useState<HistoryRequisition | null>(null);
     const [correcting, setCorrecting] = useState<RequisitionCorrectionData | null>(null);
@@ -177,34 +160,30 @@ export default function AdminManagerDashboard({
     const [rejectionReason, setRejectionReason] = useState('');
     const [observationApprobation, setObservationApprobation] = useState('');
 
-    // Impression / téléchargement
     const [printReq, setPrintReq] = useState<RequisitionAdmin | null>(null);
 
-    // Sécurité Visa
     const [passwordModalOpen, setPasswordModalOpen] = useState(false);
     const [passwordSaisi, setPasswordSaisi] = useState('');
     const [processing, setProcessing] = useState(false);
     const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-    // --- STATISTIQUES ---
     const stats = useMemo(() => {
         const pendingCount = requisitions.length;
         const urgentCount = requisitions.filter(r => r.is_urgent).length;
         const totalUSD = requisitions.filter(r => r.devise === 'USD').reduce((acc, r) => acc + r.montantTotal, 0);
         const totalFC = requisitions.filter(r => r.devise === 'FC' || (r.devise as string) === 'CDF').reduce((acc, r) => acc + r.montantTotal, 0);
-        
+
         return {
             pendingCount: adminStats?.en_attente_visa ?? pendingCount,
             urgentCount: adminStats?.urgences_count ?? urgentCount,
             totalDossiers: adminStats?.total_dossiers ?? historyRequisitions.length,
             valideesCount: adminStats?.validees_count ?? 0,
-            renvoyeesFinanceCount: adminStats?.renvoyees_finance_count ?? 0,
+            renvoyeesPmCount: adminStats?.renvoyees_pm_count ?? adminStats?.renvoyees_finance_count ?? 0,
             totalUSD: adminStats?.total_usd ?? totalUSD,
             totalFC: adminStats?.total_fc ?? totalFC,
         };
     }, [requisitions, adminStats, historyRequisitions]);
 
-    // Projets disponibles pour filtre
     const projectOptions = useMemo(() => {
         const set = new Set<string>();
         requisitions.forEach(r => { if (r.projet) set.add(r.projet); });
@@ -212,7 +191,6 @@ export default function AdminManagerDashboard({
         return Array.from(set).sort();
     }, [requisitions, projectsStats]);
 
-    // Filtrage des dossiers à viser
     const filteredRequisitions = useMemo(() => {
         const q = search.toLowerCase();
         return requisitions.filter(item => {
@@ -220,10 +198,10 @@ export default function AdminManagerDashboard({
                 item.projet.toLowerCase().includes(q) ||
                 item.initiateurNom.toLowerCase().includes(q) ||
                 (item.observation && item.observation.toLowerCase().includes(q));
-            
+
             const matchesNature = filterNature === 'All' || item.nature === filterNature;
-            const matchesUrgency = filterUrgency === 'All' || 
-                (filterUrgency === 'Urgent' && item.is_urgent) || 
+            const matchesUrgency = filterUrgency === 'All' ||
+                (filterUrgency === 'Urgent' && item.is_urgent) ||
                 (filterUrgency === 'Normal' && !item.is_urgent);
             const matchesProject = filterProject === 'All' || item.projet === filterProject;
 
@@ -231,18 +209,17 @@ export default function AdminManagerDashboard({
         });
     }, [requisitions, search, filterNature, filterUrgency, filterProject]);
 
-    // Filtrage de l'historique
     const filteredHistory = useMemo(() => {
         const q = historySearch.toLowerCase();
         return historyRequisitions.filter(item => {
             const matchesSearch = item.numero.toLowerCase().includes(q) ||
                 item.projet.toLowerCase().includes(q) ||
                 item.initiateurNom.toLowerCase().includes(q);
-            
+
             let matchesStatus = true;
             if (historyStatusFilter === 'Rejeté') matchesStatus = item.statusCode.startsWith('returned_') || item.statusCode === 'rejetee';
-            else if (historyStatusFilter === 'Décaissé') matchesStatus = item.statusCode === 'decaisse';
-            else if (historyStatusFilter === 'En cours') matchesStatus = !item.statusCode.startsWith('returned_') && item.statusCode !== 'decaisse';
+            else if (historyStatusFilter === 'Finalisé') matchesStatus = ['completed', 'decaisse', 'cloture'].includes(item.statusCode);
+            else if (historyStatusFilter === 'En cours') matchesStatus = !item.statusCode.startsWith('returned_') && !['completed', 'decaisse', 'cloture', 'rejetee'].includes(item.statusCode);
 
             return matchesSearch && matchesStatus;
         });
@@ -269,6 +246,7 @@ export default function AdminManagerDashboard({
             onFinish: () => setProcessing(false),
             onSuccess: () => {
                 const updatedId = selected.id;
+                const num = selected.numero;
                 setPasswordModalOpen(false);
                 setSelected(null);
                 setPasswordSaisi('');
@@ -278,16 +256,16 @@ export default function AdminManagerDashboard({
 
                 setToast({
                     type: 'success',
-                    message: `Visa PAM accordé avec succès sur ${selected.numero}. Transmis au service Finance.`
+                    message: `Visa PAM accordé avec succès sur ${num}. Transmis au service Finance.`,
                 });
                 setTimeout(() => setToast(null), 5000);
             },
             onError: (errors) => {
                 setToast({
                     type: 'error',
-                    message: errors.password || errors.pin || 'Erreur lors de la signature administrative.'
+                    message: errors.password || errors.pin || 'Erreur lors de la signature administrative.',
                 });
-            }
+            },
         });
     };
 
@@ -308,6 +286,7 @@ export default function AdminManagerDashboard({
             onFinish: () => setProcessing(false),
             onSuccess: () => {
                 const updatedId = selected.id;
+                const num = selected.numero;
                 setSelected(null);
                 setRejecting(false);
                 setRejectionReason('');
@@ -316,20 +295,19 @@ export default function AdminManagerDashboard({
 
                 setToast({
                     type: 'error',
-                    message: `Réquisition ${selected.numero} retournée au Chef de Projet pour arbitrage.`
+                    message: `Réquisition ${num} retournée au Chef de Projet pour arbitrage.`,
                 });
                 setTimeout(() => setToast(null), 5000);
             },
             onError: (errors) => {
                 setToast({
                     type: 'error',
-                    message: errors.motif_rejet || 'Erreur lors du rejet.'
+                    message: errors.motif_rejet || 'Erreur lors du rejet.',
                 });
-            }
+            },
         });
     };
 
-    // Impression
     const handlePrintPreview = (req: RequisitionAdmin) => {
         setPrintReq(req);
     };
@@ -384,14 +362,14 @@ export default function AdminManagerDashboard({
                 fileUrl: file.fileUrl,
             })),
         })),
-        signatures: [] as any, 
+        signatures: [] as any,
         initiateurNom: printReq.initiateurNom,
     } as unknown as RequisitionSuivi : null;
 
     return (
         <AppLayout>
             <Head title="Contrôle Administratif & PAM" />
-            
+
             <style>{`
                 #bon-pasteur-print-zone { display: none; }
                 @media print {
@@ -413,7 +391,6 @@ export default function AdminManagerDashboard({
             `}</style>
 
             <div className="space-y-6 no-print">
-                {/* BANNIÈRE SI INTÉRIM DIRECTION ACTIF */}
                 {isInterim && (
                     <div className="bg-amber-500/10 border border-amber-500/30 rounded p-4 flex items-center justify-between gap-4">
                         <div className="flex items-center gap-3">
@@ -425,7 +402,7 @@ export default function AdminManagerDashboard({
                                     Intérim Direction Générale Actif (Pour Ordre / P.O.)
                                 </h3>
                                 <p className="text-[11px] text-amber-800 mt-0.5">
-                                    Vous disposez des prérogatives officielles d'approbation finale des bons à payer pour la Direction Générale.
+                                    Vous disposez des prérogatives officielles d&apos;approbation finale pour la Direction Générale.
                                 </p>
                             </div>
                         </div>
@@ -438,7 +415,6 @@ export default function AdminManagerDashboard({
                     </div>
                 )}
 
-                {/* En-tête */}
                 <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E2E8F0] pb-4">
                     <div>
                         <nav className="text-[10px] font-bold uppercase tracking-widest text-[#B2BED6] mb-1.5 flex items-center gap-1.5">
@@ -448,7 +424,7 @@ export default function AdminManagerDashboard({
                             <span className="text-[#04326D]">PAM (Programme Administration Manager)</span>
                         </nav>
                         <h1 className="text-xl font-bold text-[#0B192C]">
-                            Supervision & Contrôle Administratif (PAM)
+                            Supervision &amp; Contrôle Administratif (PAM)
                         </h1>
                         <p className="text-[12px] text-gray-500 mt-1">
                             Manager Admin : <strong className="text-[#0B192C]">{user.name}</strong> • Examen administratif avant le contrôle financier.
@@ -456,7 +432,6 @@ export default function AdminManagerDashboard({
                     </div>
                 </header>
 
-                {/* 4 CARTES KPI STATISTIQUES */}
                 <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <div className="bg-white border border-[#B2BED6] rounded shadow-sm p-4 flex flex-col justify-between">
                         <div className="flex justify-between items-start">
@@ -489,7 +464,7 @@ export default function AdminManagerDashboard({
                             </div>
                         </div>
                         <div className="mt-3 text-[11px] text-gray-500 flex items-center justify-between">
-                            <span>Décaissements effectués :</span>
+                            <span>Dossiers finalisés (PR) :</span>
                             <span className="font-bold text-emerald-700">
                                 {money(adminStats?.decaisse_usd ?? 0, 'USD')}
                             </span>
@@ -529,7 +504,7 @@ export default function AdminManagerDashboard({
                         <div className="mt-3 text-[11px] text-gray-500 flex items-center justify-between">
                             <span>Renvoyés au Chef de Projet :</span>
                             <span className="font-bold text-red-600 bg-red-50 px-1.5 py-0.5 rounded border border-red-200">
-                                {stats.renvoyeesFinanceCount}
+                                {stats.renvoyeesPmCount}
                             </span>
                         </div>
                     </div>
@@ -558,7 +533,7 @@ export default function AdminManagerDashboard({
                         <div className="flex flex-wrap items-center gap-3">
                             <div className="flex items-center gap-1.5 bg-white border border-[#B2BED6] rounded px-2 py-1">
                                 <FolderKanban className="w-3.5 h-3.5 text-gray-400" />
-                                <select 
+                                <select
                                     value={filterProject}
                                     onChange={(e) => setFilterProject(e.target.value)}
                                     className="text-xs border-none bg-transparent focus:ring-0 py-0.5 pl-1 pr-6 cursor-pointer text-gray-700 font-medium"
@@ -571,7 +546,7 @@ export default function AdminManagerDashboard({
                             </div>
                             <div className="flex items-center gap-1.5 bg-white border border-[#B2BED6] rounded px-2 py-1">
                                 <Filter className="w-3.5 h-3.5 text-gray-400" />
-                                <select 
+                                <select
                                     value={filterNature}
                                     onChange={(e) => setFilterNature(e.target.value)}
                                     className="text-xs border-none bg-transparent focus:ring-0 py-0.5 pl-1 pr-6 cursor-pointer text-gray-700 font-medium"
@@ -583,14 +558,14 @@ export default function AdminManagerDashboard({
                             </div>
                             <div className="flex items-center gap-1.5 bg-white border border-[#B2BED6] rounded px-2 py-1">
                                 <AlertCircle className="w-3.5 h-3.5 text-gray-400" />
-                                <select 
+                                <select
                                     value={filterUrgency}
                                     onChange={(e) => setFilterUrgency(e.target.value)}
                                     className="text-xs border-none bg-transparent focus:ring-0 py-0.5 pl-1 pr-6 cursor-pointer text-gray-700 font-medium"
                                 >
                                     <option value="All">Toutes Urgences</option>
                                     <option value="Urgent">Urgents Uniquement</option>
-                                    <option value="Normal">Normals</option>
+                                    <option value="Normal">Normaux</option>
                                 </select>
                             </div>
                             <div className="relative">
@@ -700,7 +675,7 @@ export default function AdminManagerDashboard({
                                                             }}
                                                             className="px-2.5 py-1 bg-[#04326D] hover:bg-[#06428f] text-white rounded font-bold text-[11px] shadow-sm transition"
                                                         >
-                                                            Examiner & Viser
+                                                            Examiner &amp; Viser
                                                         </button>
                                                     )}
                                                     <div className="w-px h-4 bg-gray-300 mx-1"></div>
@@ -724,93 +699,49 @@ export default function AdminManagerDashboard({
                     </div>
                 </div>
 
-                {/* SYNTHÈSE COMPACTE : PROJETS ET CAISSES */}
-                {(projectsStats.length > 0 || caissesStats.length > 0) && (
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        <div className="bg-white border border-[#B2BED6] rounded shadow-sm overflow-hidden">
-                            <div className="p-3 border-b border-[#E2E8F0] bg-gray-50 flex justify-between items-center">
-                                <h3 className="text-xs font-bold text-[#0B192C] uppercase flex items-center gap-1.5">
-                                    <Building2 className="w-3.5 h-3.5 text-[#04326D]" />
-                                    Synthèse par Projet
-                                </h3>
-                                <span className="text-[10px] text-gray-500 font-semibold">{projectsStats.length} projets</span>
-                            </div>
-                            <div className="max-h-56 overflow-y-auto">
-                                <table className="w-full text-left text-xs">
-                                    <thead className="bg-[#0B192C] text-white text-[9px] uppercase font-bold sticky top-0">
-                                        <tr>
-                                            <th className="px-3 py-2">Projet</th>
-                                            <th className="px-3 py-2 text-center">Dossiers</th>
-                                            <th className="px-3 py-2 text-center">À Viser</th>
-                                            <th className="px-3 py-2 text-right">Total USD</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-gray-100 text-gray-700 text-[11px]">
-                                        {projectsStats.map((p) => (
-                                            <tr key={p.id} className="hover:bg-gray-50">
-                                                <td className="px-3 py-2 font-bold text-[#04326D] truncate max-w-[140px]" title={p.name}>
-                                                    {p.name}
-                                                </td>
-                                                <td className="px-3 py-2 text-center">{p.count}</td>
-                                                <td className="px-3 py-2 text-center">
-                                                    {p.en_attente_pam > 0 ? (
-                                                        <span className="bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded text-[10px] font-bold">
-                                                            {p.en_attente_pam}
-                                                        </span>
-                                                    ) : (
-                                                        <span className="text-gray-400">0</span>
-                                                    )}
-                                                </td>
-                                                <td className="px-3 py-2 text-right font-mono font-bold">{money(p.total_usd, 'USD')}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
+                {/* SYNTHÈSE COMPACTE PAR PROJET */}
+                {projectsStats.length > 0 && (
+                    <div className="bg-white border border-[#B2BED6] rounded shadow-sm overflow-hidden">
+                        <div className="p-3 border-b border-[#E2E8F0] bg-gray-50 flex justify-between items-center">
+                            <h3 className="text-xs font-bold text-[#0B192C] uppercase flex items-center gap-1.5">
+                                <Building2 className="w-3.5 h-3.5 text-[#04326D]" />
+                                Synthèse par Projet
+                            </h3>
+                            <span className="text-[10px] text-gray-500 font-semibold">{projectsStats.length} projets</span>
                         </div>
-
-                        <div className="bg-white border border-[#B2BED6] rounded shadow-sm overflow-hidden">
-                            <div className="p-3 border-b border-[#E2E8F0] bg-gray-50 flex justify-between items-center">
-                                <h3 className="text-xs font-bold text-[#0B192C] uppercase flex items-center gap-1.5">
-                                    <Wallet className="w-3.5 h-3.5 text-[#04326D]" />
-                                    Situation des Caisses
-                                </h3>
-                                <span className="text-[10px] text-gray-500 font-semibold">{caissesStats.length} caisses</span>
-                            </div>
-                            <div className="max-h-56 overflow-y-auto">
-                                <table className="w-full text-left text-xs">
-                                    <thead className="bg-[#0B192C] text-white text-[9px] uppercase font-bold sticky top-0">
-                                        <tr>
-                                            <th className="px-3 py-2">Caisse</th>
-                                            <th className="px-3 py-2 text-center">Statut</th>
-                                            <th className="px-3 py-2 text-right">Solde Actuel</th>
-                                            <th className="px-3 py-2 text-center">Dossiers</th>
+                        <div className="max-h-56 overflow-y-auto">
+                            <table className="w-full text-left text-xs">
+                                <thead className="bg-[#0B192C] text-white text-[9px] uppercase font-bold sticky top-0">
+                                    <tr>
+                                        <th className="px-3 py-2">Projet</th>
+                                        <th className="px-3 py-2 text-center">Dossiers</th>
+                                        <th className="px-3 py-2 text-center">À Viser</th>
+                                        <th className="px-3 py-2 text-right">Total USD</th>
+                                        <th className="px-3 py-2 text-right">Total FC</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-100 text-gray-700 text-[11px]">
+                                    {projectsStats.map((p) => (
+                                        <tr key={p.id} className="hover:bg-gray-50">
+                                            <td className="px-3 py-2 font-bold text-[#04326D] truncate max-w-[180px]" title={p.name}>
+                                                {p.name}
+                                            </td>
+                                            <td className="px-3 py-2 text-center">{p.count}</td>
+                                            <td className="px-3 py-2 text-center">
+                                                {p.en_attente_pam > 0 ? (
+                                                    <span className="bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded text-[10px] font-bold">
+                                                        {p.en_attente_pam}
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-gray-400">0</span>
+                                                )}
+                                            </td>
+                                            <td className="px-3 py-2 text-right font-mono font-bold">{money(p.total_usd, 'USD')}</td>
+                                            <td className="px-3 py-2 text-right font-mono font-bold">{money(p.total_fc, 'FC')}</td>
                                         </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-gray-100 text-gray-700 text-[11px]">
-                                        {caissesStats.map((c) => (
-                                            <tr key={c.id} className="hover:bg-gray-50">
-                                                <td className="px-3 py-2 font-bold text-[#0B192C] truncate max-w-[140px]" title={c.name}>
-                                                    {c.name}
-                                                </td>
-                                                <td className="px-3 py-2 text-center">
-                                                    {c.is_ouverte ? (
-                                                        <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded text-[9px] font-bold">
-                                                            Ouverte
-                                                        </span>
-                                                    ) : (
-                                                        <span className="text-gray-500 text-[9px]">Fermée</span>
-                                                    )}
-                                                </td>
-                                                <td className="px-3 py-2 text-right font-mono font-bold text-[#04326D]">
-                                                    {money(c.solde_actuel, c.devise)}
-                                                </td>
-                                                <td className="px-3 py-2 text-center">{c.total_dossiers}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
+                                    ))}
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 )}
@@ -828,14 +759,14 @@ export default function AdminManagerDashboard({
                         <div className="flex flex-wrap items-center gap-3">
                             <div className="flex items-center gap-1.5 bg-white border border-[#B2BED6] rounded px-2 py-1">
                                 <Filter className="w-3.5 h-3.5 text-gray-400" />
-                                <select 
+                                <select
                                     value={historyStatusFilter}
                                     onChange={(e) => setHistoryStatusFilter(e.target.value)}
                                     className="text-xs border-none bg-transparent focus:ring-0 py-0.5 pl-1 pr-6 cursor-pointer text-gray-700 font-medium"
                                 >
                                     <option value="All">Tous les statuts</option>
                                     <option value="En cours">En cours de traitement</option>
-                                    <option value="Décaissé">Décaissés</option>
+                                    <option value="Finalisé">Finalisés (PR Validé)</option>
                                     <option value="Rejeté">Renvoyés / Rejetés</option>
                                 </select>
                             </div>
@@ -860,7 +791,7 @@ export default function AdminManagerDashboard({
                                     <th className="px-4 py-3">Projet</th>
                                     <th className="px-4 py-3 text-right">Montant</th>
                                     <th className="px-4 py-3">Statut</th>
-                                    <th className="px-4 py-3 text-right">Historique & PDF</th>
+                                    <th className="px-4 py-3 text-right">Historique &amp; PDF</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-[#E2E8F0] text-gray-700">
@@ -872,11 +803,11 @@ export default function AdminManagerDashboard({
                                         <td className="px-4 py-3 text-right font-mono font-bold">{money(item.montantTotal, item.devise)}</td>
                                         <td className="px-4 py-3">
                                             <span className={`rounded px-2.5 py-1 text-[10px] font-bold border ${
-                                                item.statusCode.startsWith('returned_')
+                                                item.statusCode.startsWith('returned_') || item.statusCode === 'rejetee'
                                                     ? 'bg-red-50 text-red-800 border-red-200'
-                                                    : item.statusCode === 'decaisse'
-                                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                                    : 'bg-blue-50 text-[#04326D] border-blue-200'
+                                                    : ['completed', 'decaisse', 'cloture'].includes(item.statusCode)
+                                                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                                      : 'bg-blue-50 text-[#04326D] border-blue-200'
                                             }`}>
                                                 {item.is_urgent ? 'URGENT · ' : ''}{item.statusLabel}
                                             </span>
@@ -901,7 +832,7 @@ export default function AdminManagerDashboard({
                                     </tr>
                                 ))}
                                 {filteredHistory.length === 0 && (
-                                    <tr><td colSpan={6} className="py-8 text-center text-gray-400 italic">Aucune réquisition dans l'historique selon vos critères.</td></tr>
+                                    <tr><td colSpan={6} className="py-8 text-center text-gray-400 italic">Aucune réquisition dans l&apos;historique selon vos critères.</td></tr>
                                 )}
                             </tbody>
                         </table>
@@ -917,7 +848,7 @@ export default function AdminManagerDashboard({
                             <div>
                                 <span className="text-[10px] uppercase font-bold text-[#F58F20] tracking-wider flex items-center gap-1.5">
                                     <ShieldCheck className="w-3.5 h-3.5" />
-                                    VISA 2 : EXAMEN & CONTRÔLE ADMINISTRATIF (PAM)
+                                    VISA 2 : EXAMEN &amp; CONTRÔLE ADMINISTRATIF (PAM)
                                 </span>
                                 <h2 className="text-base font-bold text-[#0B192C] mt-1">
                                     Réquisition N° {selected.numero} ({selected.nature})
@@ -929,9 +860,8 @@ export default function AdminManagerDashboard({
                             <button
                                 type="button"
                                 onClick={() => setSelected(null)}
-                                className="text-gray-400 hover:text-gray-600 font-bold transition"
+                                className="text-gray-400 hover:text-gray-600 font-bold text-xl leading-none transition"
                             >
-                                <Eye className="w-5 h-5 hidden" />
                                 &times;
                             </button>
                         </header>
@@ -948,10 +878,9 @@ export default function AdminManagerDashboard({
                             </div>
                         )}
 
-                        {/* TABLEAU DES DEMANDES ET JUSTIFICATIFS */}
                         <div>
                             <h3 className="text-xs font-bold text-[#0B192C] uppercase tracking-wider mb-2">
-                                Articles & Devis Attachés (Conformité Administrative)
+                                Articles &amp; Devis Attachés (Conformité Administrative)
                             </h3>
                             <div className="border border-[#B2BED6] rounded overflow-hidden shadow-sm">
                                 <table className="w-full text-left text-xs">
@@ -1009,12 +938,10 @@ export default function AdminManagerDashboard({
                             </div>
                         </div>
 
-                        {/* ACTIONS DE DÉCISION DU PAM */}
                         {selected.canDecide && (
                             <div className="border-t pt-4 space-y-3">
                                 {!rejecting ? (
                                     <div className="space-y-3">
-                                        {/* Champ d'observation optionnel du PAM à l'approbation */}
                                         <div>
                                             <label className="block text-[11px] font-bold text-gray-700 mb-1">
                                                 Observations du PAM (Optionnel lors de la validation) :
@@ -1161,7 +1088,6 @@ export default function AdminManagerDashboard({
                 </div>
             )}
 
-            {/* Formulaire de Correction */}
             {correcting && (
                 <div className="no-print">
                     <RequisitionCorrectionForm
@@ -1180,7 +1106,6 @@ export default function AdminManagerDashboard({
                 </div>
             )}
 
-            {/* Historique Modal */}
             {historySelected && (
                 <div
                     className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4 animate-fade-in no-print"
@@ -1198,7 +1123,6 @@ export default function AdminManagerDashboard({
                                 </p>
                             </div>
                             <button type="button" onClick={() => setHistorySelected(null)} aria-label="Fermer" className="text-gray-400 hover:text-gray-600 transition">
-                                <Eye className="w-5 h-5 hidden" />
                                 <span className="text-2xl leading-none">&times;</span>
                             </button>
                         </header>
@@ -1214,13 +1138,11 @@ export default function AdminManagerDashboard({
                 </div>
             )}
 
-            {/* ZONE D'IMPRESSION CACHÉE */}
             {printRequisition && (
                 <div id="bon-pasteur-print-zone">
                     <OfficialPrintSheet requisition={printRequisition} />
                 </div>
             )}
-
         </AppLayout>
     );
 }

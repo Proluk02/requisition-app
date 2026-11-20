@@ -5,16 +5,14 @@ import { PageProps } from '@/types';
 import {
     ClipboardList,
     CheckCircle2,
-    Wallet,
-    AlertTriangle,
+    FileCheck2,
     Plus,
-    Truck,
     ChevronRight,
     Filter,
     AlertCircle,
     Eye,
     LayoutTemplate,
-    X
+    X,
 } from 'lucide-react';
 
 interface EtapeWorkflow {
@@ -76,7 +74,7 @@ export default function StaffDashboard({
 
     const [filtreEtat, setFiltreEtat] = useState<string>('all');
     const [requisitions] = useState<RequisitionItem[]>(initialReqs ?? []);
-    
+
     const [directorPreviewReq, setDirectorPreviewReq] = useState<RequisitionItem | null>(null);
 
     const stats: StaffStats = initialStats ?? {
@@ -90,6 +88,28 @@ export default function StaffDashboard({
         activiteEnSouffrance: 'Aucune',
         dechargeRef: '#DCH-000',
     };
+
+    const aCorrigerCount = useMemo(
+        () =>
+            requisitions.filter(
+                (r) =>
+                    r.etapeWorkflow.statut === 'brouillon' ||
+                    r.statusCode === 'returned_to_beneficiary' ||
+                    r.statusCode === 'returned_to_urgent_initiator'
+            ).length,
+        [requisitions]
+    );
+
+    const prEnCoursCount = useMemo(
+        () =>
+            requisitions.filter(
+                (r) =>
+                    r.etapeWorkflow.statut === 'payment_request' ||
+                    r.statusCode === 'ready_for_payment_request' ||
+                    r.statusCode === 'pr_draft'
+            ).length,
+        [requisitions]
+    );
 
     const filteredReqs = useMemo(() => {
         if (filtreEtat === 'all') return requisitions;
@@ -107,14 +127,14 @@ export default function StaffDashboard({
                         <span>Espace Opérationnel</span>
                         <ChevronRight className="w-3 h-3" />
                         <span className="text-[#0B192C] font-semibold">
-                            {user.project?.name || 'Projets Généraux'}
+                            {user.project?.name || (user.site ? `Site ${user.site.name}` : 'Projets Généraux')}
                         </span>
                     </nav>
                     <h1 className="text-xl font-bold text-[#0B192C] tracking-tight">
-                        Espace Collaborateur — Mes Demandes & Activités
+                        Espace Collaborateur — Mes Demandes &amp; Activités
                     </h1>
                     <p className="text-xs text-gray-600 mt-1">
-                        Suivi rigoureux des décaissements, engagements d'activités et apurements de fonds sur site.
+                        Suivi des réquisitions, visas hiérarchiques et transmission vers les Payment Requests.
                     </p>
                 </div>
 
@@ -127,11 +147,11 @@ export default function StaffDashboard({
                         <span>Nouvelle Réquisition</span>
                     </Link>
                     <Link
-                        href={route('transport.index')}
+                        href={route('requisitions.index')}
                         className="inline-flex items-center justify-center gap-2 bg-white border border-[#B2BED6] text-[#0B192C] hover:bg-gray-50 px-3.5 py-2 rounded-md text-xs font-semibold shadow-sm transition"
                     >
-                        <Truck className="w-4 h-4 text-[#04326D]" />
-                        <span>Transport & Petits Cash</span>
+                        <FileCheck2 className="w-4 h-4 text-[#04326D]" />
+                        <span>Suivi Mes Réquisitions</span>
                     </Link>
                 </div>
             </div>
@@ -151,13 +171,13 @@ export default function StaffDashboard({
                         {stats.enCoursCount}{' '}
                         <span className="text-base font-bold text-gray-500">dossier(s)</span>
                     </p>
-                    <p className="text-[11px] text-gray-500 mt-1">En circuit d'approbation</p>
+                    <p className="text-[11px] text-gray-500 mt-1">En circuit d&apos;approbation</p>
                 </div>
 
                 <div className="bg-white border border-[#B2BED6] rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
                     <div className="flex items-center justify-between mb-3">
                         <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">
-                            Validées & Prêtes
+                            Approuvées Direction
                         </span>
                         <div className="w-8 h-8 rounded-md bg-emerald-50 flex items-center justify-center">
                             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
@@ -165,7 +185,7 @@ export default function StaffDashboard({
                     </div>
                     <p className="text-2xl font-black text-[#0B192C] mb-1">
                         {stats.valideesPretesCount}{' '}
-                        <span className="text-base font-bold text-gray-500">prête(s)</span>
+                        <span className="text-base font-bold text-gray-500">approuvée(s)</span>
                     </p>
                     <div className="flex items-center gap-2 mt-1">
                         <span className="bg-emerald-50 text-emerald-800 font-bold px-2 py-0.5 rounded text-[10px] font-mono">
@@ -180,41 +200,43 @@ export default function StaffDashboard({
                 <div className="bg-white border border-[#B2BED6] rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
                     <div className="flex items-center justify-between mb-3">
                         <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">
-                            Vouchers Petite Caisse
+                            Payment Requests
                         </span>
                         <div className="w-8 h-8 rounded-md bg-blue-50 flex items-center justify-center">
-                            <Wallet className="w-4 h-4 text-[#04326D]" />
+                            <FileCheck2 className="w-4 h-4 text-[#04326D]" />
                         </div>
                     </div>
                     <p className="text-2xl font-black text-[#0B192C]">
-                        {stats.vouchersMoisCount}{' '}
-                        <span className="text-base font-bold text-gray-500">ce mois</span>
+                        {prEnCoursCount}{' '}
+                        <span className="text-base font-bold text-gray-500">dossier(s)</span>
                     </p>
                     <p className="text-[11px] text-gray-500 mt-1">
-                        Plafond : <strong className="text-gray-700">≤ 20$ ou 30 000 FC</strong>
+                        Transmis pour établissement PR
                     </p>
                 </div>
 
                 <div className="bg-white border-2 border-[#F58F20]/40 rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
                     <div className="flex items-center justify-between mb-3">
                         <span className="text-[10px] font-bold text-[#0B192C] uppercase tracking-widest">
-                            Justificatifs à déposer
+                            Dossiers à corriger
                         </span>
                         <div className="w-8 h-8 rounded-md bg-amber-50 flex items-center justify-center">
-                            <AlertTriangle className="w-4 h-4 text-[#F58F20]" />
+                            <AlertCircle className="w-4 h-4 text-[#F58F20]" />
                         </div>
                     </div>
                     <div className="flex items-baseline gap-2">
                         <p className="text-2xl font-black text-[#0B192C]">
-                            {stats.justificatifsADeposerCount}{' '}
+                            {aCorrigerCount}{' '}
                             <span className="text-base font-bold text-gray-500">retour(s)</span>
                         </p>
-                        <span className="bg-red-50 text-red-800 font-bold text-[10px] px-1.5 py-0.5 rounded">
-                            délai 48h
-                        </span>
+                        {aCorrigerCount > 0 && (
+                            <span className="bg-red-50 text-red-800 font-bold text-[10px] px-1.5 py-0.5 rounded">
+                                Action requise
+                            </span>
+                        )}
                     </div>
                     <p className="text-[11px] text-gray-600 truncate mt-1">
-                        Décharge : {stats.dechargeRef}
+                        Corrections demandées par les visas
                     </p>
                 </div>
             </div>
@@ -227,7 +249,7 @@ export default function StaffDashboard({
                             Aperçu de mes réquisitions récentes
                         </h2>
                         <p className="text-[11px] text-gray-500 mt-0.5">
-                            Tracez chaque signature hiérarchique avant le déblocage des fonds.
+                            Tracez chaque signature hiérarchique jusqu&apos;à l&apos;établissement du Payment Request.
                         </p>
                     </div>
 
@@ -244,7 +266,7 @@ export default function StaffDashboard({
                             <option value="visa_pam">Examen PAM</option>
                             <option value="controle_finance">Contrôle Finances</option>
                             <option value="approbation_direction">Direction Générale</option>
-                            <option value="caisse_pret">Caisse (Prêt)</option>
+                            <option value="payment_request">Payment Request</option>
                         </select>
                     </div>
                 </div>
@@ -278,7 +300,7 @@ export default function StaffDashboard({
                                 filteredReqs.map((req) => {
                                     const isRejected = req.statusCode === 'returned_to_beneficiary' || req.statusCode === 'returned_to_urgent_initiator';
                                     const isInternalRevision = req.statusCode === 'returned_to_project_manager' || req.statusCode === 'returned_to_finance';
-                                    
+
                                     return (
                                         <tr key={req.id} className="hover:bg-blue-50/40 transition-colors">
                                             <td className="py-4 px-4 font-mono font-bold text-[#04326D] whitespace-nowrap">
@@ -347,7 +369,7 @@ export default function StaffDashboard({
                                                         <span className="hidden xl:inline">Détails</span>
                                                     </button>
 
-                                                    <Link 
+                                                    <Link
                                                         href={route('requisitions.index')}
                                                         className="inline-flex items-center gap-1 bg-white border border-[#04326D] text-[#04326D] hover:bg-blue-50 px-3 py-1.5 rounded font-bold text-xs shadow-sm transition"
                                                         title="Ouvrir dans Mes Réquisitions pour corriger ou suivre"
@@ -373,7 +395,7 @@ export default function StaffDashboard({
                         <header className="flex items-start justify-between border-b pb-3">
                             <div>
                                 <span className="text-[10px] bg-blue-100 text-[#04326D] font-bold uppercase px-2 py-0.5 rounded">
-                                    Aperçu & Historique des Visas
+                                    Aperçu &amp; Historique des Visas
                                 </span>
                                 <h2 className="text-base font-bold text-[#0B192C] mt-1 flex items-center gap-2">
                                     Réquisition {directorPreviewReq.code}
@@ -394,7 +416,7 @@ export default function StaffDashboard({
 
                         <div className="space-y-2">
                             <h3 className="text-xs font-bold uppercase tracking-wider text-gray-700">
-                                Chaîne des Visas & Signatures Numériques
+                                Chaîne des Visas &amp; Signatures Numériques
                             </h3>
                             {directorPreviewReq.signatures.length === 0 ? (
                                 <p className="text-xs text-gray-400 italic">Aucune signature enregistrée pour le moment.</p>

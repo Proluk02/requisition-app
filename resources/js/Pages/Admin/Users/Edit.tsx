@@ -4,23 +4,16 @@ import { PageProps } from '@/types';
 import {
     Users,
     ShieldCheck,
-    Building2,
     Lock,
     Save,
     MapPin,
     FolderKanban,
+    HeartHandshake,
 } from 'lucide-react';
 
 interface OptionItem {
     id: string;
     name: string;
-}
-
-interface CashRegisterItem {
-    id: string;
-    name: string;
-    code?: string;
-    devise?: string;
 }
 
 interface TargetUserData {
@@ -32,7 +25,7 @@ interface TargetUserData {
     project_id?: string | null;
     site_id?: string | null;
     is_director_interim?: boolean;
-    cash_register_ids?: string[];
+    authorized_project_ids?: string[];
 }
 
 type RoleItem = string | { id: number | string; name: string };
@@ -42,7 +35,6 @@ interface Props extends PageProps {
     targetUser?: TargetUserData;
     projects?: OptionItem[];
     sites?: OptionItem[];
-    cashRegisters?: CashRegisterItem[];
     roles?: RoleItem[];
 }
 
@@ -51,7 +43,6 @@ export default function UsersEdit({
     targetUser: propTargetUser,
     projects = [],
     sites = [],
-    cashRegisters = [],
     roles = [],
 }: Props) {
     const currentUser = propUser || propTargetUser;
@@ -65,7 +56,7 @@ export default function UsersEdit({
         project_id: string;
         site_id: string;
         is_director_interim: boolean;
-        cash_register_ids: string[];
+        authorized_project_ids: string[];
     }>({
         name: currentUser?.name ?? '',
         email: currentUser?.email ?? '',
@@ -75,14 +66,14 @@ export default function UsersEdit({
         project_id: currentUser?.role === 'coordinator' ? '' : (currentUser?.project_id ?? ''),
         site_id: currentUser?.role === 'project_manager' ? '' : (currentUser?.site_id ?? ''),
         is_director_interim: Boolean(currentUser?.is_director_interim),
-        cash_register_ids: currentUser?.cash_register_ids ?? [],
+        authorized_project_ids: currentUser?.authorized_project_ids ?? [],
     });
 
     if (!currentUser) {
         return (
             <AppLayout>
                 <div className="max-w-3xl mx-auto p-6 bg-white border border-[#B2BED6] rounded text-center text-xs text-gray-500">
-                    Chargement des données de l'utilisateur...
+                    Chargement des données de l&apos;utilisateur...
                 </div>
             </AppLayout>
         );
@@ -90,6 +81,7 @@ export default function UsersEdit({
 
     const isCoordinator = form.data.role === 'coordinator';
     const isProjectManager = form.data.role === 'project_manager';
+    const isDso = form.data.role === 'dso';
 
     const handleRoleChange = (newRole: string) => {
         form.setData({
@@ -98,19 +90,32 @@ export default function UsersEdit({
             project_id: newRole === 'coordinator' ? '' : form.data.project_id,
             site_id: newRole === 'project_manager' ? '' : form.data.site_id,
             is_director_interim: newRole === 'admin_manager' ? form.data.is_director_interim : false,
-            cash_register_ids: newRole === 'cashier' ? form.data.cash_register_ids : [],
+            authorized_project_ids: newRole === 'dso' ? form.data.authorized_project_ids : [],
         });
     };
 
-    const toggleCaisse = (id: string) => {
-        const current = [...form.data.cash_register_ids];
+    const handlePrimaryDsoProjectChange = (projectId: string) => {
+        const current = [...form.data.authorized_project_ids];
+        if (projectId && !current.includes(projectId)) {
+            current.push(projectId);
+        }
+        form.setData({
+            ...form.data,
+            project_id: projectId,
+            authorized_project_ids: current,
+        });
+    };
+
+    const toggleAuthorizedProject = (id: string) => {
+        if (id === form.data.project_id) return;
+        const current = [...form.data.authorized_project_ids];
         const index = current.indexOf(id);
         if (index > -1) {
             current.splice(index, 1);
         } else {
             current.push(id);
         }
-        form.setData('cash_register_ids', current);
+        form.setData('authorized_project_ids', current);
     };
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -126,7 +131,7 @@ export default function UsersEdit({
         <AppLayout>
             <Head title={`Modifier ${currentUser.name}`} />
 
-            <div className="max-w-3xl mx-auto space-y-6">
+            <main className="max-w-3xl mx-auto space-y-6">
                 <header className="flex items-center justify-between border-b pb-4">
                     <div>
                         <nav className="text-[10px] font-bold uppercase tracking-widest text-[#B2BED6] mb-1.5 flex items-center gap-1.5">
@@ -247,7 +252,7 @@ export default function UsersEdit({
                                     </label>
                                     {sites.length === 0 ? (
                                         <div className="p-2.5 bg-red-50 border border-red-200 rounded text-[11px] text-red-700 font-semibold">
-                                            Aucun site opérationnel n'est enregistré. Veuillez d'abord créer un site dans « Sites Opérationnels ».
+                                            Aucun site opérationnel n&apos;est enregistré. Veuillez d&apos;abord créer un site dans « Sites Opérationnels ».
                                         </div>
                                     ) : (
                                         <select
@@ -269,6 +274,103 @@ export default function UsersEdit({
                                     )}
                                 </div>
                             </div>
+                        ) : isDso ? (
+                            <div className="p-4 bg-purple-50/70 border border-purple-200 rounded-md space-y-4">
+                                <div className="flex items-start gap-2">
+                                    <HeartHandshake className="w-4 h-4 text-purple-700 shrink-0 mt-0.5" />
+                                    <div>
+                                        <h3 className="font-bold text-[#0B192C] text-xs">
+                                            Affectation DSO (Assistant Social — Multi-projets)
+                                        </h3>
+                                        <p className="text-[11px] text-gray-600 leading-relaxed mt-0.5">
+                                            Le DSO est affecté à un <strong>projet principal</strong> et peut créer des réquisitions pour tous les projets sociaux autorisés ci-dessous.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block font-bold text-gray-800 mb-1">
+                                            Projet Principal d&apos;Affectation *
+                                        </label>
+                                        <select
+                                            value={form.data.project_id}
+                                            onChange={(e) => handlePrimaryDsoProjectChange(e.target.value)}
+                                            className="w-full border border-purple-300 bg-white rounded p-2 text-xs font-semibold text-[#0B192C] focus:outline-none focus:border-[#04326D]"
+                                            required
+                                        >
+                                            <option value="">— Sélectionner le projet principal —</option>
+                                            {projects.map((p) => (
+                                                <option key={p.id} value={p.id}>
+                                                    {p.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        {form.errors.project_id && (
+                                            <p className="text-[10px] text-red-600 font-semibold mt-1">{form.errors.project_id}</p>
+                                        )}
+                                    </div>
+
+                                    <div>
+                                        <label className="block font-bold text-gray-800 mb-1">
+                                            Site de Rattachement (Optionnel)
+                                        </label>
+                                        <select
+                                            value={form.data.site_id}
+                                            onChange={(e) => form.setData('site_id', e.target.value)}
+                                            className="w-full border border-purple-200 bg-white rounded p-2 text-xs focus:outline-none focus:border-[#04326D]"
+                                        >
+                                            <option value="">Aucun site spécifique</option>
+                                            {sites.map((s) => (
+                                                <option key={s.id} value={s.id}>
+                                                    {s.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        {form.errors.site_id && (
+                                            <p className="text-[10px] text-red-600 mt-1">{form.errors.site_id}</p>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="block font-bold text-purple-900 uppercase tracking-wider text-[10.5px] mb-2">
+                                        Projets autorisés pour ses réquisitions sociales
+                                    </label>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        {projects.map((proj) => {
+                                            const isPrimary = proj.id === form.data.project_id;
+                                            const checked = isPrimary || form.data.authorized_project_ids.includes(proj.id);
+                                            return (
+                                                <label
+                                                    key={proj.id}
+                                                    className={`flex items-center justify-between p-2 rounded border cursor-pointer transition ${
+                                                        checked
+                                                            ? 'bg-white border-purple-500 text-purple-900 font-bold shadow-xs'
+                                                            : 'bg-white/60 border-gray-200 text-gray-700'
+                                                    }`}
+                                                >
+                                                    <span className="flex items-center gap-2 truncate">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={checked}
+                                                            disabled={isPrimary}
+                                                            onChange={() => toggleAuthorizedProject(proj.id)}
+                                                            className="rounded border-gray-300 text-purple-700 focus:ring-purple-700"
+                                                        />
+                                                        <span className="text-[11px] truncate">{proj.name}</span>
+                                                    </span>
+                                                    {isPrimary && (
+                                                        <span className="text-[9px] bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded uppercase font-bold">
+                                                            Principal
+                                                        </span>
+                                                    )}
+                                                </label>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            </div>
                         ) : isProjectManager ? (
                             <div className="p-4 bg-blue-50/60 border border-blue-200 rounded-md space-y-3">
                                 <div className="flex items-start gap-2">
@@ -278,7 +380,7 @@ export default function UsersEdit({
                                             Affectation à un Projet Institutionnel
                                         </h3>
                                         <p className="text-[11px] text-gray-600 leading-relaxed mt-0.5">
-                                            Le Manager de Projet supervise l'ensemble des réquisitions imputées sur son projet, quel que soit le site d'origine.
+                                            Le Manager de Projet supervise l&apos;ensemble des réquisitions imputées sur son projet, quel que soit le site d&apos;origine.
                                         </p>
                                     </div>
                                 </div>
@@ -359,52 +461,12 @@ export default function UsersEdit({
                                 />
                                 <span className="font-bold text-emerald-950 text-xs flex items-center gap-1.5">
                                     <ShieldCheck className="w-4 h-4 text-emerald-700" />
-                                    Déléguer l'Intérim de la Direction Générale (Pour Ordre / Intérim)
+                                    Déléguer l&apos;Intérim de la Direction Générale (Pour Ordre / Intérim)
                                 </span>
                             </label>
                             <p className="text-[11px] text-emerald-800 leading-snug pl-6">
-                                Le PAM habilité aura accès à la supervision de la Direction et pourra signer le Bon à Payer avec la mention officielle « Pour ordre / Intérim ».
+                                Le PAM habilité aura accès à la supervision de la Direction et pourra signer l&apos;approbation finale avec la mention officielle « Pour ordre / Intérim ».
                             </p>
-                        </div>
-                    )}
-
-                    {form.data.role === 'cashier' && (
-                        <div className="p-3.5 bg-blue-50 border border-blue-200 rounded space-y-2">
-                            <label className="block font-bold text-[#04326D] uppercase tracking-wider text-[11px] flex items-center gap-1.5">
-                                <Building2 className="w-3.5 h-3.5" />
-                                Affecter ce caissier à une ou plusieurs caisses
-                            </label>
-                            <div className="grid grid-cols-2 gap-2">
-                                {cashRegisters.length === 0 ? (
-                                    <p className="text-[11px] text-gray-500 italic col-span-2">
-                                        Aucune caisse active enregistrée.
-                                    </p>
-                                ) : (
-                                    cashRegisters.map((caisse) => {
-                                        const checked = form.data.cash_register_ids.includes(caisse.id);
-                                        return (
-                                            <label
-                                                key={caisse.id}
-                                                className={`flex items-center gap-2 p-2 rounded border cursor-pointer transition ${
-                                                    checked
-                                                        ? 'bg-white border-[#04326D] text-[#04326D] font-bold shadow-xs'
-                                                        : 'bg-white/60 border-gray-200 text-gray-700'
-                                                }`}
-                                            >
-                                                <input
-                                                    type="checkbox"
-                                                    checked={checked}
-                                                    onChange={() => toggleCaisse(caisse.id)}
-                                                    className="rounded border-gray-300 text-[#04326D] focus:ring-[#04326D]"
-                                                />
-                                                <span className="text-[11px] truncate">
-                                                    {caisse.name} {caisse.devise ? `(${caisse.devise})` : ''}
-                                                </span>
-                                            </label>
-                                        );
-                                    })
-                                )}
-                            </div>
                         </div>
                     )}
 
@@ -425,7 +487,7 @@ export default function UsersEdit({
                         </button>
                     </div>
                 </form>
-            </div>
+            </main>
         </AppLayout>
     );
 }

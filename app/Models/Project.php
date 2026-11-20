@@ -32,6 +32,11 @@ class Project extends Model
         return $this->hasMany(User::class);
     }
 
+    public function authorizedUsers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'project_user')->withTimestamps();
+    }
+
     public function requisitions(): HasMany
     {
         return $this->hasMany(Requisition::class);

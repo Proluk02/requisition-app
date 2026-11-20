@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
@@ -19,7 +20,7 @@ class User extends Authenticatable
 
     protected $keyType = 'string';
 
-    public const UNASSIGNED_ROLES = ['admin', 'director'];
+    public const UNASSIGNED_ROLES = ['admin', 'director', 'finance', 'admin_manager', 'purchaser'];
 
     public const SITE_ASSIGNED_ROLES = ['coordinator'];
 
@@ -64,6 +65,11 @@ class User extends Authenticatable
         return $this->belongsTo(Project::class);
     }
 
+    public function authorizedProjects(): BelongsToMany
+    {
+        return $this->belongsToMany(Project::class, 'project_user')->withTimestamps();
+    }
+
     public function site(): BelongsTo
     {
         return $this->belongsTo(Site::class);
@@ -79,24 +85,41 @@ class User extends Authenticatable
         return $this->hasMany(RequisitionSignature::class);
     }
 
-    public function cashRegisters(): BelongsToMany
+    public function accessibleProjects(): Collection
     {
-        return $this->belongsToMany(CashRegister::class, 'cash_register_user');
+        if ($this->hasRole('coordinator')) {
+            return $this->site_id && $this->site
+                ? $this->site->projects()->orderBy('name')->get(['projects.id', 'name', 'full_name'])
+                : collect();
+        }
+
+        if ($this->hasRole('dso')) {
+            $projects = $this->authorizedProjects()
+                ->orderBy('name')
+                ->get(['projects.id', 'name', 'full_name']);
+
+            if ($this->project_id && $this->project) {
+                $projects->prepend($this->project);
+            }
+
+            return $projects->unique('id')->sortBy('name')->values();
+        }
+
+        if ($this->hasRole('project_manager')) {
+            return $this->project_id
+                ? Project::where('id', $this->project_id)->get(['id', 'name', 'full_name'])
+                : collect();
+        }
+
+        return Project::orderBy('name')->get(['id', 'name', 'full_name']);
     }
 
-    public function cashRegisterSessions(): HasMany
+    public function accessibleProjectIds(): array
     {
-        return $this->hasMany(CashRegisterSession::class, 'cashier_id');
-    }
-
-    public function cashMovements(): HasMany
-    {
-        return $this->hasMany(CashMovement::class, 'cashier_id');
-    }
-
-    public function expenseJustifications(): HasMany
-    {
-        return $this->hasMany(ExpenseJustification::class);
+        return $this->accessibleProjects()
+            ->pluck('id')
+            ->map(fn ($id) => (string) $id)
+            ->all();
     }
 
     public static function roleRequiresSite(?string $role): bool

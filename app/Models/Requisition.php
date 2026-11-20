@@ -19,43 +19,46 @@ class Requisition extends Model
     protected $fillable = [
         'user_id',
         'project_id',
-        'cashier_id',
         'numero_requisition',
+        'target_month',
         'nature_requisition',
         'projet',
         'project_code',
         'caisse_decaissement',
         'devise',
         'observation',
+        'derniere_observation',
         'montant_total',
+        'montant_total_eur',
+        'taux_eur_usd',
+        'taux_eur_cdf',
         'status',
         'is_urgent',
+        'is_archived',
+        'archived_at',
+        'archived_reason',
         'date_paiement',
         'date_livraison',
-        'mode_paiement',
-        'reference_paiement',
-        'date_decaissement',
     ];
 
     protected function casts(): array
     {
         return [
             'montant_total' => 'float',
+            'montant_total_eur' => 'float',
+            'taux_eur_usd' => 'float',
+            'taux_eur_cdf' => 'float',
             'is_urgent' => 'boolean',
+            'is_archived' => 'boolean',
+            'archived_at' => 'datetime',
             'date_paiement' => 'date',
             'date_livraison' => 'date',
-            'date_decaissement' => 'datetime',
         ];
     }
 
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
-    }
-
-    public function cashier(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'cashier_id');
     }
 
     public function project(): BelongsTo
@@ -73,8 +76,8 @@ class Requisition extends Model
         return $this->hasMany(RequisitionSignature::class)->orderBy('signed_at', 'asc');
     }
 
-    public function pettyCashVouchers(): HasMany
+    public function budgetEngagements(): HasMany
     {
-        return $this->hasMany(PettyCashVoucher::class)->orderBy('created_at', 'asc');
+        return $this->hasMany(RequisitionBudgetEngagement::class);
     }
 }

@@ -4,19 +4,28 @@ namespace App\Http\Controllers;
 
 use App\Models\BudgetLine;
 use App\Models\CashRegister;
-use App\Models\CashRegisterSession;
 use App\Models\Demande;
 use App\Models\Project;
 use App\Models\Requisition;
 use App\Models\Site;
+use App\Models\SpecialSubmissionSession;
 use App\Models\User;
+use App\Services\BudgetEngagementService;
+use App\Services\SubmissionWindowService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 class DashboardController extends Controller
 {
+    public function __construct(
+        private SubmissionWindowService $windowService,
+        private BudgetEngagementService $budgetService
+    ) {}
+
     public function index(Request $request)
     {
+        $this->windowService->ensureDailyArchivingRan($this->budgetService);
+
         $user = $request->user();
 
         if ($user->hasRole('admin')) {
@@ -40,6 +49,10 @@ class DashboardController extends Controller
             return $this->renderProjectManagerDashboard($user);
         }
 
+        if ($user->hasRole('purchaser')) {
+            return $this->renderPurchaserDashboard($user);
+        }
+
         if ($user->hasRole('director')) {
             return $this->renderDirectorDashboard($request);
         }
@@ -52,11 +65,6 @@ class DashboardController extends Controller
             return $this->renderAdminManagerDashboard($user);
         }
 
-        if ($user->hasRole('cashier')) {
-            return redirect()->route('cashier.dashboard');
-        }
-
-        // --- NOUVEAU : DASHBOARD SPÉCIFIQUE AU COORDINATEUR ---
         if ($user->hasRole('coordinator')) {
             $user->load('site.projects');
             $site = $user->site;
@@ -65,9 +73,19 @@ class DashboardController extends Controller
                 $stats = [
                     'projetsActifs' => $site->projects->count(),
                     'demandesEnCours' => Requisition::where('user_id', $user->id)
-                        ->whereNotIn('status', ['decaisse', 'cloture', 'returned_to_beneficiary', 'returned_to_urgent_initiator'])
+                        ->where('is_archived', false)
+                        ->whereNotIn('status', [
+                            'completed',
+                            'decaisse',
+                            'cloture',
+                            'rejetee',
+                            'archived_unprocessed',
+                            'returned_to_beneficiary',
+                            'returned_to_urgent_initiator',
+                        ])
                         ->count(),
                     'demandesRejetees' => Requisition::where('user_id', $user->id)
+                        ->where('is_archived', false)
                         ->whereIn('status', ['returned_to_beneficiary', 'returned_to_urgent_initiator'])
                         ->count(),
                 ];
@@ -77,7 +95,7 @@ class DashboardController extends Controller
                     ->latest()
                     ->take(10)
                     ->get()
-                    ->map(fn($r) => [
+                    ->map(fn ($r) => [
                         'id' => (string) $r->id,
                         'code' => $r->numero_requisition,
                         'motif' => $r->observation ?? $r->nature_requisition,
@@ -85,7 +103,7 @@ class DashboardController extends Controller
                         'montant' => (float) $r->montant_total,
                         'devise' => $r->devise,
                         'status' => $r->status,
-                        'is_urgent' => (bool)$r->is_urgent,
+                        'is_urgent' => (bool) $r->is_urgent,
                         'date' => $r->created_at->format('d/m/Y'),
                     ]);
 
@@ -93,17 +111,15 @@ class DashboardController extends Controller
                     'site' => [
                         'name' => $site->name,
                         'location' => $site->location,
-                        'projects' => $site->projects->map(fn($p) => ['name' => $p->name, 'full_name' => $p->full_name])
+                        'projects' => $site->projects->map(fn ($p) => ['name' => $p->name, 'full_name' => $p->full_name]),
                     ],
                     'stats' => $stats,
                     'requisitions' => $requisitions,
                 ]);
             }
         }
-        // ------------------------------------------------------
 
-        // Fallback Staff/Bénéficiaire (ou Coordinateur sans site configuré)
-        if ($user->hasRole('beneficiary') || ($user->hasRole('coordinator') && !$user->site_id)) {
+        if ($user->hasRole('beneficiary') || $user->hasRole('dso') || ($user->hasRole('coordinator') && ! $user->site_id)) {
             $requisitions = Requisition::with(['demandes.justificatifs', 'demandes.splits', 'signatures.user'])
                 ->where('user_id', $user->id)
                 ->orderByDesc('created_at')
@@ -120,6 +136,8 @@ class DashboardController extends Controller
 
     public function directorDashboard(Request $request)
     {
+        $this->windowService->ensureDailyArchivingRan($this->budgetService);
+
         abort_unless(
             $request->user()?->canApproveAsDirector(),
             403,
@@ -129,9 +147,42 @@ class DashboardController extends Controller
         return $this->renderDirectorDashboard($request);
     }
 
+    private function renderPurchaserDashboard(User $user)
+    {
+        $requisitions = Requisition::with(['user', 'project', 'demandes.splits', 'signatures.user'])
+            ->where('is_archived', false)
+            ->where('nature_requisition', 'Achat')
+            ->whereIn('status', ['ready_for_payment_request', 'pr_draft', 'completed'])
+            ->orderByDesc('updated_at')
+            ->get()
+            ->map(fn (Requisition $r) => [
+                'id' => (string) $r->id,
+                'numero' => $r->numero_requisition,
+                'target_month' => $r->target_month,
+                'projet' => $r->projet,
+                'project_id' => $r->project_id,
+                'initiateurNom' => $r->user?->name ?? 'Inconnu',
+                'caisse' => $r->caisse_decaissement ?? 'Caisse principale',
+                'devise' => $r->devise,
+                'montantTotal' => (float) $r->montant_total,
+                'observation' => $r->observation,
+                'is_urgent' => (bool) $r->is_urgent,
+                'statusCode' => $r->status,
+                'statusLabel' => $this->getUnifiedStatusLabel($r->status),
+                'dateSoumission' => $r->created_at?->format('d/m/Y') ?? '',
+                'lignesCount' => $r->demandes->count(),
+            ])
+            ->values()
+            ->all();
+
+        return Inertia::render('Purchaser/Dashboard', [
+            'requisitions' => $requisitions,
+        ]);
+    }
+
     private function renderProjectManagerDashboard(User $user)
     {
-        $requisitionsQuery = clone Requisition::with(['user', 'demandes.justificatifs', 'demandes.splits', 'signatures.user', 'project'])
+        $requisitionsQuery = Requisition::with(['user.site', 'demandes.justificatifs', 'demandes.splits', 'signatures.user', 'project'])
             ->where('project_id', $user->project_id)
             ->orderByDesc('created_at');
 
@@ -141,9 +192,9 @@ class DashboardController extends Controller
 
         $requisitions = $requisitionsQuery->get();
 
-        $budgetLines = clone BudgetLine::query()
+        $budgetLines = BudgetLine::query()
             ->where('project_id', $user->project_id)
-            ->get(['id', 'project_id', 'code', 'libelle', 'solde', 'devise', 'budget_initial'])
+            ->get(['id', 'project_id', 'code', 'libelle', 'solde', 'devise', 'budget_initial', 'montant_engage', 'montant_decaisse'])
             ->keyBy(fn (BudgetLine $line) => BudgetLine::normalizeCode($line->code));
 
         $budgetTotalUSD = (float) $budgetLines->where('devise', 'USD')->sum('budget_initial');
@@ -154,6 +205,8 @@ class DashboardController extends Controller
         $budgetSoldeFC = (float) $budgetLines->whereIn('devise', ['FC', 'CDF'])->sum('solde');
         $budgetConsommeFC = max(0, $budgetTotalFC - $budgetSoldeFC);
 
+        $activeRequisitions = $requisitions->where('is_archived', false);
+
         $pmStats = [
             'budget_total_usd' => $budgetTotalUSD,
             'budget_solde_usd' => $budgetSoldeUSD,
@@ -161,14 +214,24 @@ class DashboardController extends Controller
             'budget_total_fc' => $budgetTotalFC,
             'budget_solde_fc' => $budgetSoldeFC,
             'budget_consomme_fc' => $budgetConsommeFC,
-            'req_en_attente' => $requisitions->whereIn('status', ['draft', 'returned_to_project_manager'])->count(),
-            'req_validees' => $requisitions->whereNotIn('status', ['draft', 'returned_to_project_manager', 'rejetee', 'returned_to_beneficiary', 'returned_to_urgent_initiator'])->count(),
-            'req_a_corriger' => $requisitions->whereIn('status', ['returned_to_project_manager'])->count(),
+            'req_en_attente' => $activeRequisitions->whereIn('status', ['draft', 'returned_to_project_manager'])->count(),
+            'req_validees' => $activeRequisitions->whereNotIn('status', ['draft', 'returned_to_project_manager', 'rejetee', 'returned_to_beneficiary', 'returned_to_urgent_initiator', 'archived_unprocessed'])->count(),
+            'req_a_corriger' => $activeRequisitions->whereIn('status', ['returned_to_project_manager'])->count(),
         ];
 
         $projectUsers = User::where('project_id', $user->project_id)
             ->orderBy('name')
             ->get(['id', 'name', 'email']);
+
+        $projectSpecialSessions = $user->project_id
+            ? SpecialSubmissionSession::with(['project:id,name', 'requester:id,name', 'director:id,name', 'financeUser:id,name'])
+                ->where('project_id', $user->project_id)
+                ->latest()
+                ->take(10)
+                ->get()
+                ->map(fn (SpecialSubmissionSession $s) => $this->formatSpecialSession($s))
+                ->all()
+            : [];
 
         return Inertia::render('ProjectManager/Dashboard', [
             'requisitions' => $this->buildProjectManagerRequisitionList($requisitions, $user->id, $budgetLines),
@@ -179,6 +242,8 @@ class DashboardController extends Controller
                 'libelle' => $line->libelle,
                 'normalizedCode' => BudgetLine::normalizeCode($line->code),
                 'solde' => (float) $line->solde,
+                'montant_engage' => (float) $line->montant_engage,
+                'montant_decaisse' => (float) $line->montant_decaisse,
                 'devise' => $line->devise,
                 'budget_initial' => (float) $line->budget_initial,
             ])->all(),
@@ -188,6 +253,9 @@ class DashboardController extends Controller
                 ->get(['id', 'name', 'devise']),
             'pmStats' => $pmStats,
             'projectUsers' => $projectUsers,
+            'submissionWindow' => $this->windowService->getWindowInfo(),
+            'canProjectSubmitNow' => $user->project_id ? $this->windowService->canProjectSubmit((string) $user->project_id) : false,
+            'specialSessions' => $projectSpecialSessions,
         ]);
     }
 
@@ -218,24 +286,28 @@ class DashboardController extends Controller
             ];
         });
 
-        $caissesStats = CashRegister::all()->map(function ($caisse) use ($allPeriodRequisitions) {
+        $finalStatuses = ['ready_for_payment_request', 'pr_draft', 'completed', 'decaisse', 'cloture'];
+
+        $caissesStats = CashRegister::all()->map(function ($caisse) use ($allPeriodRequisitions, $finalStatuses) {
             $caisseReqs = $allPeriodRequisitions->filter(fn ($r) => $r->caisse_decaissement === $caisse->name);
 
             return [
                 'caisse' => $caisse->name,
                 'count' => $caisseReqs->count(),
                 'total_usd' => (float) $caisseReqs->where('devise', 'USD')->sum('montant_total'),
-                'decaisse_usd' => (float) $caisseReqs->where('status', 'decaisse')->where('devise', 'USD')->sum('montant_total'),
+                'decaisse_usd' => (float) $caisseReqs->whereIn('status', $finalStatuses)->where('devise', 'USD')->sum('montant_total'),
             ];
         });
 
-        $decaisseesCount = $allPeriodRequisitions->where('status', 'decaisse')->count();
-        $nonDecaisseesCount = $allPeriodRequisitions->where('status', '!=', 'decaisse')->count();
+        $decaisseesCount = $allPeriodRequisitions->whereIn('status', $finalStatuses)->count();
+        $nonDecaisseesCount = $allPeriodRequisitions->whereNotIn('status', $finalStatuses)->count();
 
-        $requisitionsList = $allPeriodRequisitions->map(function (Requisition $r) {
+        $requisitionsList = $allPeriodRequisitions->map(function (Requisition $r) use ($finalStatuses) {
             return [
                 'id' => (string) $r->id,
                 'numero' => $r->numero_requisition,
+                'target_month' => $r->target_month,
+                'is_archived' => (bool) $r->is_archived,
                 'projet' => $r->projet,
                 'project_id' => $r->project_id,
                 'initiateurNom' => $r->user?->name ?? 'Inconnu',
@@ -247,7 +319,7 @@ class DashboardController extends Controller
                 'observation' => $r->observation,
                 'derniere_observation' => $r->derniere_observation,
                 'is_urgent' => (bool) $r->is_urgent,
-                'is_decaissee' => $r->status === 'decaisse',
+                'is_decaissee' => in_array($r->status, $finalStatuses, true),
                 'is_delayed' => $this->isDelayed($r),
                 'statusCode' => $r->status,
                 'workflowLevel' => $this->mapWorkflowLevel($r->status),
@@ -283,6 +355,13 @@ class DashboardController extends Controller
             ];
         });
 
+        $specialSessions = SpecialSubmissionSession::with(['project:id,name', 'requester:id,name', 'director:id,name', 'financeUser:id,name'])
+            ->latest()
+            ->take(20)
+            ->get()
+            ->map(fn (SpecialSubmissionSession $s) => $this->formatSpecialSession($s))
+            ->all();
+
         return Inertia::render('Director/Dashboard', [
             'selectedPeriod' => $selectedPeriod,
             'projectsStats' => $projectsStats,
@@ -291,6 +370,8 @@ class DashboardController extends Controller
             'nonDecaisseesCount' => $nonDecaisseesCount,
             'requisitions' => $requisitionsList,
             'isInterim' => $isInterim,
+            'submissionWindow' => $this->windowService->getWindowInfo(),
+            'specialSessions' => $specialSessions,
         ]);
     }
 
@@ -298,7 +379,9 @@ class DashboardController extends Controller
     {
         abort_unless($request->user()?->canApproveAsDirector(), 403);
 
-        $projects = Project::all()->map(function ($p) {
+        $finalStatuses = ['completed', 'decaisse', 'cloture'];
+
+        $projects = Project::all()->map(function ($p) use ($finalStatuses) {
             $reqs = Requisition::where('project_id', $p->id)->orWhere('projet', $p->name)->get();
 
             return [
@@ -308,35 +391,13 @@ class DashboardController extends Controller
                 'count' => $reqs->count(),
                 'total_usd' => (float) $reqs->where('devise', 'USD')->sum('montant_total'),
                 'total_fc' => (float) $reqs->whereIn('devise', ['FC', 'CDF'])->sum('montant_total'),
-                'decaisse_usd' => (float) $reqs->where('status', 'decaisse')->where('devise', 'USD')->sum('montant_total'),
-                'en_attente_count' => $reqs->whereIn('status', ['draft', 'visa_mp', 'visa_pam', 'visa_admin'])->count(),
+                'decaisse_usd' => (float) $reqs->whereIn('status', $finalStatuses)->where('devise', 'USD')->sum('montant_total'),
+                'en_attente_count' => $reqs->where('is_archived', false)->whereIn('status', ['draft', 'visa_mp', 'visa_pam', 'visa_admin'])->count(),
             ];
         });
 
         return Inertia::render('Director/ProjectsSummary', [
             'projects' => $projects,
-        ]);
-    }
-
-    public function directorCaisses(Request $request)
-    {
-        abort_unless($request->user()?->canApproveAsDirector(), 403);
-
-        $caisses = CashRegister::with('activeSession')->get()->map(function ($c) {
-            $reqs = Requisition::where('caisse_decaissement', $c->name)->get();
-
-            return [
-                'nom' => $c->name,
-                'total_dossiers' => $reqs->count(),
-                'total_usd' => (float) $reqs->where('devise', 'USD')->sum('montant_total'),
-                'total_fc' => (float) $reqs->whereIn('devise', ['FC', 'CDF'])->sum('montant_total'),
-                'decaisse_usd' => (float) $reqs->where('status', 'decaisse')->where('devise', 'USD')->sum('montant_total'),
-                'en_attente_usd' => (float) $reqs->where('status', 'decaissement_caisse')->where('devise', 'USD')->sum('montant_total'),
-            ];
-        });
-
-        return Inertia::render('Director/CaissesSummary', [
-            'caisses' => $caisses,
         ]);
     }
 
@@ -346,7 +407,8 @@ class DashboardController extends Controller
 
         $urgences = Requisition::with(['user', 'demandes.justificatifs', 'demandes.splits', 'project'])
             ->where('is_urgent', true)
-            ->whereNotIn('status', ['decaisse', 'cloture', 'rejetee'])
+            ->where('is_archived', false)
+            ->whereNotIn('status', ['ready_for_payment_request', 'pr_draft', 'completed', 'decaisse', 'cloture', 'rejetee', 'archived_unprocessed'])
             ->orderByDesc('created_at')
             ->get()
             ->map(fn ($r) => [
@@ -375,6 +437,8 @@ class DashboardController extends Controller
 
     public function finance(Request $request)
     {
+        $this->windowService->ensureDailyArchivingRan($this->budgetService);
+
         abort_unless($request->user()?->hasRole('finance'), 403);
 
         return $this->renderFinanceDashboard($request->user());
@@ -403,54 +467,40 @@ class DashboardController extends Controller
             'libelle' => $b->libelle,
             'normalizedCode' => BudgetLine::normalizeCode($b->code),
             'solde' => (float) $b->solde,
+            'montant_engage' => (float) $b->montant_engage,
+            'montant_decaisse' => (float) $b->montant_decaisse,
             'devise' => $b->devise,
             'budget_initial' => (float) $b->budget_initial,
         ])->all();
 
-        $pendingSessions = CashRegisterSession::with(['cashRegister', 'cashier'])
-            ->where('status', 'en_attente_autorisation')
-            ->orderByDesc('created_at')
-            ->get()
-            ->map(fn (CashRegisterSession $s) => [
-                'id' => $s->id,
-                'caisse_name' => $s->cashRegister?->name,
-                'caisse_devise' => $s->cashRegister?->devise,
-                'cashier_name' => $s->cashier?->name,
-                'solde_ouverture' => (float) $s->solde_ouverture,
-                'date_session' => $s->date_session->format('d/m/Y'),
-                'observation' => $s->observation_ouverture,
-            ]);
-
-        $caisses = CashRegister::with(['activeSession', 'cashiers'])->get()->map(fn ($c) => [
-            'id' => $c->id,
-            'name' => $c->name,
-            'code' => $c->code,
-            'devise' => $c->devise,
-            'solde_actuel' => (float) $c->solde_actuel,
-            'is_ouverte' => $c->isOuverte(),
-            'cashiers_count' => $c->cashiers->count(),
-            'cashiers_names' => $c->cashiers->pluck('name')->join(', '),
-        ]);
-
         $cashRegisters = CashRegister::where('is_active', true)->orderBy('name')->get(['id', 'name', 'devise']);
         $projects = Project::orderBy('name')->get(['id', 'name', 'full_name']);
         $users = User::orderBy('name')->get(['id', 'name', 'email']);
+
+        $specialSessions = SpecialSubmissionSession::with(['project:id,name', 'requester:id,name', 'director:id,name', 'financeUser:id,name'])
+            ->latest()
+            ->take(25)
+            ->get()
+            ->map(fn (SpecialSubmissionSession $s) => $this->formatSpecialSession($s))
+            ->all();
 
         return Inertia::render('Finance/Dashboard', [
             'projectName' => null,
             'scopeLabel' => 'Tous les projets',
             'projects' => $projects,
             'usersList' => $users,
-            'caisses' => $caisses,
             'cashRegisters' => $cashRegisters,
             'allBudgetLines' => $allBudgetLines,
-            'pendingSessions' => $pendingSessions,
+            'submissionWindow' => $this->windowService->getWindowInfo(),
+            'specialSessions' => $specialSessions,
             'requisitions' => $requisitions->map(function (Requisition $r) use ($budgetLinesByKey) {
-                $canDecideFinance = $r->status === 'visa_pam';
+                $canDecideFinance = ! $r->is_archived && $r->status === 'visa_pam';
 
                 return [
                     'id' => (string) $r->id,
                     'numero' => $r->numero_requisition,
+                    'target_month' => $r->target_month,
+                    'is_archived' => (bool) $r->is_archived,
                     'projet' => $r->projet,
                     'project_id' => $r->project_id,
                     'user_id' => $r->user_id,
@@ -510,6 +560,8 @@ class DashboardController extends Controller
 
     public function adminManager(Request $request)
     {
+        $this->windowService->ensureDailyArchivingRan($this->budgetService);
+
         abort_unless($request->user()?->hasRole('admin_manager'), 403);
 
         return $this->renderAdminManagerDashboard($request->user());
@@ -522,6 +574,7 @@ class DashboardController extends Controller
             ->get();
 
         $requisitions = Requisition::with(['user', 'demandes.justificatifs', 'demandes.splits', 'signatures.user', 'project'])
+            ->where('is_archived', false)
             ->where(function ($query) use ($user) {
                 $query->where('status', 'visa_mp')
                     ->orWhere(function ($urgentQuery) use ($user) {
@@ -532,16 +585,18 @@ class DashboardController extends Controller
             ->orderByDesc('created_at')
             ->get();
 
+        $finalStatuses = ['ready_for_payment_request', 'pr_draft', 'completed', 'decaisse', 'cloture'];
+
         $adminStats = [
-            'en_attente_visa' => $allRequisitions->where('status', 'visa_mp')->count(),
-            'urgences_count' => $allRequisitions->where('is_urgent', true)->whereNotIn('status', ['decaisse', 'cloture', 'rejetee'])->count(),
+            'en_attente_visa' => $allRequisitions->where('is_archived', false)->where('status', 'visa_mp')->count(),
+            'urgences_count' => $allRequisitions->where('is_archived', false)->where('is_urgent', true)->whereNotIn('status', ['completed', 'decaisse', 'cloture', 'rejetee', 'archived_unprocessed'])->count(),
             'total_dossiers' => $allRequisitions->count(),
-            'validees_count' => $allRequisitions->whereIn('status', ['visa_pam', 'visa_admin', 'decaissement_caisse', 'decaisse', 'cloture'])->count(),
-            'renvoyees_pm_count' => $allRequisitions->where('status', 'returned_to_project_manager')->count(),
+            'validees_count' => $allRequisitions->whereIn('status', array_merge(['visa_pam', 'visa_admin', 'decaissement_caisse'], $finalStatuses))->count(),
+            'renvoyees_pm_count' => $allRequisitions->where('is_archived', false)->where('status', 'returned_to_project_manager')->count(),
             'total_usd' => (float) $allRequisitions->where('devise', 'USD')->sum('montant_total'),
             'total_fc' => (float) $allRequisitions->whereIn('devise', ['FC', 'CDF'])->sum('montant_total'),
-            'decaisse_usd' => (float) $allRequisitions->where('status', 'decaisse')->where('devise', 'USD')->sum('montant_total'),
-            'decaisse_fc' => (float) $allRequisitions->where('status', 'decaisse')->whereIn('devise', ['FC', 'CDF'])->sum('montant_total'),
+            'decaisse_usd' => (float) $allRequisitions->whereIn('status', ['completed', 'decaisse', 'cloture'])->where('devise', 'USD')->sum('montant_total'),
+            'decaisse_fc' => (float) $allRequisitions->whereIn('status', ['completed', 'decaisse', 'cloture'])->whereIn('devise', ['FC', 'CDF'])->sum('montant_total'),
         ];
 
         $projectsStats = Project::all()->map(function ($p) use ($allRequisitions) {
@@ -552,26 +607,9 @@ class DashboardController extends Controller
                 'name' => $p->name,
                 'full_name' => $p->full_name,
                 'count' => $projReqs->count(),
-                'en_attente_pam' => $projReqs->where('status', 'visa_mp')->count(),
+                'en_attente_pam' => $projReqs->where('is_archived', false)->where('status', 'visa_mp')->count(),
                 'total_usd' => (float) $projReqs->where('devise', 'USD')->sum('montant_total'),
                 'total_fc' => (float) $projReqs->whereIn('devise', ['FC', 'CDF'])->sum('montant_total'),
-            ];
-        });
-
-        $caissesStats = CashRegister::with('activeSession')->get()->map(function ($c) use ($allRequisitions) {
-            $caisseReqs = $allRequisitions->filter(fn ($r) => $r->caisse_decaissement === $c->name);
-
-            return [
-                'id' => $c->id,
-                'name' => $c->name,
-                'code' => $c->code,
-                'devise' => $c->devise,
-                'solde_actuel' => (float) $c->solde_actuel,
-                'is_ouverte' => $c->isOuverte(),
-                'total_dossiers' => $caisseReqs->count(),
-                'total_usd' => (float) $caisseReqs->where('devise', 'USD')->sum('montant_total'),
-                'total_fc' => (float) $caisseReqs->whereIn('devise', ['FC', 'CDF'])->sum('montant_total'),
-                'decaisse_usd' => (float) $caisseReqs->where('status', 'decaisse')->where('devise', 'USD')->sum('montant_total'),
             ];
         });
 
@@ -591,13 +629,14 @@ class DashboardController extends Controller
             'isInterim' => (bool) $user->is_director_interim,
             'adminStats' => $adminStats,
             'projectsStats' => $projectsStats,
-            'caissesStats' => $caissesStats,
             'projects' => Project::orderBy('name')->get(['id', 'name', 'full_name']),
             'cashRegisters' => CashRegister::where('is_active', true)->orderBy('name')->get(['id', 'name', 'devise']),
             'allBudgetLines' => $allBudgetLines,
             'historyRequisitions' => $allRequisitions->map(fn ($r) => [
                 'id' => (string) $r->id,
                 'numero' => $r->numero_requisition,
+                'target_month' => $r->target_month,
+                'is_archived' => (bool) $r->is_archived,
                 'projet' => $r->projet,
                 'project_id' => $r->project_id,
                 'initiateurNom' => $r->user?->name ?? 'Inconnu',
@@ -615,6 +654,7 @@ class DashboardController extends Controller
             'requisitions' => $requisitions->map(fn ($r) => [
                 'id' => (string) $r->id,
                 'numero' => $r->numero_requisition,
+                'target_month' => $r->target_month,
                 'projet' => $r->projet,
                 'project_id' => $r->project_id,
                 'user_id' => $r->user_id,
@@ -630,8 +670,8 @@ class DashboardController extends Controller
                 'is_delayed' => $this->isDelayed($r),
                 'statusCode' => $r->status,
                 'statusLabel' => $this->getUnifiedStatusLabel($r->status),
-                'canDecide' => $r->status === 'visa_mp',
-                'canCorrect' => ($r->status === 'returned_to_urgent_initiator' && (string) $r->user_id === (string) $user->id),
+                'canDecide' => ! $r->is_archived && $r->status === 'visa_mp',
+                'canCorrect' => (! $r->is_archived && $r->status === 'returned_to_urgent_initiator' && (string) $r->user_id === (string) $user->id),
                 'motifRejet' => $r->signatures->where('action', 'rejected')->last()?->commentaire,
                 'dateSoumission' => $r->created_at?->format('d/m/Y') ?? '',
                 'signatures' => $this->formatSignatures($r->signatures),
@@ -662,6 +702,27 @@ class DashboardController extends Controller
         ]);
     }
 
+    private function formatSpecialSession(SpecialSubmissionSession $s): array
+    {
+        return [
+            'id' => (string) $s->id,
+            'project_id' => (string) $s->project_id,
+            'project_name' => $s->project?->name ?? 'N/A',
+            'requester_name' => $s->requester?->name ?? 'Finance (Direct)',
+            'director_name' => $s->director?->name,
+            'finance_name' => $s->financeUser?->name,
+            'status' => $s->status,
+            'is_currently_active' => $s->isCurrentlyActive(),
+            'reason' => $s->reason,
+            'director_comment' => $s->director_comment,
+            'finance_comment' => $s->finance_comment,
+            'allowed_target_month' => $s->allowed_target_month,
+            'starts_at' => $s->starts_at?->format('d/m/Y H:i'),
+            'ends_at' => $s->ends_at?->format('d/m/Y H:i'),
+            'created_at' => $s->created_at?->format('d/m/Y H:i'),
+        ];
+    }
+
     private function getUnifiedStatusLabel(string $status): string
     {
         return match ($status) {
@@ -671,9 +732,13 @@ class DashboardController extends Controller
             'controle_finance' => 'En attente de la Directrice',
             'visa_admin' => 'En attente de la Directrice',
             'urgent_direction' => 'En attente de la Directrice (Urgence)',
-            'decaissement_caisse' => 'En attente de la Caisse',
-            'decaisse' => 'Décaissée',
-            'cloture' => 'Clôturée',
+            'ready_for_payment_request' => 'Approuvée (Prête pour Payment Request)',
+            'pr_draft' => 'Payment Request en brouillon',
+            'completed' => 'Payment Request validé',
+            'archived_unprocessed' => 'Archivée (Non traitée — Mois expiré)',
+            'decaissement_caisse' => 'Approuvée (Historique Caisse)',
+            'decaisse' => 'Décaissée (Historique)',
+            'cloture' => 'Clôturée (Historique)',
             'returned_to_beneficiary' => 'À corriger par l’initiateur',
             'returned_to_urgent_initiator' => 'Urgence à corriger par l’initiateur',
             'returned_to_project_manager' => 'À arbitrer par le Chef de Projet',
@@ -687,55 +752,57 @@ class DashboardController extends Controller
     private function mapWorkflowLevel(string $status): array
     {
         $label = $this->getUnifiedStatusLabel($status);
-        
-        $step = match($status) {
+
+        $step = match ($status) {
             'draft', 'returned_to_beneficiary', 'returned_to_urgent_initiator', 'urgent_direction' => 1,
             'returned_to_project_manager', 'visa_mp' => 2,
             'visa_pam', 'controle_finance', 'returned_to_finance', 'returned_to_admin_manager' => 3,
             'visa_admin' => 4,
-            'decaissement_caisse' => 5,
-            'decaisse' => 6,
-            'cloture' => 7,
-            'rejetee' => 0,
+            'ready_for_payment_request', 'pr_draft', 'decaissement_caisse' => 5,
+            'completed', 'decaisse', 'cloture' => 6,
+            'rejetee', 'archived_unprocessed' => 0,
             default => 1,
         };
 
-        $color = match($status) {
-            'draft' => 'gray',
+        $color = match ($status) {
+            'draft', 'archived_unprocessed' => 'gray',
             'returned_to_beneficiary', 'returned_to_urgent_initiator', 'returned_to_project_manager', 'returned_to_finance', 'returned_to_admin_manager', 'urgent_direction', 'rejetee' => 'red',
             'visa_mp' => 'blue',
             'visa_pam', 'controle_finance' => 'purple',
             'visa_admin' => 'amber',
-            'decaissement_caisse' => 'emerald',
-            'decaisse' => 'green',
+            'ready_for_payment_request', 'pr_draft', 'decaissement_caisse' => 'emerald',
+            'completed', 'decaisse' => 'green',
             'cloture' => 'black',
             default => 'gray',
         };
-        
+
         return ['step' => $step, 'label' => $label, 'color' => $color];
     }
 
     private function mapWorkflowStatus(string $status): array
     {
         $label = $this->getUnifiedStatusLabel($status);
-        
-        $key = match($status) {
+
+        $key = match ($status) {
             'draft', 'returned_to_project_manager', 'returned_to_finance', 'returned_to_admin_manager' => 'visa_mp',
             'returned_to_beneficiary', 'returned_to_urgent_initiator' => 'brouillon',
             'urgent_direction', 'visa_admin', 'approbation_direction' => 'approbation_direction',
             'visa_mp' => 'visa_pam',
             'visa_pam', 'controle_finance' => 'controle_finance',
-            'decaissement_caisse', 'decaisse', 'cloture' => 'caisse_pret',
+            'ready_for_payment_request', 'pr_draft', 'completed', 'decaissement_caisse', 'decaisse', 'cloture' => 'payment_request',
+            'archived_unprocessed' => 'archive',
             default => 'chef_projet',
         };
 
-        $validator = match($status) {
+        $validator = match ($status) {
             'draft', 'returned_to_project_manager', 'returned_to_finance', 'returned_to_admin_manager' => 'Manager Projet',
             'returned_to_beneficiary', 'returned_to_urgent_initiator' => 'Initiateur',
             'urgent_direction', 'visa_admin', 'approbation_direction' => 'Directrice Générale',
             'visa_mp' => 'Manager Admin (PAM)',
             'visa_pam', 'controle_finance' => 'Manager Finances',
-            'decaissement_caisse', 'decaisse', 'cloture' => 'Caisse',
+            'ready_for_payment_request', 'pr_draft' => 'Payment Request',
+            'completed', 'decaissement_caisse', 'decaisse', 'cloture' => 'Validé / Terminé',
+            'archived_unprocessed' => 'Archivée',
             default => 'Initiateur',
         };
 
@@ -744,10 +811,17 @@ class DashboardController extends Controller
 
     private function buildStats($requisitions): array
     {
-        $validees = $requisitions->filter(fn ($req) => in_array($req->status, ['decaissement_caisse', 'decaisse', 'cloture'], true));
+        $validees = $requisitions->filter(fn ($req) => in_array($req->status, [
+            'ready_for_payment_request',
+            'pr_draft',
+            'completed',
+            'decaissement_caisse',
+            'decaisse',
+            'cloture',
+        ], true));
 
         return [
-            'enCoursCount' => $requisitions->whereIn('status', [
+            'enCoursCount' => $requisitions->where('is_archived', false)->whereIn('status', [
                 'draft',
                 'returned_to_beneficiary',
                 'returned_to_project_manager',
@@ -779,6 +853,8 @@ class DashboardController extends Controller
             return [
                 'id' => $r->id,
                 'code' => $r->numero_requisition,
+                'target_month' => $r->target_month,
+                'is_archived' => (bool) $r->is_archived,
                 'motif' => $r->observation ?: 'Aucun motif',
                 'derniere_observation' => $r->derniere_observation,
                 'projet' => $r->projet,
@@ -789,9 +865,11 @@ class DashboardController extends Controller
                 'montant' => number_format($r->montant_total, 2, '.', ' ').' '.$r->devise,
                 'devise' => $r->devise,
                 'articlesCount' => $r->demandes->count(),
+                'statusCode' => $r->status,
+                'statusLabel' => $status['label'],
                 'motifRejet' => $r->signatures->where('action', 'rejected')->last()?->commentaire,
                 'signatures' => $this->formatSignatures($r->signatures),
-                'canCorrect' => $r->status === 'returned_to_beneficiary',
+                'canCorrect' => ! $r->is_archived && $r->status === 'returned_to_beneficiary',
                 'etapeWorkflow' => [
                     'nom' => $status['label'],
                     'statut' => $status['key'],
@@ -804,18 +882,21 @@ class DashboardController extends Controller
     private function buildProjectManagerRequisitionList($requisitions, string $managerId, $budgetLines): array
     {
         return $requisitions->map(function ($r) use ($budgetLines) {
-            $isReturnedToPm = in_array($r->status, [
+            $isArchived = (bool) $r->is_archived || $r->status === 'archived_unprocessed';
+
+            $isReturnedToPm = ! $isArchived && in_array($r->status, [
                 'returned_to_project_manager',
                 'returned_to_finance',
                 'returned_to_admin_manager',
             ], true);
 
-            $isInitiatorCorrection = in_array($r->status, [
+            $isInitiatorCorrection = ! $isArchived && in_array($r->status, [
                 'returned_to_beneficiary',
                 'returned_to_urgent_initiator',
             ], true);
 
             $statut = match (true) {
+                $isArchived => 'archive',
                 $isReturnedToPm => 'a_corriger',
                 $isInitiatorCorrection => 'a_corriger_initiateur',
                 $r->status === 'draft' => 'en_attente_mp',
@@ -827,10 +908,13 @@ class DashboardController extends Controller
                 'id' => (string) $r->id,
                 'user_id' => $r->user_id,
                 'numero' => $r->numero_requisition,
+                'target_month' => $r->target_month,
+                'is_archived' => $isArchived,
                 'projet' => $r->projet,
                 'project_id' => $r->project_id,
                 'initiateurNom' => $r->user?->name ?? 'Inconnu',
                 'initiateurRole' => $r->user?->role ?? 'Staff',
+                'initiateurSite' => $r->user?->site?->name ?? 'Général',
                 'nature' => $r->nature_requisition,
                 'devise' => $r->devise,
                 'montantTotal' => (float) $r->montant_total,
@@ -844,7 +928,7 @@ class DashboardController extends Controller
                 'statut' => $statut,
                 'statusCode' => $r->status,
                 'statusLabel' => $this->getUnifiedStatusLabel($r->status),
-                'canDecide' => in_array($r->status, ['draft', 'returned_to_project_manager', 'returned_to_finance'], true),
+                'canDecide' => ! $isArchived && in_array($r->status, ['draft', 'returned_to_project_manager', 'returned_to_finance'], true),
                 'canCorrect' => $isReturnedToPm,
                 'financeReturned' => $isReturnedToPm,
                 'needsCorrection' => $isReturnedToPm,
@@ -912,7 +996,7 @@ class DashboardController extends Controller
 
     private function isDelayed(Requisition $requisition): bool
     {
-        if (in_array($requisition->status, ['decaisse', 'cloture', 'rejetee'])) {
+        if ($requisition->is_archived || in_array($requisition->status, ['completed', 'decaisse', 'cloture', 'rejetee', 'archived_unprocessed'], true)) {
             return false;
         }
 

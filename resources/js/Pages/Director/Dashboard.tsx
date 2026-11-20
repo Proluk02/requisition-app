@@ -5,9 +5,9 @@ import AppLayout from '@/Layouts/AppLayout';
 import { PageProps } from '@/types';
 import OfficialPrintSheet from '@/Components/OfficialPrintSheet';
 import KpiCard from '@/Components/Director/KpiCard';
+import SpecialSessionPanel, { type SpecialSessionItem, type SubmissionWindowProp } from '@/Components/SpecialSessionPanel';
 import Toast, { ToastType } from '@/Components/Director/Toast';
 import EmptyState from '@/Components/Director/EmptyState';
-import PinSignatureModal from '@/Components/Director/PinSignatureModal';
 import RequisitionDetailModal from '@/Components/Director/RequisitionDetailModal';
 import type { RequisitionSuivi } from '@/types/requisitionsList';
 import { numberToWordsFR } from '@/lib/numberToWords';
@@ -51,7 +51,7 @@ interface RequisitionDirectrice {
     derniere_observation?: string | null;
     is_urgent: boolean;
     is_decaissee: boolean;
-    is_delayed?: boolean; // NOUVEAU: Pour la gestion des 48h
+    is_delayed?: boolean;
     statusCode: string;
     workflowLevel: WorkflowLevel;
     dateSoumission: string;
@@ -92,6 +92,8 @@ interface Props extends PageProps {
     nonDecaisseesCount: number;
     requisitions: RequisitionDirectrice[];
     isInterim?: boolean;
+    submissionWindow?: SubmissionWindowProp;
+    specialSessions?: SpecialSessionItem[];
 }
 
 const money = (n: number, c: string) =>
@@ -105,6 +107,8 @@ export default function DirectorDashboard({
     nonDecaisseesCount = 0,
     requisitions = [],
     isInterim = false,
+    submissionWindow,
+    specialSessions,
 }: Props) {
     const { auth } = usePage<PageProps>().props;
     const user = auth.user;
@@ -194,10 +198,10 @@ export default function DirectorDashboard({
         setPinError(null);
         router.patch(
             route('requisitions.director-decision', signReq.id),
-            { 
-                decision: 'approve', 
+            {
+                decision: 'approve',
                 pin,
-                observation: observationDirection.trim() || null
+                observation: observationDirection.trim() || null,
             },
             {
                 preserveScroll: true,
@@ -208,8 +212,8 @@ export default function DirectorDashboard({
                     setToast({
                         type: 'success',
                         message: isInterim
-                            ? 'Bon à payer accordé (Pour ordre / Intérim). Le dossier est transmis à la Caisse.'
-                            : 'Bon à payer accordé. Le dossier est transmis au guichet pour décaissement.',
+                            ? 'Approbation finale accordée (Pour ordre / Intérim). Dossier transmis pour création du Payment Request.'
+                            : 'Approbation finale accordée. Le dossier est transmis pour création du Payment Request.',
                     });
                 },
                 onError: (errs) => {
@@ -283,8 +287,11 @@ export default function DirectorDashboard({
             case 'visa_admin':
             case 'urgent_direction':
                 return 'approbation_direction';
+            case 'ready_for_payment_request':
+            case 'pr_draft':
             case 'decaissement_caisse':
                 return 'decaissement_caisse';
+            case 'completed':
             case 'decaisse':
             case 'cloture':
                 return 'cloture';
@@ -365,7 +372,7 @@ export default function DirectorDashboard({
                         <div className="flex items-center gap-2.5">
                             <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
                             <span>
-                                <strong>Mandat d'intérim Direction Générale actif :</strong> Vous êtes connecté en tant que Manager Administratif (PAM). Vos visas apposés porteront la mention légale <strong>« Pour ordre / Intérim »</strong>.
+                                <strong>Mandat d&apos;intérim Direction Générale actif :</strong> Vous êtes connecté en tant que Manager Administratif (PAM). Vos visas apposés porteront la mention légale <strong>« Pour ordre / Intérim »</strong>.
                             </span>
                         </div>
                         <span className="text-[10px] font-mono uppercase bg-emerald-200/70 text-emerald-800 px-2 py-0.5 rounded font-bold">
@@ -379,13 +386,13 @@ export default function DirectorDashboard({
                         <nav className="text-[10px] font-bold uppercase tracking-widest text-[#B2BED6] mb-1.5">
                             <span>Direction Générale</span>
                             <span className="mx-1.5">/</span>
-                            <span className="text-[#04326D]">Étape 4 : Approbation Finale & Bon à Payer</span>
+                            <span className="text-[#04326D]">Étape 4 : Approbation Finale</span>
                         </nav>
                         <h1 className="text-xl font-bold text-[#0B192C]">
                             Supervision des réquisitions
                         </h1>
                         <p className="text-[12px] text-gray-500 mt-1">
-                            Connecté en tant que <strong className="text-[#0B192C]">{user.name}</strong>. Contrôle consolidé des projets et caisses.
+                            Connecté en tant que <strong className="text-[#0B192C]">{user.name}</strong>. Contrôle consolidé des projets et sources de financement.
                         </p>
                     </div>
 
@@ -408,13 +415,13 @@ export default function DirectorDashboard({
                         hint={`Sur ${projectsStats.length} projet${projectsStats.length > 1 ? 's' : ''}`}
                     />
                     <KpiCard
-                        label="Décaissées"
+                        label="Approuvées / PR"
                         value={decaisseesCount}
-                        hint="Fonds remis au guichet"
+                        hint="Prêtes ou PR validé"
                         tone="emerald"
                     />
                     <KpiCard
-                        label="En attente"
+                        label="En cours"
                         value={nonDecaisseesCount}
                         hint="En cours d'approbation"
                         tone="amber"
@@ -433,6 +440,12 @@ export default function DirectorDashboard({
                     />
                 </div>
 
+                <SpecialSessionPanel
+                    mode="director"
+                    submissionWindow={submissionWindow}
+                    sessions={specialSessions}
+                />
+
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                     <div className="bg-white border border-[#B2BED6] rounded-lg p-5 shadow-sm space-y-3">
                         <div className="flex items-center justify-between border-b pb-2.5">
@@ -449,7 +462,7 @@ export default function DirectorDashboard({
                             <div className="relative w-28 h-28 shrink-0 flex items-center justify-center">
                                 <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
                                     <path
-                                        className={donutData.isEmpty ? "text-gray-200" : "text-[#F58F20]"}
+                                        className={donutData.isEmpty ? 'text-gray-200' : 'text-[#F58F20]'}
                                         strokeWidth="4"
                                         stroke="currentColor"
                                         fill="none"
@@ -472,7 +485,7 @@ export default function DirectorDashboard({
                                         {donutData.isEmpty ? '-' : `${donutData.pctDecaisse}%`}
                                     </span>
                                     <span className="text-[8px] font-bold uppercase text-gray-400 block -mt-0.5">
-                                        Décaissé
+                                        Approuvé
                                     </span>
                                 </div>
                             </div>
@@ -481,7 +494,7 @@ export default function DirectorDashboard({
                                 <div className="flex items-center justify-between">
                                     <span className="flex items-center gap-1.5 text-gray-600">
                                         <span className={`w-2.5 h-2.5 rounded-full ${donutData.isEmpty ? 'bg-gray-300' : 'bg-emerald-500'}`} />
-                                        Décaissées :
+                                        Approuvées :
                                     </span>
                                     <strong className="font-mono text-emerald-800">
                                         {donutData.decaisseesCount}
@@ -490,7 +503,7 @@ export default function DirectorDashboard({
                                 <div className="flex items-center justify-between pt-1 border-t border-gray-100">
                                     <span className="flex items-center gap-1.5 text-gray-600">
                                         <span className={`w-2.5 h-2.5 rounded-full ${donutData.isEmpty ? 'bg-gray-300' : 'bg-[#F58F20]'}`} />
-                                        En attente :
+                                        En cours :
                                     </span>
                                     <strong className="font-mono text-[#F58F20]">
                                         {donutData.nonDecaisseesCount}
@@ -511,7 +524,7 @@ export default function DirectorDashboard({
 
                         <div className="space-y-2 pt-1 text-xs">
                             <div className="flex justify-between items-center text-[11px]">
-                                <span className="text-gray-600">Taux d'exécution (Fonds sortis) :</span>
+                                <span className="text-gray-600">Taux d&apos;approbation finale :</span>
                                 <strong className="font-mono text-sm text-[#04326D]">
                                     {gaugeData.pctDecaisse}%
                                 </strong>
@@ -521,12 +534,12 @@ export default function DirectorDashboard({
                                 <div
                                     className={`${gaugeData.isEmpty ? 'bg-gray-300' : 'bg-emerald-500'} transition-all duration-700`}
                                     style={{ width: `${gaugeData.pctDecaisse}%` }}
-                                    title={`Décaissés: ${gaugeData.pctDecaisse}%`}
+                                    title={`Approuvés: ${gaugeData.pctDecaisse}%`}
                                 />
                                 <div
                                     className={`${gaugeData.isEmpty ? 'bg-gray-200' : 'bg-[#F58F20]'} transition-all duration-700`}
                                     style={{ width: `${gaugeData.pctRestant}%` }}
-                                    title={`Engagés restants: ${gaugeData.pctRestant}%`}
+                                    title={`En attente: ${gaugeData.pctRestant}%`}
                                 />
                             </div>
 
@@ -536,7 +549,7 @@ export default function DirectorDashboard({
                                     <strong className="font-mono text-[#04326D]">${gaugeData.totalUSD.toLocaleString('fr-FR')}</strong>
                                 </div>
                                 <div className="flex justify-between">
-                                    <span className="text-gray-500">Fonds libérés en caisse :</span>
+                                    <span className="text-gray-500">Volume approuvé (PR) :</span>
                                     <strong className="font-mono text-emerald-700">${gaugeData.decaisseUSD.toLocaleString('fr-FR')}</strong>
                                 </div>
                             </div>
@@ -556,7 +569,7 @@ export default function DirectorDashboard({
 
                         <div className="pt-5 flex items-end justify-between h-40 gap-2 relative">
                             <div className="absolute inset-0 flex flex-col justify-between pointer-events-none opacity-20 pb-5">
-                                {[1,2,3,4].map(i => <div key={i} className="border-b border-gray-400 w-full h-0"></div>)}
+                                {[1, 2, 3, 4].map(i => <div key={i} className="border-b border-gray-400 w-full h-0"></div>)}
                             </div>
 
                             {timelineReqs.length === 0 ? (
@@ -568,8 +581,8 @@ export default function DirectorDashboard({
                                     const heightPct = Math.max((req.montantTotal / maxTimelineAmount) * 100, 2);
 
                                     let barColor = 'bg-gray-400';
-                                    if (req.is_decaissee) barColor = 'bg-emerald-500';
-                                    else if (req.statusCode === 'decaissement_caisse') barColor = 'bg-[#04326D]';
+                                    if (req.statusCode === 'completed' || req.statusCode === 'decaisse') barColor = 'bg-emerald-500';
+                                    else if (req.statusCode === 'ready_for_payment_request' || req.statusCode === 'pr_draft') barColor = 'bg-[#04326D]';
                                     else if (req.statusCode === 'visa_admin') barColor = 'bg-[#F58F20]';
 
                                     return (
@@ -589,7 +602,7 @@ export default function DirectorDashboard({
                                                 style={{ height: `calc(${heightPct}% - 20px)` }}
                                             />
                                             <span className="text-[9px] font-mono mt-2 text-gray-500 truncate w-full text-center h-4">
-                                                ...{req.numero.split('-').pop()}
+                                                ...{req.numero.split('/').pop()}
                                             </span>
                                         </div>
                                     );
@@ -647,7 +660,7 @@ export default function DirectorDashboard({
                     <section className="lg:col-span-5 bg-white border border-[#B2BED6] rounded">
                         <header className="px-4 py-3 border-b border-[#E2E8F0]">
                             <h2 className="text-[11px] font-bold uppercase tracking-widest text-[#0B192C]">
-                                Situation par caisse
+                                Situation par Caisse / Source
                             </h2>
                         </header>
                         <div className="p-3 space-y-2">
@@ -678,7 +691,7 @@ export default function DirectorDashboard({
                                                         ${c.total_usd.toLocaleString('fr-FR')}
                                                     </p>
                                                     <p className="text-[10px] text-emerald-700 font-bold">
-                                                        Décaissé : ${c.decaisse_usd.toLocaleString('fr-FR')}
+                                                        Approuvé : ${c.decaisse_usd.toLocaleString('fr-FR')}
                                                     </p>
                                                 </div>
                                             </div>
@@ -689,7 +702,7 @@ export default function DirectorDashboard({
                                                 />
                                             </div>
                                         </div>
-                                    )
+                                    );
                                 })
                             )}
                         </div>
@@ -700,10 +713,10 @@ export default function DirectorDashboard({
                     <header className="px-4 py-3 border-b border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                             <h2 className="text-[13px] font-bold text-[#0B192C]">
-                                Niveau d'avancement des réquisitions
+                                Niveau d&apos;avancement des réquisitions
                             </h2>
                             <p className="text-[11px] text-gray-500 mt-0.5">
-                                Cliquez sur une ligne pour consulter le circuit complet et l'historique des visas.
+                                Cliquez sur une ligne pour consulter le circuit complet et l&apos;historique des visas.
                             </p>
                         </div>
 
@@ -725,11 +738,11 @@ export default function DirectorDashboard({
                             <FilterSelect
                                 value={decaissementFilter}
                                 onChange={(v) => setDecaissementFilter(v as 'all' | 'decaissees' | 'non_decaissees')}
-                                label="Décaissement"
+                                label="Statut"
                             >
                                 <option value="all">Toutes</option>
-                                <option value="decaissees">Décaissées</option>
-                                <option value="non_decaissees">Non décaissées</option>
+                                <option value="decaissees">Approuvées / PR</option>
+                                <option value="non_decaissees">En cours</option>
                             </FilterSelect>
                         </div>
                     </header>
@@ -749,7 +762,7 @@ export default function DirectorDashboard({
                                         <th className="py-2.5 px-4">Demandeur</th>
                                         <th className="py-2.5 px-4 text-right">Montant</th>
                                         <th className="py-2.5 px-4 text-center">Workflow</th>
-                                        <th className="py-2.5 px-4 text-center">Décaissement</th>
+                                        <th className="py-2.5 px-4 text-center">Décision DG</th>
                                         <th className="py-2.5 px-4 text-right">Actions</th>
                                     </tr>
                                 </thead>
@@ -792,11 +805,11 @@ export default function DirectorDashboard({
                                             <td className="py-3 px-4 text-center whitespace-nowrap">
                                                 {req.is_decaissee ? (
                                                     <span className="inline-flex items-center text-[10px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded uppercase tracking-wide">
-                                                        Décaissé
+                                                        Approuvée / PR
                                                     </span>
                                                 ) : (
                                                     <span className="inline-flex items-center text-[10px] font-bold text-gray-500 bg-gray-100 border border-gray-200 px-2 py-0.5 rounded uppercase tracking-wide">
-                                                        Non décaissé
+                                                        En attente
                                                     </span>
                                                 )}
                                             </td>
@@ -812,7 +825,7 @@ export default function DirectorDashboard({
                                                                 onClick={() => handleOpenSignature(req)}
                                                                 className="px-2.5 py-1 bg-[#10B981] hover:bg-[#059669] text-white rounded text-[11px] font-bold transition"
                                                             >
-                                                                Bon à payer
+                                                                Approuver
                                                             </button>
                                                             <button
                                                                 type="button"
@@ -859,14 +872,14 @@ export default function DirectorDashboard({
                 onPrint={(req) => handlePrintPreview(req as RequisitionDirectrice)}
             />
 
-            {/* MODALE DU PIN POUR LE BON À PAYER (AVEC OBSERVATION OPTIONNELLE) */}
+            {/* MODALE DU PIN POUR APPROBATION FINALE */}
             {signReq && (
                 <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4 animate-fade-in no-print">
                     <div className="bg-white rounded border-2 border-[#04326D] shadow-2xl max-w-sm w-full p-6 space-y-4 animate-slide-down">
                         <div className="text-center border-b pb-3">
                             <ShieldCheck className="w-8 h-8 text-emerald-600 mx-auto mb-1" />
                             <h3 className="text-sm font-bold uppercase text-[#0B192C]">
-                                Approbation Finale & Bon à Payer
+                                Approbation Finale Direction
                             </h3>
                             <p className="text-[11px] text-gray-500">
                                 Réquisition N° <strong className="font-mono text-[#04326D]">{signReq.numero}</strong> • {money(signReq.montantTotal, signReq.devise)}
@@ -888,7 +901,7 @@ export default function DirectorDashboard({
                                     rows={2}
                                     value={observationDirection}
                                     onChange={(e) => setObservationDirection(e.target.value)}
-                                    placeholder="Ajouter une instruction ou remarque pour la caisse..."
+                                    placeholder="Ajouter une instruction ou remarque..."
                                     className="w-full border border-gray-300 rounded p-1.5 text-xs focus:outline-none focus:border-[#04326D]"
                                 />
                             </div>
@@ -908,7 +921,7 @@ export default function DirectorDashboard({
                             </div>
 
                             <p className="text-[10px] text-gray-400 leading-tight">
-                                Cette validation autorise formellement le décaissement physique des fonds au guichet de caisse.
+                                Cette validation autorise la création du Payment Request officiel ({signReq.nature === 'Service' ? 'transmis au Manager de Projet' : 'transmis au Responsable des Achats'}).
                             </p>
 
                             <div className="flex justify-end gap-2 pt-2 border-t">
@@ -924,7 +937,7 @@ export default function DirectorDashboard({
                                     disabled={signing}
                                     className="px-4 py-1.5 bg-[#10B981] hover:bg-[#059669] text-white rounded text-xs font-bold shadow disabled:opacity-50"
                                 >
-                                    {signing ? 'Validation...' : 'Valider le Bon à Payer'}
+                                    {signing ? 'Validation...' : 'Signer & Approuver'}
                                 </button>
                             </div>
                         </form>

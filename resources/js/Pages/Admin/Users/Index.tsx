@@ -32,8 +32,13 @@ interface Site {
     name: string;
 }
 
+type UserWithAuthorizedProjects = Omit<User, 'role'> & {
+    role: User['role'] | 'dso' | 'coordinator';
+    authorized_projects?: Project[];
+};
+
 interface PaginatedUsers {
-    data: User[];
+    data: UserWithAuthorizedProjects[];
     links: { url: string | null; label: string; active: boolean }[];
     from: number;
     to: number;
@@ -71,7 +76,7 @@ export default function Index({ users, filters, roles, projects, sites }: Props)
     const [projectId, setProjectId] = useState(filters.project_id || '');
     const [siteId, setSiteId] = useState(filters.site_id || '');
 
-    const [userToDelete, setUserToDelete] = useState<User | null>(null);
+    const [userToDelete, setUserToDelete] = useState<UserWithAuthorizedProjects | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
 
     const isFirstRender = useRef(true);
@@ -109,7 +114,7 @@ export default function Index({ users, filters, roles, projects, sites }: Props)
         setSiteId('');
     };
 
-    const handleToggleStatus = (user: User) => {
+    const handleToggleStatus = (user: UserWithAuthorizedProjects) => {
         router.patch(route('admin.users.toggle-status', user.id), {}, { preserveScroll: true });
     };
 
@@ -162,7 +167,7 @@ export default function Index({ users, filters, roles, projects, sites }: Props)
                         <h1 className="text-xl font-bold text-on-surface">Gestion des Utilisateurs</h1>
                         <p className="text-xs text-gray-500 mt-1">
                             {users.total} compte{users.total > 1 ? 's' : ''} enregistré
-                            {users.total > 1 ? 's' : ''} au sein de l'organisation
+                            {users.total > 1 ? 's' : ''} au sein de l&apos;organisation
                         </p>
                     </div>
                     <Link
@@ -308,7 +313,7 @@ export default function Index({ users, filters, roles, projects, sites }: Props)
                                                             {formatRole(u.role)}
                                                         </span>
                                                     </td>
-                                                    <td className="px-4 py-3.5 text-xs text-gray-600 whitespace-nowrap">
+                                                    <td className="px-4 py-3.5 text-xs text-gray-600">
                                                         {u.role === 'coordinator' ? (
                                                             u.site ? (
                                                                 <span className="inline-flex items-center gap-1 rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-800">
@@ -320,6 +325,24 @@ export default function Index({ users, filters, roles, projects, sites }: Props)
                                                                     Sans site
                                                                 </span>
                                                             )
+                                                        ) : u.role === 'dso' ? (
+                                                            <div className="flex flex-wrap gap-1">
+                                                                {u.project?.name && (
+                                                                    <span className="rounded bg-purple-100 border border-purple-200 px-2 py-0.5 text-[10px] font-bold text-purple-900">
+                                                                        {u.project.name} (Principal)
+                                                                    </span>
+                                                                )}
+                                                                {(u.authorized_projects ?? [])
+                                                                    .filter((p) => p.id !== u.project?.id)
+                                                                    .map((p) => (
+                                                                        <span
+                                                                            key={p.id}
+                                                                            className="rounded bg-purple-50 border border-purple-200 px-1.5 py-0.5 text-[10px] font-medium text-purple-800"
+                                                                        >
+                                                                            {p.name}
+                                                                        </span>
+                                                                    ))}
+                                                            </div>
                                                         ) : u.project?.name ? (
                                                             <span className="font-medium text-on-surface">
                                                                 {u.project.name}
@@ -438,11 +461,11 @@ export default function Index({ users, filters, roles, projects, sites }: Props)
                         <div className="bg-white border border-outline-soft rounded-lg p-5 shadow-card space-y-3">
                             <h2 className="text-xs font-bold text-on-surface uppercase tracking-wider flex items-center gap-2 border-b border-outline-soft pb-2.5">
                                 <Lock className="w-4 h-4 text-primary" />
-                                <span>Contrôle d'Accès</span>
+                                <span>Contrôle d&apos;Accès</span>
                             </h2>
                             <p className="text-xs text-gray-600 leading-relaxed">
-                                Les comptes sont exclusivement créés par l'Administrateur. La
-                                connexion s'effectue via <strong>identifiant professionnel</strong> ou
+                                Les comptes sont exclusivement créés par l&apos;Administrateur. La
+                                connexion s&apos;effectue via <strong>identifiant professionnel</strong> ou
                                 par mot de passe temporaire.
                             </p>
                             <div className="p-3 bg-surface-muted rounded-md border border-outline-soft text-xs space-y-1">
@@ -451,7 +474,7 @@ export default function Index({ users, filters, roles, projects, sites }: Props)
                                     Règle de sécurité active
                                 </p>
                                 <p className="text-[11px] text-gray-500 leading-relaxed">
-                                    Pas d'auto-enregistrement public. Seuls les emails inscrits dans
+                                    Pas d&apos;auto-enregistrement public. Seuls les emails inscrits dans
                                     ce tableau sont autorisés.
                                 </p>
                             </div>
@@ -467,20 +490,24 @@ export default function Index({ users, filters, roles, projects, sites }: Props)
                                     <strong className="text-on-surface text-[11px]">Initiateurs</strong>
                                 </div>
                                 <div className="flex justify-between items-center">
+                                    <span className="text-gray-600">DSO (Assistant Social)</span>
+                                    <strong className="text-purple-700 text-[11px]">Multi-projets sociaux</strong>
+                                </div>
+                                <div className="flex justify-between items-center">
                                     <span className="text-gray-600">Manager de Projet</span>
-                                    <strong className="text-primary text-[11px]">1er Visa & Caisse</strong>
+                                    <strong className="text-primary text-[11px]">1er Visa & PR Services</strong>
+                                </div>
+                                <div className="flex justify-between items-center">
+                                    <span className="text-gray-600">Responsable Achats</span>
+                                    <strong className="text-primary text-[11px]">PR Achats</strong>
                                 </div>
                                 <div className="flex justify-between items-center">
                                     <span className="text-gray-600">Manager Finances</span>
-                                    <strong className="text-primary text-[11px]">Contrôle Budgétaire</strong>
+                                    <strong className="text-primary text-[11px]">Contrôle & Référentiels</strong>
                                 </div>
                                 <div className="flex justify-between items-center">
                                     <span className="text-gray-600">Direction Générale</span>
                                     <strong className="text-tertiary text-[11px]">Approbation Finale</strong>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                    <span className="text-gray-600">Caisse</span>
-                                    <strong className="text-success text-[11px]">Décaissement</strong>
                                 </div>
                             </div>
                         </div>
@@ -498,7 +525,7 @@ export default function Index({ users, filters, roles, projects, sites }: Props)
                             </div>
                             <div>
                                 <h3 className="text-lg font-bold text-gray-900">
-                                    Supprimer l'utilisateur
+                                    Supprimer l&apos;utilisateur
                                 </h3>
                                 <p className="text-sm text-gray-500 mt-2">
                                     Êtes-vous sûr de vouloir supprimer définitivement le compte de <strong className="text-gray-800">{userToDelete.name}</strong> ? Cette action est irréversible.

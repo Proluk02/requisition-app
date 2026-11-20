@@ -19,7 +19,7 @@ import {
     ChevronRight,
     Paperclip,
     Download,
-    AlertCircle
+    AlertCircle,
 } from 'lucide-react';
 
 interface CaisseOption {
@@ -58,10 +58,12 @@ export default function RequisitionsIndex({
 
     const filteredList = useMemo(() => {
         return requisitions.filter((r) => {
+            const q = search.toLowerCase();
             const matchesSearch =
-                r.numero.toLowerCase().includes(search.toLowerCase()) ||
-                (r.observation && r.observation.toLowerCase().includes(search.toLowerCase())) ||
-                r.caisse.toLowerCase().includes(search.toLowerCase());
+                r.numero.toLowerCase().includes(q) ||
+                (r.observation && r.observation.toLowerCase().includes(q)) ||
+                r.caisse.toLowerCase().includes(q) ||
+                r.projet.toLowerCase().includes(q);
 
             const matchesEtape = filterEtape === 'all' || r.etapeActuelle === filterEtape;
             const matchesDevise = filterDevise === 'all' || r.devise === filterDevise;
@@ -90,6 +92,22 @@ export default function RequisitionsIndex({
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+    };
+
+    const handleEditCaisseChange = (caisseName: string) => {
+        if (!editReq) return;
+        const caisseObj = caisses.find((c) => c.name === caisseName);
+        let newDevise = editReq.devise;
+        if (caisseObj) {
+            const raw = caisseObj.devise.toUpperCase();
+            newDevise = raw === 'FC' || raw === 'CDF' ? 'FC' : raw === 'USD' ? 'USD' : 'EUR';
+        }
+        setEditReq({
+            ...editReq,
+            caisse: caisseName,
+            devise: newDevise,
+            montantLettres: numberToWordsFR(editReq.montantTotal, newDevise),
+        });
     };
 
     const handleSaveEdit = (e: React.FormEvent) => {
@@ -193,9 +211,12 @@ export default function RequisitionsIndex({
             case 'urgent_direction':
                 colorClasses = 'bg-blue-50 text-[#04326D] border-blue-200';
                 break;
+            case 'ready_for_payment_request':
+            case 'pr_draft':
             case 'decaissement_caisse':
                 colorClasses = 'bg-emerald-50 text-emerald-800 border-emerald-200';
                 break;
+            case 'completed':
             case 'decaisse':
                 colorClasses = 'bg-green-100 text-green-900 border-green-300';
                 break;
@@ -214,7 +235,7 @@ export default function RequisitionsIndex({
     return (
         <AppLayout>
             <Head title="Mes Réquisitions" />
-            
+
             <style>{`
                 @media screen {
                     #bon-pasteur-print-zone { display: none; }
@@ -249,10 +270,10 @@ export default function RequisitionsIndex({
                             <span className="text-[#04326D]">Mes Réquisitions</span>
                         </nav>
                         <h1 className="text-xl font-bold text-[#0B192C] tracking-tight">
-                            Suivi des Réquisitions & Workflow
+                            Suivi des Réquisitions &amp; Workflow
                         </h1>
                         <p className="text-xs text-gray-500 mt-1">
-                            Visualisez l'état d'avancement des signatures et gérez vos bons de demande.
+                            Visualisez l&apos;état d&apos;avancement des signatures et gérez vos bons de demande.
                         </p>
                     </div>
 
@@ -270,7 +291,7 @@ export default function RequisitionsIndex({
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                         <input
                             type="text"
-                            placeholder="Rechercher numéro, caisse, motif…"
+                            placeholder="Rechercher numéro, projet, caisse, motif…"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             className="w-full pl-9 pr-3 py-1.5 border border-[#B2BED6] rounded text-xs focus:outline-none focus:border-[#04326D] transition"
@@ -289,8 +310,8 @@ export default function RequisitionsIndex({
                             <option value="visa_pam">En attente du PAM</option>
                             <option value="controle_finance">En attente des Finances</option>
                             <option value="approbation_direction">En attente Direction</option>
-                            <option value="decaissement_caisse">Caisse (Prêt)</option>
-                            <option value="cloture">Clôturé</option>
+                            <option value="payment_request">Payment Request</option>
+                            <option value="cloture">PR Validé / Clôturé</option>
                         </select>
 
                         <select
@@ -337,7 +358,7 @@ export default function RequisitionsIndex({
                             <thead>
                                 <tr className="bg-[#0B192C] text-white uppercase text-[10px] font-bold tracking-wider">
                                     <th className="py-3 px-4">Numéro</th>
-                                    <th className="py-3 px-4">Date & Nature</th>
+                                    <th className="py-3 px-4">Date &amp; Nature</th>
                                     <th className="py-3 px-4">Projet / Caisse</th>
                                     <th className="py-3 px-4">Observation / Lignes</th>
                                     <th className="py-3 px-4 text-right">Montant Total</th>
@@ -360,7 +381,7 @@ export default function RequisitionsIndex({
                                     </tr>
                                 ) : (
                                     filteredList.map((req) => {
-                                        const canEdit = req.statusCode === 'draft' 
+                                        const canEdit = req.statusCode === 'draft'
                                             || req.statusCode === 'returned_to_beneficiary'
                                             || req.statusCode === 'returned_to_urgent_initiator';
 
@@ -422,7 +443,7 @@ export default function RequisitionsIndex({
                                                                 <Pencil className="w-4 h-4" />
                                                             </button>
                                                         )}
-                                                        
+
                                                         <button
                                                             type="button"
                                                             onClick={() => setViewReq(req)}
@@ -524,14 +545,14 @@ export default function RequisitionsIndex({
 
                         <div>
                             <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-4">
-                                Circuit d'approbation actuel
+                                Circuit d&apos;approbation actuel
                             </h3>
                             <WorkflowStepper statusCode={viewReq.statusCode ?? ''} isUrgent={!!viewReq.is_urgent} />
                         </div>
 
                         <div>
                             <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
-                                Historique des Signatures & Visas
+                                Historique des Signatures &amp; Visas
                             </h3>
                             <div className="bg-gray-50 rounded border border-gray-200 p-3 shadow-inner">
                                 <SignatureHistory signatures={viewReq.signatures} />
@@ -691,17 +712,15 @@ export default function RequisitionsIndex({
                                     </p>
                                 </div>
                             </div>
-                            
+
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50 p-4 border border-[#E2E8F0] rounded">
                                 <div>
                                     <label className="block font-bold text-gray-700 mb-1.5 uppercase text-[10px]">
-                                        Caisse de Décaissement *
+                                        Caisse / Source de Paiement *
                                     </label>
                                     <select
                                         value={editReq.caisse}
-                                        onChange={(e) =>
-                                            setEditReq({ ...editReq, caisse: e.target.value })
-                                        }
+                                        onChange={(e) => handleEditCaisseChange(e.target.value)}
                                         className="w-full border border-[#B2BED6] rounded p-2 text-xs font-semibold focus:outline-none focus:border-[#04326D] bg-white shadow-sm"
                                         required
                                     >
@@ -714,19 +733,14 @@ export default function RequisitionsIndex({
                                 </div>
                                 <div>
                                     <label className="block font-bold text-gray-700 mb-1.5 uppercase text-[10px]">
-                                        Devise du document *
+                                        Devise du document (liée à la caisse)
                                     </label>
-                                    <select
+                                    <input
+                                        type="text"
                                         value={editReq.devise}
-                                        onChange={(e) =>
-                                            setEditReq({ ...editReq, devise: e.target.value as any })
-                                        }
-                                        className="w-full border border-[#B2BED6] rounded p-2 text-xs font-semibold focus:outline-none focus:border-[#04326D] bg-white shadow-sm"
-                                    >
-                                        <option value="USD">USD ($)</option>
-                                        <option value="FC">Francs Congolais (FC)</option>
-                                        <option value="EUR">Euro (€)</option>
-                                    </select>
+                                        disabled
+                                        className="w-full border border-emerald-300 bg-emerald-50/60 rounded p-2 text-xs font-mono font-bold text-emerald-900 cursor-not-allowed"
+                                    />
                                 </div>
                                 <div className="md:col-span-2">
                                     <label className="block font-bold text-gray-700 mb-1.5 uppercase text-[10px]">
@@ -746,7 +760,7 @@ export default function RequisitionsIndex({
 
                             <div>
                                 <h3 className="font-bold text-[#0B192C] uppercase tracking-wider mb-2">
-                                    Lignes d'Articles ou Services
+                                    Lignes d&apos;Articles ou Services
                                 </h3>
                                 <div className="space-y-3">
                                     {editReq.articles.map((art) => (

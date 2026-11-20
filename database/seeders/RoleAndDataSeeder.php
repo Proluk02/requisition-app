@@ -13,7 +13,6 @@ class RoleAndDataSeeder extends Seeder
 {
     public function run(): void
     {
-
         $roles = [
             'admin',
             'beneficiary',
@@ -22,8 +21,8 @@ class RoleAndDataSeeder extends Seeder
             'admin_manager',
             'director',
             'purchaser',
-            'cashier',
             'coordinator',
+            'dso',
         ];
 
         foreach ($roles as $role) {
@@ -74,6 +73,9 @@ class RoleAndDataSeeder extends Seeder
             'Mukoma',
             'Kapata',
             'Musonoie',
+            'Chakuishi Farm',
+            'Kisote',
+            'Katapula',
         ];
 
         foreach ($sites as $site) {

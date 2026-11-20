@@ -12,7 +12,9 @@ use App\Models\Project;
 use App\Models\Requisition;
 use App\Models\RequisitionSignature;
 use App\Models\User;
-use App\Notifications\RequisitionReadyForDisbursement;
+use App\Notifications\RequisitionReadyForPaymentRequest;
+use App\Services\BudgetEngagementService;
+use App\Services\SubmissionWindowService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Endroid\QrCode\Encoding\Encoding;
 use Endroid\QrCode\ErrorCorrectionLevel;
@@ -24,6 +26,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -32,8 +35,10 @@ use Inertia\Inertia;
 
 class RequisitionController extends Controller
 {
-    public function index()
+    public function index(SubmissionWindowService $windowService, BudgetEngagementService $budgetService)
     {
+        $windowService->ensureDailyArchivingRan($budgetService);
+
         $requisitions = Requisition::with(['demandes.justificatifs', 'demandes.splits', 'signatures.user', 'project', 'user'])
             ->where('user_id', Auth::id())
             ->orderByDesc('created_at')
@@ -42,6 +47,9 @@ class RequisitionController extends Controller
                 return [
                     'id' => $requisition->id,
                     'numero' => $requisition->numero_requisition,
+                    'target_month' => $requisition->target_month,
+                    'is_archived' => (bool) $requisition->is_archived,
+                    'archived_reason' => $requisition->archived_reason,
                     'projet' => $requisition->projet,
                     'project_id' => $requisition->project_id,
                     'demandeurNom' => $requisition->user?->name ?? Auth::user()->name,
@@ -71,8 +79,13 @@ class RequisitionController extends Controller
                         'visa_pam' => 'En attente des Finances',
                         'controle_finance' => 'En attente des Finances',
                         'visa_admin' => 'En attente de la Directrice',
-                        'decaissement_caisse' => 'En attente de la Caisse',
-                        'decaisse' => 'Décaissée',
+                        'ready_for_payment_request' => 'Approuvée (Prête pour Payment Request)',
+                        'pr_draft' => 'Payment Request en brouillon',
+                        'completed' => 'Payment Request validé',
+                        'archived_unprocessed' => 'Archivée (Non traitée — Mois expiré)',
+                        'decaissement_caisse' => 'Approuvée (Historique Caisse)',
+                        'decaisse' => 'Décaissée (Historique)',
+                        'cloture' => 'Clôturée (Historique)',
                         default => ucfirst(str_replace('_', ' ', $requisition->status)),
                     },
                     'etapeActuelle' => $this->mapStatusToWorkflow($requisition->status),
@@ -144,6 +157,7 @@ class RequisitionController extends Controller
             || ($user->hasRole('project_manager') && $user->project_id !== null && $user->project_id === $requisition?->project_id)
             || $user->hasRole('finance')
             || $user->hasRole('admin_manager')
+            || $user->hasRole('purchaser')
             || $user->canApproveAsDirector();
 
         abort_unless($isAuthorized, 403, 'Vous n’êtes pas autorisé à consulter ce fichier.');
@@ -157,9 +171,11 @@ class RequisitionController extends Controller
         ]);
     }
 
-    public function update(Request $request, Requisition $requisition)
+    public function update(Request $request, Requisition $requisition, BudgetEngagementService $budgetService)
     {
         $user = $request->user();
+        abort_if($requisition->is_archived || $requisition->status === 'archived_unprocessed', 403, 'Cette réquisition est archivée et ne peut plus être modifiée.');
+
         $resubmissionStatus = $this->correctionResubmissionStatus($user, $requisition);
         abort_unless($resubmissionStatus !== null, 403, 'Vous n’êtes pas autorisé à corriger cette réquisition à ce stade.');
 
@@ -190,10 +206,10 @@ class RequisitionController extends Controller
 
         $natureRequisition = $validated['nature_requisition'] ?? $requisition->nature_requisition;
 
-        DB::transaction(function () use ($validated, $requisition, $natureRequisition, $user, $resubmissionStatus, $request) {
+        DB::transaction(function () use ($validated, $requisition, $natureRequisition, $user, $resubmissionStatus, $request, $budgetService) {
             $lockedRequisition = Requisition::query()->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
             abort_unless(
-                $this->correctionResubmissionStatus($user, $lockedRequisition) === $resubmissionStatus,
+                ! $lockedRequisition->is_archived && $this->correctionResubmissionStatus($user, $lockedRequisition) === $resubmissionStatus,
                 403,
                 'Cette réquisition n’est plus disponible pour correction.'
             );
@@ -284,6 +300,10 @@ class RequisitionController extends Controller
                 'status' => $resubmissionStatus,
             ]);
 
+            if ($resubmissionStatus === 'visa_mp') {
+                $budgetService->engageForRequisition($lockedRequisition, $activeRate);
+            }
+
             $correctionRole = match (true) {
                 $user->hasRole('project_manager') => 'project_manager',
                 $user->hasRole('finance') => 'finance',
@@ -335,12 +355,15 @@ class RequisitionController extends Controller
         return null;
     }
 
-    public function store(Request $request)
+    public function store(Request $request, SubmissionWindowService $windowService, BudgetEngagementService $budgetService)
     {
+        $windowService->ensureDailyArchivingRan($budgetService);
+
         $validated = $request->validate([
             'nature_requisition' => ['required', 'in:Achat,Service'],
             'projet' => ['required', 'string', 'exists:projects,name'],
             'project_code' => ['nullable', 'string'],
+            'target_month' => ['nullable', 'regex:/^\d{4}-\d{2}$/'],
             'caisse_decaissement' => ['required', 'string', Rule::exists('cash_registers', 'name')->where('is_active', true)],
             'devise' => ['required', 'in:USD,FC,EUR'],
             'observation' => ['nullable', 'string'],
@@ -369,27 +392,56 @@ class RequisitionController extends Controller
         $project = Project::where('name', $validated['projet'])->firstOrFail();
         $user = $request->user();
         abort_unless(
-            $user->hasRole('beneficiary') || $user->hasRole('coordinator') || $user->hasRole('project_manager'),
+            $user->hasRole('beneficiary') || $user->hasRole('coordinator') || $user->hasRole('project_manager') || $user->hasRole('dso'),
             403,
-            'Seuls un bénéficiaire, un coordinateur ou un Manager de Projet peut créer une réquisition.'
+            'Seuls un bénéficiaire, un coordinateur, un DSO ou un Manager de Projet peut créer une réquisition.'
         );
 
         if ($user->hasRole('project_manager')) {
             abort_unless($user->project_id !== null && $user->project_id === $project->id, 403, 'Vous ne pouvez créer une réquisition que pour votre projet.');
         }
 
-        // ---> CONTRÔLE DE SÉCURITÉ COORDINATEUR (S'assurer que le projet du POST est bien lié au site du Cordo)
         if ($user->hasRole('coordinator')) {
             abort_unless($user->site_id !== null, 403, 'Vous n\'êtes affecté à aucun site opérationnel.');
-            
+
             $isProjectInSite = $user->site->projects()->where('projects.id', $project->id)->exists();
             abort_unless(
-                $isProjectInSite, 
-                403, 
+                $isProjectInSite,
+                403,
                 "Sécurité : Le projet {$project->name} n'est pas rattaché au site que vous coordonnez."
             );
         }
-        // -----------------------------------------------------------------------------------------------------
+
+        if ($user->hasRole('dso')) {
+            $allowedIds = $user->accessibleProjectIds();
+            abort_unless(
+                in_array((string) $project->id, $allowedIds, true),
+                403,
+                "Sécurité : Vous n'êtes pas autorisé à créer une réquisition sur le projet {$project->name}."
+            );
+        }
+
+        // Vérification de la fenêtre de soumission (20-25 ou Session Spéciale active pour ce projet)
+        if (! $windowService->canProjectSubmit((string) $project->id)) {
+            return Redirect::back()->withErrors([
+                'projet' => "Hors délai de soumission (du 20 au 25 du mois). Aucune session spéciale n'est ouverte pour le projet {$project->name}. Demandez l'autorisation à la Directrice afin que la Finance ouvre une session spéciale.",
+            ]);
+        }
+
+        $windowInfo = $windowService->getWindowInfo();
+        $activeSession = $windowService->getActiveSessionForProject((string) $project->id);
+        $allowedMonths = array_unique(array_filter([
+            $windowInfo['current_month'],
+            $windowInfo['next_month'],
+            $activeSession?->allowed_target_month,
+        ]));
+
+        $targetMonth = $validated['target_month'] ?? $windowInfo['default_month'];
+        if (! in_array($targetMonth, $allowedMonths, true)) {
+            return Redirect::back()->withErrors([
+                'target_month' => 'Le mois cible sélectionné n’est pas autorisé pour cette période.',
+            ]);
+        }
 
         $initialesProjet = strtoupper(substr($project->name, 0, 2));
         $moisCourant = now()->format('m');
@@ -409,6 +461,7 @@ class RequisitionController extends Controller
             'user_id' => $user->id,
             'project_id' => $project->id,
             'numero_requisition' => $numeroChronologique,
+            'target_month' => $targetMonth,
             'nature_requisition' => $validated['nature_requisition'],
             'projet' => $validated['projet'],
             'project_code' => $initialesProjet,
@@ -431,10 +484,10 @@ class RequisitionController extends Controller
             $user,
             'initiateur',
             'submitted',
-            $isUrgent ? 'Soumission URGENTE (Circuit normal prioritaire)' : 'Soumission initiale'
+            ($isUrgent ? 'Soumission URGENTE' : 'Soumission initiale')." (Mois cible : {$targetMonth})"
         );
 
-        $this->notifierUtilisateur($user->id, 'Réquisition transmise', "Votre réquisition {$numeroChronologique} a été transmise avec succès au Manager de Projet.", $isUrgent);
+        $this->notifierUtilisateur($user->id, 'Réquisition transmise', "Votre réquisition {$numeroChronologique} ({$targetMonth}) a été transmise avec succès au Manager de Projet.", $isUrgent);
         $this->notifierRole('project_manager', $project->id, $isUrgent ? 'URGENT : Réquisition à viser' : 'Nouvelle réquisition à viser', "La réquisition {$numeroChronologique} ({$requisition->montant_total} {$requisition->devise}) de {$user->name} attend votre visa.", $isUrgent);
 
         foreach ($request->input('lignes', []) as $ligneIndex => $ligne) {
@@ -476,15 +529,16 @@ class RequisitionController extends Controller
             }
         }
 
-        return Redirect::route('dashboard')->with('success', "Réquisition {$numeroChronologique} enregistrée avec succès.");
+        return Redirect::route('dashboard')->with('success', "Réquisition {$numeroChronologique} ({$targetMonth}) enregistrée avec succès.");
     }
 
-    public function managerDecision(Request $request, Requisition $requisition)
+    public function managerDecision(Request $request, Requisition $requisition, BudgetEngagementService $budgetService)
     {
         $user = $request->user();
 
         abort_unless($user?->hasRole('project_manager'), 403, 'Action réservée au Manager de Projet.');
         abort_unless($user->project_id !== null && $user->project_id === $requisition->project_id, 403, 'Cette réquisition appartient à un autre projet.');
+        abort_if($requisition->is_archived || $requisition->status === 'archived_unprocessed', 403, 'Cette réquisition est archivée.');
 
         abort_unless(in_array($requisition->status, ['draft', 'visa_mp', 'returned_to_project_manager']), 403,
             'La réquisition n\'est pas dans un statut en attente de l\'arbitrage du Manager de Projet.');
@@ -501,14 +555,14 @@ class RequisitionController extends Controller
                 Rule::exists('cash_registers', 'name')->where('is_active', true),
             ],
             'motif_rejet' => ['required_if:decision,reject', 'nullable', 'string', 'max:5000'],
-            
+
             'articles' => ['nullable', 'array'],
             'articles.*.id' => ['required_with:articles', 'string'],
             'articles.*.activite' => ['required_with:articles', 'string', 'max:255'],
             'articles.*.quantiteOuDuree' => ['required_with:articles', 'numeric', 'min:0'],
             'articles.*.prixUnitaire' => ['required_with:articles', 'numeric', 'min:0'],
             'articles.*.code_allocation' => ['nullable', 'string', 'max:255'],
-            
+
             'articles.*.splits' => ['nullable', 'array'],
             'articles.*.splits.*.code_allocation' => ['required_with:articles.*.splits', 'string', 'max:255'],
             'articles.*.splits.*.montant' => ['required_with:articles.*.splits', 'numeric', 'min:0.01'],
@@ -525,195 +579,205 @@ class RequisitionController extends Controller
             }
         }
 
-        $resultat = DB::transaction(function () use ($validated, $requisition, $user) {
-            $lockedRequisition = Requisition::query()->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
+        try {
+            DB::transaction(function () use ($validated, $requisition, $user, $budgetService) {
+                $lockedRequisition = Requisition::query()->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
 
-            abort_unless(
-                $lockedRequisition->project_id === $user->project_id
-                    && in_array($lockedRequisition->status, ['draft', 'visa_mp', 'returned_to_project_manager']),
-                403,
-                'La réquisition n\'est pas dans un statut en attente de l\'arbitrage du Manager de Projet.'
-            );
+                abort_unless(
+                    ! $lockedRequisition->is_archived
+                        && $lockedRequisition->project_id === $user->project_id
+                        && in_array($lockedRequisition->status, ['draft', 'visa_mp', 'returned_to_project_manager']),
+                    403,
+                    'La réquisition n\'est pas dans un statut en attente de l\'arbitrage du Manager de Projet.'
+                );
 
-            if ($validated['decision'] === 'approve') {
-                $caisseChoisie = $validated['caisse_decaissement'] ?? $lockedRequisition->caisse_decaissement;
-                $caisseModel = CashRegister::where('name', $caisseChoisie)->first();
-                if ($caisseModel && $caisseModel->devise !== $lockedRequisition->devise) {
-                    return [
-                        'success' => false,
-                        'error' => "Incohérence : la caisse « {$caisseModel->name} » fonctionne en {$caisseModel->devise}, alors que la réquisition est en {$lockedRequisition->devise}."
-                    ];
-                }
+                if ($validated['decision'] === 'approve') {
+                    // Libère un éventuel engagement précédent avant de recalculer le solde et ré-engager
+                    $budgetService->releaseForRequisition($lockedRequisition);
 
-                $demandes = $lockedRequisition->demandes()->lockForUpdate()->get()->keyBy('id');
-                $nouveauMontantTotal = 0;
-                $activeRate = DailyExchangeRate::getActiveRate();
-
-                if (! empty($validated['articles'])) {
-                    foreach ($validated['articles'] as $artData) {
-                        $demande = $demandes->get($artData['id']);
-                        if (! $demande) continue;
-
-                        $qte = (float) $artData['quantiteOuDuree'];
-                        $pu = (float) $artData['prixUnitaire'];
-                        $totalLigne = round($qte * $pu, 2);
-                        $nouveauMontantTotal += $totalLigne;
-
-                        $codePrincipal = trim((string) ($artData['code_allocation'] ?? ''));
-                        $splitsData = $artData['splits'] ?? [];
-
-                        if (! empty($splitsData)) {
-                            $sommeSplits = round(array_sum(array_column($splitsData, 'montant')), 2);
-                            if (abs($sommeSplits - $totalLigne) > 0.05) {
-                                return [
-                                    'success' => false,
-                                    'error' => "Erreur de ventilation sur « {$demande->activite} » : La somme des montants ventilés ({$sommeSplits} {$lockedRequisition->devise}) doit être exactement égale au total de la ligne ({$totalLigne} {$lockedRequisition->devise})."
-                                ];
-                            }
-
-                            foreach ($splitsData as $split) {
-                                $codeNorm = BudgetLine::normalizeCode($split['code_allocation']);
-                                $bLine = BudgetLine::where('project_id', $lockedRequisition->project_id)
-                                    ->whereRaw('LOWER(TRIM(code)) = ?', [$codeNorm])
-                                    ->first();
-
-                                $convSplit = DailyExchangeRate::convertToEur((float) $split['montant'], $lockedRequisition->devise, $activeRate);
-                                if ($bLine && $convSplit['montant_eur'] > (float) $bLine->solde) {
-                                    return [
-                                        'success' => false,
-                                        'error' => "Dépassement sur code ventilé {$bLine->code} : Nécessite {$convSplit['montant_eur']} EUR ({$split['montant']} {$lockedRequisition->devise}), solde dispo : {$bLine->solde} EUR."
-                                    ];
-                                }
-                            }
-
-                            $demande->splits()->delete();
-                            foreach ($splitsData as $split) {
-                                $codeNorm = BudgetLine::normalizeCode($split['code_allocation']);
-                                $libelle = BudgetLine::where('project_id', $lockedRequisition->project_id)
-                                    ->whereRaw('LOWER(TRIM(code)) = ?', [$codeNorm])
-                                    ->value('libelle') ?? 'Ventilation';
-
-                                DemandeSplit::create([
-                                    'demande_id' => $demande->id,
-                                    'code_allocation' => trim($split['code_allocation']),
-                                    'libelle_allocation' => $libelle,
-                                    'montant' => (float) $split['montant'],
-                                ]);
-                            }
-
-                            $codePrincipal = $splitsData[0]['code_allocation'];
-                        } else {
-                            $demande->splits()->delete();
-
-                            if (! empty($codePrincipal)) {
-                                $codeNorm = BudgetLine::normalizeCode($codePrincipal);
-                                $bLine = BudgetLine::where('project_id', $lockedRequisition->project_id)
-                                    ->whereRaw('LOWER(TRIM(code)) = ?', [$codeNorm])
-                                    ->first();
-
-                                $convLigne = DailyExchangeRate::convertToEur($totalLigne, $lockedRequisition->devise, $activeRate);
-                                if ($bLine && $convLigne['montant_eur'] > (float) $bLine->solde) {
-                                    return [
-                                        'success' => false,
-                                        'error' => "Dépassement sur {$bLine->code} : Nécessite {$convLigne['montant_eur']} EUR ({$totalLigne} {$lockedRequisition->devise}), solde dispo : {$bLine->solde} EUR."
-                                    ];
-                                }
-                            }
-                        }
-
-                        $isService = strtolower($lockedRequisition->nature_requisition) === 'service';
-                        $demande->update([
-                            'activite' => $artData['activite'],
-                            'quantite' => $isService ? 0 : $qte,
-                            'duree' => $isService ? $qte : 0,
-                            'frais_unitaire' => $pu,
-                            'total_ligne' => $totalLigne,
-                            'code_allocation' => $codePrincipal,
-                            'code_all_budget' => $codePrincipal,
-                            'libelle_allocation' => BudgetLine::where('project_id', $lockedRequisition->project_id)
-                                ->whereRaw('LOWER(TRIM(code)) = ?', [BudgetLine::normalizeCode($codePrincipal)])
-                                ->value('libelle') ?? $demande->libelle_allocation,
-                        ]);
+                    $caisseChoisie = $validated['caisse_decaissement'] ?? $lockedRequisition->caisse_decaissement;
+                    $caisseModel = CashRegister::where('name', $caisseChoisie)->first();
+                    if ($caisseModel && $caisseModel->devise !== $lockedRequisition->devise) {
+                        throw new \RuntimeException(
+                            "Incohérence : la caisse « {$caisseModel->name} » fonctionne en {$caisseModel->devise}, alors que la réquisition est en {$lockedRequisition->devise}."
+                        );
                     }
-                } else {
-                    $nouveauMontantTotal = (float) $lockedRequisition->montant_total;
+
+                    $demandes = $lockedRequisition->demandes()->lockForUpdate()->get()->keyBy('id');
+                    $nouveauMontantTotal = 0;
+                    $activeRate = DailyExchangeRate::getActiveRate();
+
+                    if (! empty($validated['articles'])) {
+                        foreach ($validated['articles'] as $artData) {
+                            $demande = $demandes->get($artData['id']);
+                            if (! $demande) continue;
+
+                            $qte = (float) $artData['quantiteOuDuree'];
+                            $pu = (float) $artData['prixUnitaire'];
+                            $totalLigne = round($qte * $pu, 2);
+                            $nouveauMontantTotal += $totalLigne;
+
+                            $codePrincipal = trim((string) ($artData['code_allocation'] ?? ''));
+                            $splitsData = $artData['splits'] ?? [];
+
+                            if (! empty($splitsData)) {
+                                $sommeSplits = round(array_sum(array_column($splitsData, 'montant')), 2);
+                                if (abs($sommeSplits - $totalLigne) > 0.05) {
+                                    throw new \RuntimeException(
+                                        "Erreur de ventilation sur « {$demande->activite} » : La somme des montants ventilés ({$sommeSplits} {$lockedRequisition->devise}) doit être exactement égale au total de la ligne ({$totalLigne} {$lockedRequisition->devise})."
+                                    );
+                                }
+
+                                foreach ($splitsData as $split) {
+                                    $codeNorm = BudgetLine::normalizeCode($split['code_allocation']);
+                                    $bLine = BudgetLine::where('project_id', $lockedRequisition->project_id)
+                                        ->whereRaw('LOWER(TRIM(code)) = ?', [$codeNorm])
+                                        ->lockForUpdate()
+                                        ->first();
+
+                                    if ($bLine) {
+                                        $needed = $budgetService->convertToLineCurrency((float) $split['montant'], $lockedRequisition->devise, $bLine->devise ?: 'EUR', $activeRate);
+                                        if ($needed > (float) $bLine->solde) {
+                                            throw new \RuntimeException(
+                                                "Dépassement sur code ventilé {$bLine->code} : Nécessite {$needed} {$bLine->devise} ({$split['montant']} {$lockedRequisition->devise}), solde dispo : {$bLine->solde} {$bLine->devise}."
+                                            );
+                                        }
+                                    }
+                                }
+
+                                $demande->splits()->delete();
+                                foreach ($splitsData as $split) {
+                                    $codeNorm = BudgetLine::normalizeCode($split['code_allocation']);
+                                    $libelle = BudgetLine::where('project_id', $lockedRequisition->project_id)
+                                        ->whereRaw('LOWER(TRIM(code)) = ?', [$codeNorm])
+                                        ->value('libelle') ?? 'Ventilation';
+
+                                    DemandeSplit::create([
+                                        'demande_id' => $demande->id,
+                                        'code_allocation' => trim($split['code_allocation']),
+                                        'libelle_allocation' => $libelle,
+                                        'montant' => (float) $split['montant'],
+                                    ]);
+                                }
+
+                                $codePrincipal = $splitsData[0]['code_allocation'];
+                            } else {
+                                $demande->splits()->delete();
+
+                                if (! empty($codePrincipal)) {
+                                    $codeNorm = BudgetLine::normalizeCode($codePrincipal);
+                                    $bLine = BudgetLine::where('project_id', $lockedRequisition->project_id)
+                                        ->whereRaw('LOWER(TRIM(code)) = ?', [$codeNorm])
+                                        ->lockForUpdate()
+                                        ->first();
+
+                                    if ($bLine) {
+                                        $needed = $budgetService->convertToLineCurrency($totalLigne, $lockedRequisition->devise, $bLine->devise ?: 'EUR', $activeRate);
+                                        if ($needed > (float) $bLine->solde) {
+                                            throw new \RuntimeException(
+                                                "Dépassement sur {$bLine->code} : Nécessite {$needed} {$bLine->devise} ({$totalLigne} {$lockedRequisition->devise}), solde dispo : {$bLine->solde} {$bLine->devise}."
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+
+                            $isService = strtolower($lockedRequisition->nature_requisition) === 'service';
+                            $demande->update([
+                                'activite' => $artData['activite'],
+                                'quantite' => $isService ? 0 : $qte,
+                                'duree' => $isService ? $qte : 0,
+                                'frais_unitaire' => $pu,
+                                'total_ligne' => $totalLigne,
+                                'code_allocation' => $codePrincipal,
+                                'code_all_budget' => $codePrincipal,
+                                'libelle_allocation' => BudgetLine::where('project_id', $lockedRequisition->project_id)
+                                    ->whereRaw('LOWER(TRIM(code)) = ?', [BudgetLine::normalizeCode($codePrincipal)])
+                                    ->value('libelle') ?? $demande->libelle_allocation,
+                            ]);
+                        }
+                    } else {
+                        $nouveauMontantTotal = (float) $lockedRequisition->montant_total;
+                    }
+
+                    $conversion = DailyExchangeRate::convertToEur($nouveauMontantTotal, $lockedRequisition->devise, $activeRate);
+
+                    $commentaireSignature = ! empty($validated['observation'])
+                        ? $validated['observation']
+                        : "Visa MP accordé. Caisse : {$caisseChoisie}";
+
+                    $lockedRequisition->update([
+                        'status' => 'visa_mp',
+                        'caisse_decaissement' => $caisseChoisie,
+                        'montant_total' => $nouveauMontantTotal,
+                        'montant_total_eur' => $conversion['montant_eur'],
+                        'taux_eur_usd' => $conversion['taux_eur_usd'],
+                        'taux_eur_cdf' => $conversion['taux_eur_cdf'],
+                        'derniere_observation' => $validated['observation'] ?? null,
+                    ]);
+
+                    // Engagement budgétaire immédiat ("somme qui flotte") dès la validation du PM
+                    $budgetService->engageForRequisition($lockedRequisition, $activeRate);
+
+                    $this->enregistrerSignature(
+                        $lockedRequisition,
+                        $user,
+                        'project_manager',
+                        'approved',
+                        $commentaireSignature
+                    );
+
+                    $this->notifierUtilisateur(
+                        userId: $user->id,
+                        titre: 'Visa MP accordé',
+                        message: "Vous avez apposé votre signature certifiée sur la réquisition {$lockedRequisition->numero_requisition}."
+                    );
+
+                    if ($lockedRequisition->user_id !== $user->id) {
+                        $this->notifierUtilisateur(
+                            userId: $lockedRequisition->user_id,
+                            titre: 'Visa Manager de Projet accordé',
+                            message: "Votre réquisition {$lockedRequisition->numero_requisition} a été visée par le MP et transmise au PAM."
+                        );
+                    }
+
+                    $this->notifierRole(
+                        roleCible: 'admin_manager',
+                        projectId: null,
+                        titre: (bool) $lockedRequisition->is_urgent ? 'URGENT : Réquisition pour visa administratif' : 'Nouvelle réquisition pour examen administratif (PAM)',
+                        message: "La réquisition {$lockedRequisition->numero_requisition} ({$lockedRequisition->projet}) est en attente de visa du PAM.",
+                        urgent: (bool) $lockedRequisition->is_urgent
+                    );
+
+                    return;
                 }
 
-                $conversion = DailyExchangeRate::convertToEur($nouveauMontantTotal, $lockedRequisition->devise, $activeRate);
-
-                $commentaireSignature = ! empty($validated['observation'])
-                    ? $validated['observation']
-                    : "Visa MP accordé. Caisse : {$caisseChoisie}";
+                // Rejet vers l'initiateur : libération de tout engagement flottant éventuel
+                $budgetService->releaseForRequisition($lockedRequisition);
 
                 $lockedRequisition->update([
-                    'status' => 'visa_mp',
-                    'caisse_decaissement' => $caisseChoisie,
-                    'montant_total' => $nouveauMontantTotal,
-                    'montant_total_eur' => $conversion['montant_eur'],
-                    'taux_eur_usd' => $conversion['taux_eur_usd'],
-                    'taux_eur_cdf' => $conversion['taux_eur_cdf'],
-                    'derniere_observation' => $validated['observation'] ?? null,
+                    'status' => 'returned_to_beneficiary',
+                    'derniere_observation' => $validated['motif_rejet'],
                 ]);
 
                 $this->enregistrerSignature(
                     $lockedRequisition,
                     $user,
                     'project_manager',
-                    'approved',
-                    $commentaireSignature
+                    'rejected',
+                    $validated['motif_rejet']
                 );
 
                 $this->notifierUtilisateur(
-                    userId: $user->id,
-                    titre: 'Visa MP accordé',
-                    message: "Vous avez apposé votre signature certifiée sur la réquisition {$lockedRequisition->numero_requisition}."
+                    userId: $lockedRequisition->user_id,
+                    titre: 'Réquisition retournée par le MP',
+                    message: "Votre réquisition {$lockedRequisition->numero_requisition} a été retournée : {$validated['motif_rejet']}"
                 );
-
-                if ($lockedRequisition->user_id !== $user->id) {
-                    $this->notifierUtilisateur(
-                        userId: $lockedRequisition->user_id,
-                        titre: 'Visa Manager de Projet accordé',
-                        message: "Votre réquisition {$lockedRequisition->numero_requisition} a été visée par le MP et transmise au PAM."
-                    );
-                }
-
-                $this->notifierRole(
-                    roleCible: 'admin_manager',
-                    projectId: null,
-                    titre: (bool) $lockedRequisition->is_urgent ? 'URGENT : Réquisition pour visa administratif' : 'Nouvelle réquisition pour examen administratif (PAM)',
-                    message: "La réquisition {$lockedRequisition->numero_requisition} ({$lockedRequisition->projet}) est en attente de visa du PAM.",
-                    urgent: (bool) $lockedRequisition->is_urgent
-                );
-
-                return ['success' => true];
-            }
-
-            $lockedRequisition->update([
-                'status' => 'returned_to_beneficiary',
-                'derniere_observation' => $validated['motif_rejet'],
-            ]);
-
-            $this->enregistrerSignature(
-                $lockedRequisition,
-                $user,
-                'project_manager',
-                'rejected',
-                $validated['motif_rejet']
-            );
-
-            $this->notifierUtilisateur(
-                userId: $lockedRequisition->user_id,
-                titre: 'Réquisition retournée par le MP',
-                message: "Votre réquisition {$lockedRequisition->numero_requisition} a été retournée : {$validated['motif_rejet']}"
-            );
-
-            return ['success' => true];
-        });
-
-        if (isset($resultat['success']) && ! $resultat['success']) {
+            });
+        } catch (\RuntimeException $e) {
             return Redirect::back()->withErrors([
-                'general' => $resultat['error'],
-                'pin' => $resultat['error'],
+                'general' => $e->getMessage(),
+                'pin' => $e->getMessage(),
             ]);
         }
 
@@ -724,7 +788,7 @@ class RequisitionController extends Controller
         return Redirect::back()->with(
             $validated['decision'] === 'approve' ? 'success' : 'error',
             $validated['decision'] === 'approve'
-                ? 'Visa Manager de Projet accordé avec imputations. Dossier transmis au PAM.'
+                ? 'Visa Manager de Projet accordé avec engagement budgétaire. Dossier transmis au PAM.'
                 : 'Réquisition retournée à l’initiateur pour correction.'
         );
     }
@@ -734,6 +798,7 @@ class RequisitionController extends Controller
         $user = $request->user();
 
         abort_unless($user?->hasRole('admin_manager'), 403, 'Action réservée au Manager de l\'Administration (PAM).');
+        abort_if($requisition->is_archived || $requisition->status === 'archived_unprocessed', 403, 'Cette réquisition est archivée.');
 
         abort_unless(
             $requisition->status === 'visa_mp',
@@ -764,7 +829,7 @@ class RequisitionController extends Controller
             $lockedRequisition = Requisition::query()->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
 
             abort_unless(
-                $lockedRequisition->status === 'visa_mp',
+                ! $lockedRequisition->is_archived && $lockedRequisition->status === 'visa_mp',
                 403,
                 'Cette réquisition n’est plus en attente de visa du PAM.'
             );
@@ -849,11 +914,12 @@ class RequisitionController extends Controller
         );
     }
 
-    public function financeDecision(Request $request, Requisition $requisition)
+    public function financeDecision(Request $request, Requisition $requisition, BudgetEngagementService $budgetService)
     {
         $user = $request->user();
 
         abort_unless($user?->hasRole('finance'), 403, 'Action réservée au Manager des Finances.');
+        abort_if($requisition->is_archived || $requisition->status === 'archived_unprocessed', 403, 'Cette réquisition est archivée.');
 
         abort_unless(
             $requisition->status === 'visa_pam',
@@ -873,14 +939,14 @@ class RequisitionController extends Controller
                 Rule::exists('cash_registers', 'name')->where('is_active', true),
             ],
             'motif_rejet' => ['required_if:decision,reject', 'nullable', 'string', 'max:5000'],
-            
+
             'articles' => ['nullable', 'array'],
             'articles.*.id' => ['required_with:articles', 'string'],
             'articles.*.activite' => ['required_with:articles', 'string', 'max:255'],
             'articles.*.quantiteOuDuree' => ['required_with:articles', 'numeric', 'min:0'],
             'articles.*.prixUnitaire' => ['required_with:articles', 'numeric', 'min:0'],
             'articles.*.code_allocation' => ['nullable', 'string', 'max:255'],
-            
+
             'articles.*.splits' => ['nullable', 'array'],
             'articles.*.splits.*.code_allocation' => ['required_with:articles.*.splits', 'string', 'max:255'],
             'articles.*.splits.*.montant' => ['required_with:articles.*.splits', 'numeric', 'min:0.01'],
@@ -897,207 +963,211 @@ class RequisitionController extends Controller
             }
         }
 
-        $resultat = DB::transaction(function () use ($validated, $requisition, $user) {
-            $lockedRequisition = Requisition::query()->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
+        try {
+            DB::transaction(function () use ($validated, $requisition, $user, $budgetService) {
+                $lockedRequisition = Requisition::query()->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
 
-            abort_unless(
-                $lockedRequisition->status === 'visa_pam',
-                403,
-                'Cette réquisition n’est plus en attente de visa financier.'
-            );
+                abort_unless(
+                    ! $lockedRequisition->is_archived && $lockedRequisition->status === 'visa_pam',
+                    403,
+                    'Cette réquisition n’est plus en attente de visa financier.'
+                );
 
-            if ($validated['decision'] === 'approve') {
-                $caisseChoisie = $validated['caisse_decaissement'] ?? $lockedRequisition->caisse_decaissement;
-                $caisseModel = CashRegister::where('name', $caisseChoisie)->first();
-                if ($caisseModel && $caisseModel->devise !== $lockedRequisition->devise) {
-                    return [
-                        'success' => false,
-                        'error' => "Incohérence : la caisse « {$caisseModel->name} » fonctionne en {$caisseModel->devise}, la réquisition est en {$lockedRequisition->devise}."
-                    ];
-                }
+                if ($validated['decision'] === 'approve') {
+                    // Libère l'engagement existant avant re-vérification (permet à la Finance de réaffecter des codes librement)
+                    $budgetService->releaseForRequisition($lockedRequisition);
 
-                $demandes = $lockedRequisition->demandes()->lockForUpdate()->get()->keyBy('id');
-                $nouveauMontantTotal = 0;
-                $activeRate = DailyExchangeRate::getActiveRate();
-
-                if (! empty($validated['articles'])) {
-                    foreach ($validated['articles'] as $artData) {
-                        $demande = $demandes->get($artData['id']);
-                        if (! $demande) continue;
-
-                        $qte = (float) $artData['quantiteOuDuree'];
-                        $pu = (float) $artData['prixUnitaire'];
-                        $totalLigne = round($qte * $pu, 2);
-                        $nouveauMontantTotal += $totalLigne;
-
-                        $codePrincipal = trim((string) ($artData['code_allocation'] ?? ''));
-                        $splitsData = $artData['splits'] ?? [];
-
-                        if (! empty($splitsData)) {
-                            $sommeSplits = round(array_sum(array_column($splitsData, 'montant')), 2);
-                            if (abs($sommeSplits - $totalLigne) > 0.05) {
-                                return [
-                                    'success' => false,
-                                    'error' => "Erreur de ventilation sur « {$demande->activite} » : La somme des montants ventilés ({$sommeSplits} {$lockedRequisition->devise}) doit être exactement égale au total de la ligne ({$totalLigne} {$lockedRequisition->devise})."
-                                ];
-                            }
-
-                            foreach ($splitsData as $split) {
-                                $codeNorm = BudgetLine::normalizeCode($split['code_allocation']);
-                                $bLine = BudgetLine::where('project_id', $lockedRequisition->project_id)
-                                    ->whereRaw('LOWER(TRIM(code)) = ?', [$codeNorm])
-                                    ->first();
-
-                                $convSplit = DailyExchangeRate::convertToEur((float) $split['montant'], $lockedRequisition->devise, $activeRate);
-                                if ($bLine && $convSplit['montant_eur'] > (float) $bLine->solde) {
-                                    return [
-                                        'success' => false,
-                                        'error' => "Dépassement sur code ventilé {$bLine->code} : Nécessite {$convSplit['montant_eur']} EUR ({$split['montant']} {$lockedRequisition->devise}), solde dispo : {$bLine->solde} EUR."
-                                    ];
-                                }
-                            }
-
-                            $demande->splits()->delete();
-                            foreach ($splitsData as $split) {
-                                $codeNorm = BudgetLine::normalizeCode($split['code_allocation']);
-                                $libelle = BudgetLine::where('project_id', $lockedRequisition->project_id)
-                                    ->whereRaw('LOWER(TRIM(code)) = ?', [$codeNorm])
-                                    ->value('libelle') ?? 'Ventilation';
-
-                                DemandeSplit::create([
-                                    'demande_id' => $demande->id,
-                                    'code_allocation' => trim($split['code_allocation']),
-                                    'libelle_allocation' => $libelle,
-                                    'montant' => (float) $split['montant'],
-                                ]);
-                            }
-
-                            $codePrincipal = $splitsData[0]['code_allocation'];
-                        } else {
-                            $demande->splits()->delete();
-
-                            if (! empty($codePrincipal)) {
-                                $codeNorm = BudgetLine::normalizeCode($codePrincipal);
-                                $bLine = BudgetLine::where('project_id', $lockedRequisition->project_id)
-                                    ->whereRaw('LOWER(TRIM(code)) = ?', [$codeNorm])
-                                    ->first();
-
-                                $convLigne = DailyExchangeRate::convertToEur($totalLigne, $lockedRequisition->devise, $activeRate);
-                                if ($bLine && $convLigne['montant_eur'] > (float) $bLine->solde) {
-                                    return [
-                                        'success' => false,
-                                        'error' => "Dépassement sur {$bLine->code} : Nécessite {$convLigne['montant_eur']} EUR ({$totalLigne} {$lockedRequisition->devise}), solde dispo : {$bLine->solde} EUR."
-                                    ];
-                                }
-                            }
-                        }
-
-                        $isService = strtolower($lockedRequisition->nature_requisition) === 'service';
-                        $demande->update([
-                            'activite' => $artData['activite'],
-                            'quantite' => $isService ? 0 : $qte,
-                            'duree' => $isService ? $qte : 0,
-                            'frais_unitaire' => $pu,
-                            'total_ligne' => $totalLigne,
-                            'code_allocation' => $codePrincipal,
-                            'code_all_budget' => $codePrincipal,
-                            'libelle_allocation' => BudgetLine::where('project_id', $lockedRequisition->project_id)
-                                ->whereRaw('LOWER(TRIM(code)) = ?', [BudgetLine::normalizeCode($codePrincipal)])
-                                ->value('libelle') ?? $demande->libelle_allocation,
-                        ]);
+                    $caisseChoisie = $validated['caisse_decaissement'] ?? $lockedRequisition->caisse_decaissement;
+                    $caisseModel = CashRegister::where('name', $caisseChoisie)->first();
+                    if ($caisseModel && $caisseModel->devise !== $lockedRequisition->devise) {
+                        throw new \RuntimeException(
+                            "Incohérence : la caisse « {$caisseModel->name} » fonctionne en {$caisseModel->devise}, la réquisition est en {$lockedRequisition->devise}."
+                        );
                     }
-                } else {
-                    $nouveauMontantTotal = (float) $lockedRequisition->montant_total;
-                }
 
-                $conversion = DailyExchangeRate::convertToEur($nouveauMontantTotal, $lockedRequisition->devise, $activeRate);
+                    $demandes = $lockedRequisition->demandes()->lockForUpdate()->get()->keyBy('id');
+                    $nouveauMontantTotal = 0;
+                    $activeRate = DailyExchangeRate::getActiveRate();
+
+                    if (! empty($validated['articles'])) {
+                        foreach ($validated['articles'] as $artData) {
+                            $demande = $demandes->get($artData['id']);
+                            if (! $demande) continue;
+
+                            $qte = (float) $artData['quantiteOuDuree'];
+                            $pu = (float) $artData['prixUnitaire'];
+                            $totalLigne = round($qte * $pu, 2);
+                            $nouveauMontantTotal += $totalLigne;
+
+                            $codePrincipal = trim((string) ($artData['code_allocation'] ?? ''));
+                            $splitsData = $artData['splits'] ?? [];
+
+                            if (! empty($splitsData)) {
+                                $sommeSplits = round(array_sum(array_column($splitsData, 'montant')), 2);
+                                if (abs($sommeSplits - $totalLigne) > 0.05) {
+                                    throw new \RuntimeException(
+                                        "Erreur de ventilation sur « {$demande->activite} » : La somme des montants ventilés ({$sommeSplits} {$lockedRequisition->devise}) doit être exactement égale au total de la ligne ({$totalLigne} {$lockedRequisition->devise})."
+                                    );
+                                }
+
+                                foreach ($splitsData as $split) {
+                                    $codeNorm = BudgetLine::normalizeCode($split['code_allocation']);
+                                    $bLine = BudgetLine::where('project_id', $lockedRequisition->project_id)
+                                        ->whereRaw('LOWER(TRIM(code)) = ?', [$codeNorm])
+                                        ->lockForUpdate()
+                                        ->first();
+
+                                    if ($bLine) {
+                                        $needed = $budgetService->convertToLineCurrency((float) $split['montant'], $lockedRequisition->devise, $bLine->devise ?: 'EUR', $activeRate);
+                                        if ($needed > (float) $bLine->solde) {
+                                            throw new \RuntimeException(
+                                                "Dépassement sur code ventilé {$bLine->code} : Nécessite {$needed} {$bLine->devise} ({$split['montant']} {$lockedRequisition->devise}), solde dispo : {$bLine->solde} {$bLine->devise}."
+                                            );
+                                        }
+                                    }
+                                }
+
+                                $demande->splits()->delete();
+                                foreach ($splitsData as $split) {
+                                    $codeNorm = BudgetLine::normalizeCode($split['code_allocation']);
+                                    $libelle = BudgetLine::where('project_id', $lockedRequisition->project_id)
+                                        ->whereRaw('LOWER(TRIM(code)) = ?', [$codeNorm])
+                                        ->value('libelle') ?? 'Ventilation';
+
+                                    DemandeSplit::create([
+                                        'demande_id' => $demande->id,
+                                        'code_allocation' => trim($split['code_allocation']),
+                                        'libelle_allocation' => $libelle,
+                                        'montant' => (float) $split['montant'],
+                                    ]);
+                                }
+
+                                $codePrincipal = $splitsData[0]['code_allocation'];
+                            } else {
+                                $demande->splits()->delete();
+
+                                if (! empty($codePrincipal)) {
+                                    $codeNorm = BudgetLine::normalizeCode($codePrincipal);
+                                    $bLine = BudgetLine::where('project_id', $lockedRequisition->project_id)
+                                        ->whereRaw('LOWER(TRIM(code)) = ?', [$codeNorm])
+                                        ->lockForUpdate()
+                                        ->first();
+
+                                    if ($bLine) {
+                                        $needed = $budgetService->convertToLineCurrency($totalLigne, $lockedRequisition->devise, $bLine->devise ?: 'EUR', $activeRate);
+                                        if ($needed > (float) $bLine->solde) {
+                                            throw new \RuntimeException(
+                                                "Dépassement sur {$bLine->code} : Nécessite {$needed} {$bLine->devise} ({$totalLigne} {$lockedRequisition->devise}), solde dispo : {$bLine->solde} {$bLine->devise}."
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+
+                            $isService = strtolower($lockedRequisition->nature_requisition) === 'service';
+                            $demande->update([
+                                'activite' => $artData['activite'],
+                                'quantite' => $isService ? 0 : $qte,
+                                'duree' => $isService ? $qte : 0,
+                                'frais_unitaire' => $pu,
+                                'total_ligne' => $totalLigne,
+                                'code_allocation' => $codePrincipal,
+                                'code_all_budget' => $codePrincipal,
+                                'libelle_allocation' => BudgetLine::where('project_id', $lockedRequisition->project_id)
+                                    ->whereRaw('LOWER(TRIM(code)) = ?', [BudgetLine::normalizeCode($codePrincipal)])
+                                    ->value('libelle') ?? $demande->libelle_allocation,
+                            ]);
+                        }
+                    } else {
+                        $nouveauMontantTotal = (float) $lockedRequisition->montant_total;
+                    }
+
+                    $conversion = DailyExchangeRate::convertToEur($nouveauMontantTotal, $lockedRequisition->devise, $activeRate);
+
+                    $lockedRequisition->update([
+                        'status' => 'visa_admin',
+                        'caisse_decaissement' => $caisseChoisie,
+                        'montant_total' => $nouveauMontantTotal,
+                        'montant_total_eur' => $conversion['montant_eur'],
+                        'taux_eur_usd' => $conversion['taux_eur_usd'],
+                        'taux_eur_cdf' => $conversion['taux_eur_cdf'],
+                        'derniere_observation' => $validated['observation'] ?? null,
+                    ]);
+
+                    // Ré-engage les lignes ajustées par la Finance ("toujours en attente/flottant")
+                    $budgetService->engageForRequisition($lockedRequisition, $activeRate);
+
+                    $commentaireSignature = ! empty($validated['observation'])
+                        ? $validated['observation']
+                        : "Visa financier accordé avec ajustements comptables. Caisse : {$caisseChoisie}";
+
+                    $this->enregistrerSignature(
+                        $lockedRequisition,
+                        $user,
+                        'finance',
+                        'approved',
+                        $commentaireSignature
+                    );
+
+                    $this->notifierUtilisateur(
+                        userId: $user->id,
+                        titre: 'Visa Financier accordé',
+                        message: "Vous avez validé {$lockedRequisition->numero_requisition} avec succès."
+                    );
+
+                    $this->notifierUtilisateur(
+                        userId: $lockedRequisition->user_id,
+                        titre: 'Visa Financier accordé',
+                        message: "Le visa financier a été accordé pour votre réquisition {$lockedRequisition->numero_requisition}. Transmise à la Direction."
+                    );
+
+                    $this->notifierRole(
+                        roleCible: 'director',
+                        projectId: null,
+                        titre: (bool) $lockedRequisition->is_urgent ? 'URGENT : Dossier en attente d\'approbation finale' : 'Dossier en attente d\'approbation finale (Directrice)',
+                        message: "La réquisition {$lockedRequisition->numero_requisition} ({$lockedRequisition->montant_total} {$lockedRequisition->devise}) est prête pour votre approbation finale.",
+                        urgent: (bool) $lockedRequisition->is_urgent
+                    );
+
+                    return;
+                }
 
                 $lockedRequisition->update([
-                    'status' => 'visa_admin',
-                    'caisse_decaissement' => $caisseChoisie,
-                    'montant_total' => $nouveauMontantTotal,
-                    'montant_total_eur' => $conversion['montant_eur'],
-                    'taux_eur_usd' => $conversion['taux_eur_usd'],
-                    'taux_eur_cdf' => $conversion['taux_eur_cdf'],
-                    'derniere_observation' => $validated['observation'] ?? null,
+                    'status' => 'returned_to_project_manager',
+                    'derniere_observation' => $validated['motif_rejet'],
                 ]);
-
-                $commentaireSignature = ! empty($validated['observation'])
-                    ? $validated['observation']
-                    : "Visa financier accordé avec ajustements comptables. Caisse : {$caisseChoisie}";
 
                 $this->enregistrerSignature(
                     $lockedRequisition,
                     $user,
                     'finance',
-                    'approved',
-                    $commentaireSignature
-                );
-
-                $this->notifierUtilisateur(
-                    userId: $user->id,
-                    titre: 'Visa Financier accordé',
-                    message: "Vous avez validé {$lockedRequisition->numero_requisition} avec succès."
+                    'rejected',
+                    $validated['motif_rejet']
                 );
 
                 $this->notifierUtilisateur(
                     userId: $lockedRequisition->user_id,
-                    titre: 'Visa Financier accordé',
-                    message: "Le visa financier a été accordé pour votre réquisition {$lockedRequisition->numero_requisition}. Transmise à la Direction."
+                    titre: 'Réquisition retournée par les Finances',
+                    message: "La réquisition {$lockedRequisition->numero_requisition} a été retournée : {$validated['motif_rejet']}"
                 );
 
                 $this->notifierRole(
-                    roleCible: 'director',
-                    projectId: null,
-                    titre: (bool) $lockedRequisition->is_urgent ? 'URGENT : Dossier en attente d\'approbation finale' : 'Dossier en attente d\'approbation finale (Directrice)',
-                    message: "La réquisition {$lockedRequisition->numero_requisition} ({$lockedRequisition->montant_total} {$lockedRequisition->devise}) est prête pour votre approbation finale.",
-                    urgent: (bool) $lockedRequisition->is_urgent
+                    roleCible: 'project_manager',
+                    projectId: $lockedRequisition->project_id,
+                    titre: 'Réquisition retournée par les Finances',
+                    message: "La réquisition {$lockedRequisition->numero_requisition} a été renvoyée par les Finances : {$validated['motif_rejet']}"
                 );
-
-                return ['success' => true];
-            }
-
-            $lockedRequisition->update([
-                'status' => 'returned_to_project_manager',
-                'derniere_observation' => $validated['motif_rejet'],
-            ]);
-
-            $this->enregistrerSignature(
-                $lockedRequisition,
-                $user,
-                'finance',
-                'rejected',
-                $validated['motif_rejet']
-            );
-
-            $this->notifierUtilisateur(
-                userId: $lockedRequisition->user_id,
-                titre: 'Réquisition retournée par les Finances',
-                message: "La réquisition {$lockedRequisition->numero_requisition} a été retournée : {$validated['motif_rejet']}"
-            );
-
-            $this->notifierRole(
-                roleCible: 'project_manager',
-                projectId: $lockedRequisition->project_id,
-                titre: 'Réquisition retournée par les Finances',
-                message: "La réquisition {$lockedRequisition->numero_requisition} a été renvoyée par les Finances : {$validated['motif_rejet']}"
-            );
-
-            return ['success' => true];
-        });
-
-        if (isset($resultat['success']) && ! $resultat['success']) {
+            });
+        } catch (\RuntimeException $e) {
             return Redirect::back()->withErrors([
-                'general' => $resultat['error'],
-                'pin' => $resultat['error'],
+                'general' => $e->getMessage(),
+                'pin' => $e->getMessage(),
             ]);
         }
 
-        if (!isset($resultat['success']) || $resultat['success'] === true) {
-            $action = $validated['decision'] === 'approve' ? 'approuvée' : 'rejetée';
-            $commentaire = $validated['decision'] === 'approve' ? ($validated['observation'] ?? null) : ($validated['motif_rejet'] ?? null);
-            $this->envoyerMailStatut($requisition, $action, 'Département des Finances', $commentaire);
-        }
+        $action = $validated['decision'] === 'approve' ? 'approuvée' : 'rejetée';
+        $commentaire = $validated['decision'] === 'approve' ? ($validated['observation'] ?? null) : ($validated['motif_rejet'] ?? null);
+        $this->envoyerMailStatut($requisition, $action, 'Département des Finances', $commentaire);
 
         return Redirect::back()->with(
             $validated['decision'] === 'approve' ? 'success' : 'error',
@@ -1116,6 +1186,7 @@ class RequisitionController extends Controller
             403,
             'Action réservée exclusivement à la Direction Générale (ou au PAM en intérim officiel).'
         );
+        abort_if($requisition->is_archived || $requisition->status === 'archived_unprocessed', 403, 'Cette réquisition est archivée.');
 
         abort_unless(
             $requisition->status === 'visa_admin',
@@ -1144,20 +1215,23 @@ class RequisitionController extends Controller
 
         $approved = DB::transaction(function () use ($validated, $requisition, $user) {
             $lockedRequisition = Requisition::query()->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
-            abort_unless($lockedRequisition->status === 'visa_admin', 403, 'Cette réquisition n’est plus en attente d’approbation finale.');
+            abort_unless(! $lockedRequisition->is_archived && $lockedRequisition->status === 'visa_admin', 403, 'Cette réquisition n’est plus en attente d’approbation finale.');
 
             $isInterim = ! $user->hasRole('director') && (bool) $user->is_director_interim;
             $signataireNom = $isInterim ? ($user->name.' (P.O. / Intérim)') : $user->name;
 
             if ($validated['decision'] === 'approve') {
                 $lockedRequisition->update([
-                    'status' => 'decaissement_caisse',
+                    'status' => 'ready_for_payment_request',
                     'derniere_observation' => $validated['observation'] ?? null,
                 ]);
 
+                $isService = strtolower($lockedRequisition->nature_requisition) === 'service';
+                $destinataire = $isService ? 'Manager de Projet' : 'Responsable des Achats (Purchaser)';
+
                 $commentaireDefaut = $isInterim
-                    ? 'Bon à payer accordé pour ordre / intérim par le Manager Administratif (PAM). Autorisation de décaissement transmise à la Caisse.'
-                    : 'Bon à payer accordé. Autorisation de décaissement transmise à la Caisse.';
+                    ? "Approbation finale accordée pour ordre / intérim par le PAM. Redirigée vers le {$destinataire} pour Payment Request."
+                    : "Approbation finale accordée par la Direction. Redirigée vers le {$destinataire} pour Payment Request.";
 
                 $commentaireSignature = ! empty($validated['observation']) ? $validated['observation'] : $commentaireDefaut;
 
@@ -1170,20 +1244,31 @@ class RequisitionController extends Controller
                     nomSignataireCustom: $signataireNom
                 );
 
-                $mentionAuteur = $isInterim ? 'la Direction Générale (Pour ordre / Intérim)' : 'la Directrice Générale';
+                // Aiguillage en deux selon la nature (Service -> Project Manager | Achat -> Purchaser)
+                if ($isService) {
+                    $this->notifierRole(
+                        roleCible: 'project_manager',
+                        projectId: $lockedRequisition->project_id,
+                        titre: 'Payment Request à établir (Service)',
+                        message: "La réquisition de service {$lockedRequisition->numero_requisition} ({$lockedRequisition->montant_total} {$lockedRequisition->devise}) est approuvée. Créez le Payment Request depuis votre dashboard.",
+                        urgent: (bool) $lockedRequisition->is_urgent
+                    );
+                } else {
+                    $this->notifierRole(
+                        roleCible: 'purchaser',
+                        projectId: null,
+                        titre: 'Payment Request à établir (Achat)',
+                        message: "La réquisition d'achat {$lockedRequisition->numero_requisition} ({$lockedRequisition->montant_total} {$lockedRequisition->devise}) est approuvée. Créez le Payment Request depuis votre dashboard.",
+                        urgent: (bool) $lockedRequisition->is_urgent
+                    );
+                }
 
-                $this->notifierRole(
-                    roleCible: 'cashier',
-                    projectId: null,
-                    titre: (bool) $lockedRequisition->is_urgent ? 'URGENT : Nouveau bon à payer' : 'Nouveau bon à payer (Caisse)',
-                    message: "La réquisition {$lockedRequisition->numero_requisition} ({$lockedRequisition->montant_total} {$lockedRequisition->devise}) a été approuvée par {$mentionAuteur}. Décaissement autorisé au guichet.",
-                    urgent: (bool) $lockedRequisition->is_urgent
-                );
+                $mentionAuteur = $isInterim ? 'la Direction Générale (Pour ordre / Intérim)' : 'la Directrice Générale';
 
                 $this->notifierUtilisateur(
                     userId: $lockedRequisition->user_id,
-                    titre: 'Réquisition Approuvée (Prête pour Caisse)',
-                    message: "Votre réquisition {$lockedRequisition->numero_requisition} a été approuvée par {$mentionAuteur}. Les fonds sont prêts au guichet : {$lockedRequisition->caisse_decaissement}."
+                    titre: 'Réquisition Approuvée (Prête pour Payment Request)',
+                    message: "Votre réquisition {$lockedRequisition->numero_requisition} a été approuvée par {$mentionAuteur} et redirigée vers le {$destinataire}."
                 );
 
                 return true;
@@ -1220,28 +1305,27 @@ class RequisitionController extends Controller
         });
 
         if ($approved) {
-            $this->notifierInitiateurRequisitionPrete(
-                Requisition::query()->findOrFail($requisition->getKey())
-            );
+            // Envoi du mail scindé (Service -> PM | Achat -> Purchaser), sans l'ancien mail générique de réquisition
+            $this->envoyerMailSplitPaymentRequest(Requisition::query()->findOrFail($requisition->getKey()));
+        } else {
+            $this->envoyerMailStatut($requisition, 'rejetée', 'Direction Générale', $validated['motif_rejet'] ?? null);
         }
 
-        $action = $validated['decision'] === 'approve' ? 'approuvée' : 'rejetée';
-        $commentaire = $validated['decision'] === 'approve' ? ($validated['observation'] ?? null) : ($validated['motif_rejet'] ?? null);
-        $this->envoyerMailStatut($requisition, $action, 'Direction Générale', $commentaire);
-
         $isInterim = ! $user->hasRole('director') && (bool) $user->is_director_interim;
+        $isService = strtolower($requisition->nature_requisition) === 'service';
+        $cibleLabel = $isService ? 'au Manager de Projet' : 'au Responsable des Achats';
 
         return Redirect::back()->with(
             $validated['decision'] === 'approve' ? 'success' : 'error',
             $validated['decision'] === 'approve'
                 ? ($isInterim
-                    ? 'Bon à payer accordé pour ordre / intérim. Dossier transmis à la Caisse pour décaissement.'
-                    : 'Bon à payer accordé avec succès. Dossier transmis à la Caisse pour décaissement.')
+                    ? "Approbation finale accordée pour ordre / intérim. Dossier redirigé {$cibleLabel} pour le Payment Request."
+                    : "Approbation finale accordée avec succès. Dossier redirigé {$cibleLabel} pour le Payment Request.")
                 : 'Dossier rejeté par la Direction et renvoyé au Manager de Projet.'
         );
     }
 
-    public function urgentDirectorApproval(Request $request, Requisition $requisition)
+    public function urgentDirectorApproval(Request $request, Requisition $requisition, BudgetEngagementService $budgetService)
     {
         $user = $request->user();
 
@@ -1250,7 +1334,7 @@ class RequisitionController extends Controller
             403,
             'Action réservée à la Directrice Générale (ou intérim officiel).'
         );
-
+        abort_if($requisition->is_archived || $requisition->status === 'archived_unprocessed', 403, 'Cette réquisition est archivée.');
         abort_unless($requisition->status === 'urgent_direction', 403, 'Cette réquisition n’est pas en attente de dérogation urgente.');
 
         $validated = $request->validate([
@@ -1260,21 +1344,26 @@ class RequisitionController extends Controller
         ]);
         $decision = $validated['decision'] ?? 'approve';
 
-        $approved = DB::transaction(function () use ($requisition, $user, $validated, $decision) {
+        $approved = DB::transaction(function () use ($requisition, $user, $validated, $decision, $budgetService) {
             $lockedRequisition = Requisition::query()->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
-            abort_unless($lockedRequisition->status === 'urgent_direction', 403, 'Cette réquisition n’est plus en attente de dérogation urgente.');
+            abort_unless(! $lockedRequisition->is_archived && $lockedRequisition->status === 'urgent_direction', 403, 'Cette réquisition n’est plus en attente de dérogation urgente.');
             $isInterim = ! $user->hasRole('director') && (bool) $user->is_director_interim;
             $signataireNom = $isInterim ? ($user->name.' (P.O. / Intérim)') : $user->name;
 
             if ($decision === 'approve') {
                 $lockedRequisition->update([
-                    'status' => 'decaissement_caisse',
+                    'status' => 'ready_for_payment_request',
                     'derniere_observation' => $validated['observation'] ?? null,
                 ]);
 
+                $budgetService->engageForRequisition($lockedRequisition);
+
+                $isService = strtolower($lockedRequisition->nature_requisition) === 'service';
+                $destinataire = $isService ? 'Manager de Projet' : 'Responsable des Achats (Purchaser)';
+
                 $commentaire = ! empty($validated['observation'])
                     ? $validated['observation']
-                    : ('Approbation URGENTE accordée. Décaissement transmis à la Caisse.'.($isInterim ? ' (Pour ordre / Intérim).' : '.'));
+                    : ("Approbation URGENTE accordée. Redirigée vers le {$destinataire} pour Payment Request.".($isInterim ? ' (Pour ordre / Intérim).' : '.'));
 
                 $this->enregistrerSignature(
                     requisition: $lockedRequisition,
@@ -1285,21 +1374,34 @@ class RequisitionController extends Controller
                     nomSignataireCustom: $signataireNom
                 );
 
-                $mentionDirection = $isInterim ? 'la Direction Générale (Pour ordre / Intérim)' : 'la Directrice Générale';
-                $this->notifierRole(
-                    roleCible: 'cashier',
-                    projectId: null,
-                    titre: 'Réquisition urgente autorisée au décaissement',
-                    message: "La réquisition {$lockedRequisition->numero_requisition} a été approuvée par {$mentionDirection} et transmise directement à la Caisse."
-                );
+                if ($isService) {
+                    $this->notifierRole(
+                        roleCible: 'project_manager',
+                        projectId: $lockedRequisition->project_id,
+                        titre: 'URGENT : Payment Request à établir (Service)',
+                        message: "La réquisition urgente {$lockedRequisition->numero_requisition} est approuvée. Créez le Payment Request.",
+                        urgent: true
+                    );
+                } else {
+                    $this->notifierRole(
+                        roleCible: 'purchaser',
+                        projectId: null,
+                        titre: 'URGENT : Payment Request à établir (Achat)',
+                        message: "La réquisition urgente {$lockedRequisition->numero_requisition} est approuvée. Créez le Payment Request.",
+                        urgent: true
+                    );
+                }
+
                 $this->notifierUtilisateur(
                     userId: $lockedRequisition->user_id,
                     titre: 'Réquisition urgente approuvée',
-                    message: "Votre réquisition {$lockedRequisition->numero_requisition} a été approuvée et transmise directement à la Caisse."
+                    message: "Votre réquisition {$lockedRequisition->numero_requisition} a été approuvée et redirigée vers le {$destinataire} pour le Payment Request."
                 );
 
                 return true;
             }
+
+            $budgetService->releaseForRequisition($lockedRequisition);
 
             $lockedRequisition->update([
                 'status' => 'returned_to_urgent_initiator',
@@ -1324,43 +1426,51 @@ class RequisitionController extends Controller
         });
 
         if ($approved) {
-            $this->notifierInitiateurRequisitionPrete(
-                Requisition::query()->findOrFail($requisition->getKey())
-            );
+            $this->envoyerMailSplitPaymentRequest(Requisition::query()->findOrFail($requisition->getKey()));
+        } else {
+            $this->envoyerMailStatut($requisition, 'rejetée', 'Direction Générale (Urgence)', $validated['motif_rejet'] ?? null);
         }
-
-        $action = $decision === 'approve' ? 'approuvée' : 'rejetée';
-        $commentaire = $decision === 'approve' ? ($validated['observation'] ?? null) : ($validated['motif_rejet'] ?? null);
-        $this->envoyerMailStatut($requisition, $action, 'Direction Générale (Urgence)', $commentaire);
 
         return Redirect::back()->with(
             $decision === 'approve' ? 'success' : 'error',
             $decision === 'approve'
-                ? 'Réquisition urgente approuvée et transmise directement à la Caisse.'
+                ? 'Réquisition urgente approuvée et redirigée pour le Payment Request.'
                 : 'Réquisition urgente renvoyée à son initiateur pour correction.'
         );
     }
 
-    private function notifierInitiateurRequisitionPrete(Requisition $requisition): void
+    /**
+     * Envoie le mail dédié Payment Request selon la nature (Service -> PM | Achat -> Purchaser).
+     */
+    protected function envoyerMailSplitPaymentRequest(Requisition $requisition): void
     {
         try {
-
             dispatch(function () use ($requisition) {
                 try {
-                    if ($requisition->user) {
-                        $requisition->user->notify(new RequisitionReadyForDisbursement(
-                            numero: $requisition->numero_requisition,
-                            montant: (float) $requisition->montant_total,
-                            devise: $requisition->devise,
-                            caisse: $requisition->caisse_decaissement,
-                        ));
+                    $isService = strtolower($requisition->nature_requisition) === 'service';
+                    $destLabel = $isService ? 'Manager de Projet' : 'Responsable des Achats';
+
+                    if ($isService) {
+                        $recipients = User::role('project_manager')
+                            ->where('project_id', $requisition->project_id)
+                            ->get();
+
+                        if ($recipients->isEmpty()) {
+                            $recipients = User::role('project_manager')->get();
+                        }
+                    } else {
+                        $recipients = User::role('purchaser')->get();
+                    }
+
+                    foreach ($recipients->unique('id') as $recipient) {
+                        $recipient->notify(new RequisitionReadyForPaymentRequest($requisition, $destLabel));
                     }
                 } catch (\Throwable $e) {
-                    \Illuminate\Support\Facades\Log::error("Erreur asynchrone de l'email 'Prêt pour décaissement' : " . $e->getMessage());
+                    Log::error('Erreur asynchrone mail split PaymentRequest : '.$e->getMessage());
                 }
             })->afterResponse();
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error("Erreur lors de la préparation de l'email 'Prêt pour décaissement' : " . $e->getMessage());
+            Log::error('Erreur préparation mail split PaymentRequest : '.$e->getMessage());
         }
     }
 
@@ -1397,7 +1507,7 @@ class RequisitionController extends Controller
             'finance' => 'MF',
             'admin_manager' => 'MA',
             'director' => 'DG',
-            'cashier' => 'CS',
+            'purchaser' => 'AC',
             default => 'INIT',
         };
 
@@ -1468,8 +1578,10 @@ class RequisitionController extends Controller
             'visa_mp' => 'visa_pam',
             'visa_pam', 'controle_finance' => 'controle_finance',
             'visa_admin', 'approbation_direction' => 'approbation_direction',
+            'ready_for_payment_request', 'pr_draft' => 'payment_request',
+            'completed', 'decaisse', 'cloture' => 'cloture',
+            'archived_unprocessed' => 'archive',
             'decaissement_caisse' => 'decaissement_caisse',
-            'decaisse', 'cloture' => 'cloture',
             default => 'brouillon',
         };
     }
@@ -1514,12 +1626,10 @@ class RequisitionController extends Controller
     protected function envoyerMailStatut(Requisition $requisition, string $action, string $etape, ?string $commentaire = null): void
     {
         try {
-
             dispatch(function () use ($requisition, $action, $etape, $commentaire) {
                 try {
                     $requisition->loadMissing('user');
                     $usersToNotify = collect();
-
 
                     $pm = User::role('project_manager')->where('project_id', $requisition->project_id)->first();
                     if ($pm) {
@@ -1530,7 +1640,6 @@ class RequisitionController extends Controller
                         'visa_mp' => 'admin_manager',
                         'visa_pam', 'controle_finance' => 'finance',
                         'visa_admin', 'urgent_direction' => 'director',
-                        'decaissement_caisse' => 'cashier',
                         default => null,
                     };
 
@@ -1546,17 +1655,14 @@ class RequisitionController extends Controller
                             $userToNotify->notify(new \App\Notifications\RequisitionStatusUpdated($requisition, $action, $etape, $commentaire));
                         }
                     } elseif ($requisition->user) {
-
                         $requisition->user->notify(new \App\Notifications\RequisitionStatusUpdated($requisition, $action, $etape, $commentaire));
                     }
-
                 } catch (\Throwable $e) {
-                    \Illuminate\Support\Facades\Log::error("Erreur asynchrone (envoyerMailStatut) : " . $e->getMessage());
+                    Log::error('Erreur asynchrone (envoyerMailStatut) : '.$e->getMessage());
                 }
             })->afterResponse();
-
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error("Erreur de préparation d'email de statut : " . $e->getMessage());
+            Log::error("Erreur de préparation d'email de statut : ".$e->getMessage());
         }
     }
 }

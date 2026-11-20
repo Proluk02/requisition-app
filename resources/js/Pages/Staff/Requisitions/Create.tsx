@@ -15,7 +15,9 @@ import {
     FileText,
     Trash2,
     Lock,
-    ShieldAlert
+    ShieldAlert,
+    CalendarClock,
+    CheckCircle2,
 } from 'lucide-react';
 
 type DeviseType = 'EUR' | 'USD' | 'FC';
@@ -53,30 +55,62 @@ interface ProjectOption {
     full_name: string;
 }
 
+interface WindowInfo {
+    is_normal_window: boolean;
+    current_day: number;
+    window_start_day: number;
+    window_end_day: number;
+    current_month: string;
+    current_month_label: string;
+    next_month: string;
+    next_month_label: string;
+    default_month: string;
+    allowed_months: { value: string; label: string }[];
+}
+
 interface Props extends PageProps {
     caisses?: CaisseOption[];
     projectsList?: ProjectOption[];
+    windowInfo?: WindowInfo;
+    activeSpecialSessionProjectIds?: string[];
 }
 
 export default function CreateRequisition({
     caisses = [],
     projectsList = [],
+    windowInfo,
+    activeSpecialSessionProjectIds = [],
 }: Props) {
     const { auth } = usePage<PageProps>().props;
     const user = auth.user;
-    
-    // Détermination du rôle pour affichage d'informations de contexte
+
     const isCoordinator = user.role === 'coordinator' || auth.user.roles?.some((r) => r.name === 'coordinator');
+    const isDso = auth.user.roles?.some((r) => r.name === 'dso') ?? false;
+    const canChooseProject = (isCoordinator || isDso) && projectsList.length > 1;
 
     const [natureRequisition, setNatureRequisition] = useState<'Achat' | 'Service'>('Achat');
     const [isUrgent, setIsUrgent] = useState<boolean>(false);
 
-    // Initialise avec le projet du user s'il n'est pas cordo (si dispo dans auth.user), sinon le premier de la liste
-    const defaultProject = (!isCoordinator && user.project?.name) 
-        ? user.project.name 
+    const defaultProject = (!isCoordinator && user.project?.name)
+        ? user.project.name
         : (projectsList[0]?.name ?? '');
 
     const [selectedProject, setSelectedProject] = useState<string>(defaultProject);
+
+    const selectedProjectObj = useMemo(
+        () => projectsList.find((p) => p.name === selectedProject) ?? null,
+        [projectsList, selectedProject]
+    );
+
+    const isNormalWindow = windowInfo?.is_normal_window ?? true;
+    const hasSpecialSession = Boolean(
+        selectedProjectObj && activeSpecialSessionProjectIds.includes(String(selectedProjectObj.id))
+    );
+    const canSubmitForSelectedProject = isNormalWindow || hasSpecialSession;
+
+    const [targetMonth, setTargetMonth] = useState<string>(
+        windowInfo?.default_month ?? new Date().toISOString().slice(0, 7)
+    );
 
     const projectCode = useMemo(() => {
         if (!selectedProject) return 'XX';
@@ -257,18 +291,23 @@ export default function CreateRequisition({
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
 
+        if (!canSubmitForSelectedProject) {
+            alert('Soumission hors délai (20 au 25). Aucune session spéciale active pour ce projet.');
+            return;
+        }
+
         if (montantTotal <= 0) {
             alert('Le montant total doit être supérieur à zéro.');
             return;
         }
 
         if (!caisseDecaissement) {
-            alert('Veuillez sélectionner une caisse créée.');
+            alert('Veuillez sélectionner une caisse / source de financement.');
             return;
         }
 
         if (!selectedProject) {
-            alert('Aucun projet n\'est sélectionné. Si la liste est vide, contactez un administrateur pour lier un projet à votre profil.');
+            alert("Aucun projet n'est sélectionné. Si la liste est vide, contactez un administrateur pour lier un projet à votre profil.");
             return;
         }
 
@@ -279,6 +318,7 @@ export default function CreateRequisition({
         formData.append('nature_requisition', natureRequisition);
         formData.append('projet', selectedProject);
         formData.append('project_code', projectCode);
+        formData.append('target_month', targetMonth);
         formData.append('caisse_decaissement', caisseDecaissement);
         formData.append('devise', devise);
         formData.append('observation', observation);
@@ -378,7 +418,7 @@ export default function CreateRequisition({
                         <button
                             type="button"
                             onClick={handleSubmit}
-                            disabled={isSubmitting || !selectedProject}
+                            disabled={isSubmitting || !selectedProject || !canSubmitForSelectedProject}
                             className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary hover:bg-primary-light disabled:opacity-50 text-white rounded-md text-xs font-semibold shadow-sm hover:shadow-md transition-all active:scale-[0.98]"
                         >
                             <Send className="w-3.5 h-3.5" />
@@ -386,8 +426,48 @@ export default function CreateRequisition({
                         </button>
                     </div>
                 </div>
-                
-                {/* ALERTE BLOQUANTE SI AUCUN PROJET N'EST DISPONIBLE */}
+
+                {/* BANNIÈRE FENÊTRE DE SOUMISSION (20 AU 25) */}
+                {windowInfo && (
+                    canSubmitForSelectedProject ? (
+                        <div className={`p-3.5 rounded-lg border flex items-start gap-3 text-xs ${
+                            isNormalWindow
+                                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                                : 'bg-blue-50 border-blue-300 text-blue-950'
+                        }`}>
+                            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+                            <div>
+                                {isNormalWindow ? (
+                                    <p>
+                                        <strong>Fenêtre normale ouverte (du {windowInfo.window_start_day} au {windowInfo.window_end_day} du mois) :</strong>{' '}
+                                        Par défaut, votre réquisition porte sur le mois suivant (<strong>{windowInfo.next_month_label}</strong>), mais vous pouvez librement choisir le mois en cours.
+                                    </p>
+                                ) : (
+                                    <p>
+                                        <strong>Session spéciale active pour le projet {selectedProject} :</strong>{' '}
+                                        Soumission exceptionnelle autorisée hors délai. Par défaut, le mois cible est le mois en cours (<strong>{windowInfo.current_month_label}</strong>), avec possibilité de choisir le mois suivant.
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="p-4 rounded-lg bg-red-50 border-l-4 border-red-600 text-xs text-red-900 flex items-start gap-3 shadow-sm">
+                            <CalendarClock className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+                            <div>
+                                <h3 className="font-bold text-sm text-red-800">
+                                    Soumission bloquée — Hors délai (Fenêtre du 20 au 25)
+                                </h3>
+                                <p className="mt-1 leading-relaxed">
+                                    Nous sommes le <strong>{windowInfo.current_day}</strong> du mois. La période normale de soumission (20 au 25) est fermée et aucune session spéciale n&apos;est actuellement ouverte pour le projet <strong>{selectedProject || 'sélectionné'}</strong>.
+                                </p>
+                                <p className="mt-1 font-semibold">
+                                    Demandez à votre Manager de Projet de solliciter l&apos;autorisation de la Directrice afin que les Finances ouvrent une session spéciale.
+                                </p>
+                            </div>
+                        </div>
+                    )
+                )}
+
                 {projectsList.length === 0 && (
                     <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded shadow-sm">
                         <div className="flex">
@@ -396,13 +476,19 @@ export default function CreateRequisition({
                             </div>
                             <div className="ml-3">
                                 <h3 className="text-sm font-bold text-red-800">
-                                    {isCoordinator ? "Aucun projet autorisé sur votre site" : "Aucun projet n'est accessible"}
+                                    {isCoordinator
+                                        ? 'Aucun projet autorisé sur votre site'
+                                        : isDso
+                                          ? 'Aucun projet autorisé pour votre profil DSO'
+                                          : "Aucun projet n'est accessible"}
                                 </h3>
                                 <div className="mt-2 text-xs text-red-700">
                                     <p>
-                                        {isCoordinator 
-                                            ? "Pour des raisons de sécurité budgétaire, vous ne pouvez initier de demande de fonds. Veuillez contacter l'Administration pour affecter des projets à votre site opérationnel." 
-                                            : "Vous n'êtes actuellement rattaché à aucun projet. Impossible de créer une réquisition."}
+                                        {isCoordinator
+                                            ? "Pour des raisons de sécurité budgétaire, vous ne pouvez initier de demande de fonds. Veuillez contacter l'Administration pour affecter des projets à votre site opérationnel."
+                                            : isDso
+                                              ? "Veuillez contacter l'Administration pour affecter votre projet principal et les projets sociaux autorisés à votre compte DSO."
+                                              : "Vous n'êtes actuellement rattaché à aucun projet. Impossible de créer une réquisition."}
                                     </p>
                                 </div>
                             </div>
@@ -434,10 +520,10 @@ export default function CreateRequisition({
                             </label>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
+                        <div className="grid grid-cols-1 md:grid-cols-5 gap-4 text-xs">
                             <div>
                                 <label className="block font-semibold text-gray-700 mb-1.5">
-                                    Nature de la Réquisition
+                                    Nature de la Réquisition *
                                 </label>
                                 <select
                                     value={natureRequisition}
@@ -453,8 +539,14 @@ export default function CreateRequisition({
 
                             <div>
                                 <label className="block font-semibold text-gray-700 mb-1.5 flex items-center justify-between">
-                                    <span>{isCoordinator ? "Projet affecté à votre site" : "Mon Projet affecté"} *</span>
-                                    {!isCoordinator && (
+                                    <span>
+                                        {isDso
+                                            ? 'Projet concerné (DSO) *'
+                                            : isCoordinator
+                                              ? 'Projet affecté à votre site *'
+                                              : 'Mon Projet affecté *'}
+                                    </span>
+                                    {!canChooseProject && (
                                         <span className="text-[10px] text-gray-400 font-normal flex items-center gap-1">
                                             <Lock className="w-3 h-3 text-emerald-600" /> Lié au profil
                                         </span>
@@ -463,13 +555,13 @@ export default function CreateRequisition({
                                 <select
                                     value={selectedProject}
                                     onChange={(e) => setSelectedProject(e.target.value)}
-                                    disabled={!isCoordinator || projectsList.length <= 1}
+                                    disabled={!canChooseProject}
                                     className={`w-full border rounded-md p-2 text-xs font-semibold focus:outline-none transition ${
-                                        projectsList.length === 0 
-                                            ? 'border-red-300 bg-red-50 text-red-500' 
-                                            : !isCoordinator || projectsList.length <= 1
-                                                ? 'border-emerald-300 bg-emerald-50/60 text-emerald-900 cursor-not-allowed shadow-inner'
-                                                : 'border-outline-variant bg-white focus:border-primary focus:ring-1 focus:ring-primary/20'
+                                        projectsList.length === 0
+                                            ? 'border-red-300 bg-red-50 text-red-500'
+                                            : !canChooseProject
+                                              ? 'border-emerald-300 bg-emerald-50/60 text-emerald-900 cursor-not-allowed shadow-inner'
+                                              : 'border-outline-variant bg-white focus:border-primary focus:ring-1 focus:ring-primary/20'
                                     }`}
                                 >
                                     {projectsList.length === 0 ? (
@@ -486,7 +578,25 @@ export default function CreateRequisition({
 
                             <div>
                                 <label className="block font-semibold text-gray-700 mb-1.5">
-                                    Caisse de Décaissement *
+                                    Mois cible concerné *
+                                </label>
+                                <select
+                                    value={targetMonth}
+                                    onChange={(e) => setTargetMonth(e.target.value)}
+                                    className="w-full border border-outline-variant rounded-md p-2 text-xs font-bold text-[#04326D] bg-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition"
+                                    required
+                                >
+                                    {(windowInfo?.allowed_months ?? [{ value: targetMonth, label: targetMonth }]).map((m) => (
+                                        <option key={m.value} value={m.value}>
+                                            {m.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label className="block font-semibold text-gray-700 mb-1.5">
+                                    Caisse / Source de Paiement *
                                 </label>
                                 {caisses.length === 0 ? (
                                     <div className="border border-red-300 bg-red-50 text-red-700 p-2 rounded text-[11px] font-semibold">
@@ -518,7 +628,7 @@ export default function CreateRequisition({
                                 <div className="relative">
                                     <input
                                         type="text"
-                                        value={devise === 'EUR' ? 'EUR (€ — Euro)' : devise === 'USD' ? 'USD ($ — Dollar Américain)' : 'FC (CDF — Franc Congolais)'}
+                                        value={devise === 'EUR' ? 'EUR (€)' : devise === 'USD' ? 'USD ($)' : 'FC (CDF)'}
                                         disabled
                                         className="w-full border border-emerald-300 bg-emerald-50/60 rounded-md p-2 text-xs font-mono font-bold text-emerald-900 cursor-not-allowed shadow-inner"
                                     />
@@ -572,7 +682,7 @@ export default function CreateRequisition({
                         <div className="p-4 bg-sidebar text-white flex items-center justify-between">
                             <div className="flex items-center gap-2">
                                 <h2 className="text-xs font-bold uppercase tracking-wider">
-                                    Lignes d'Articles ou Prestations ({natureRequisition})
+                                    Lignes d&apos;Articles ou Prestations ({natureRequisition})
                                 </h2>
                                 <span className="bg-primary text-white text-[10px] font-mono px-2 py-0.5 rounded-md">
                                     {lignes.length} ligne(s)
@@ -802,7 +912,7 @@ export default function CreateRequisition({
                     <div className="bg-sidebar text-white rounded-lg p-5 shadow-card flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div>
                             <span className="text-[10px] text-[#B2BED6] uppercase tracking-wider font-bold block mb-1.5">
-                                Montant Total de la Réquisition
+                                Montant Total de la Réquisition ({targetMonth})
                             </span>
                             <span className="text-3xl font-black">
                                 {montantTotal.toLocaleString('fr-FR', {
@@ -818,7 +928,7 @@ export default function CreateRequisition({
 
                         <button
                             type="submit"
-                            disabled={isSubmitting || !selectedProject}
+                            disabled={isSubmitting || !selectedProject || !canSubmitForSelectedProject}
                             className="inline-flex items-center gap-2 bg-tertiary hover:bg-tertiary-dark disabled:opacity-50 text-white py-3 px-6 rounded-md font-bold text-xs uppercase tracking-wider shadow-md hover:shadow-lg transition-all active:scale-[0.98] self-end md:self-auto"
                         >
                             <Send className="w-4 h-4" />

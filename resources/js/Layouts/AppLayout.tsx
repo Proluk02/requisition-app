@@ -10,7 +10,6 @@ import {
     Building2,
     AlertOctagon,
     FileText,
-    Truck,
     CheckSquare,
     ShieldCheck,
     Wallet,
@@ -24,18 +23,14 @@ import {
     Plus,
     PieChart,
     MapPin,
-    ArrowUpRight,
-    ArrowDownLeft,
-    BookOpen,
-    KeyRound,
     BarChart3,
-    FileCheck,
     Search,
     Check,
     CheckCheck,
     AlertTriangle,
-    CalendarDays,
     Coins,
+    UserCheck,
+    ShoppingCart,
 } from 'lucide-react';
 
 interface NotificationItem {
@@ -72,13 +67,12 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
         return false;
     };
 
-    const isStaff = hasRole('beneficiary') || hasRole('coordinator');
+    const isStaff = hasRole('beneficiary') || hasRole('coordinator') || hasRole('dso');
     const isMP = hasRole('project_manager');
     const isFinance = hasRole('finance');
     const isAdminManager = hasRole('admin_manager');
     const isDirector = hasRole('director');
     const isPurchaser = hasRole('purchaser');
-    const isCashier = hasRole('cashier');
     const isAdmin = hasRole('admin');
 
     const isDirectorInterim = isAdminManager && Boolean(user.is_director_interim);
@@ -156,7 +150,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
         result.sort((a, b) => {
             const aUrg = getIsUrgent(a) ? 1 : 0;
             const bUrg = getIsUrgent(b) ? 1 : 0;
-            return bUrg - aUrg; 
+            return bUrg - aUrg;
         });
 
         return result;
@@ -204,7 +198,6 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                 }`}
             >
                 <div className="flex flex-col flex-1 overflow-y-auto">
-                    {/* Logo Institutionnel */}
                     <div className="h-16 flex items-center justify-between px-6 border-b border-white/10 shrink-0">
                         <Link href={route('dashboard')} className="flex items-center gap-3">
                             <img
@@ -231,7 +224,6 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                         </button>
                     </div>
 
-                    {/* ESPACEMENT ET ENCART DU PROJET AFFECTÉ */}
                     {projetAffecte && (
                         <div className="px-4 pt-5 pb-3 shrink-0">
                             <div className="bg-[#04326D] p-3 rounded border border-white/10 shadow-sm">
@@ -260,7 +252,6 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                         </div>
                     )}
 
-                    {/* Bouton Nouvelle Réquisition */}
                     {(isStaff || isMP || isAdmin) && (
                         <div className="px-4 pb-2 shrink-0">
                             <Link
@@ -273,10 +264,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                         </div>
                     )}
 
-                    {/* Navigation principale */}
                     <nav className="px-3 py-2 space-y-4 text-xs font-medium flex-1">
-                        
-                        {/* Exclusif : Dashboard Général */}
                         {!isMP && (
                             <div className="space-y-1">
                                 <Link
@@ -287,13 +275,12 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                             : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
-                                    <LayoutDashboard className="w-4 h-4" />
-                                    <span>{__('Dashboard')}</span>
+                                    {isPurchaser ? <ShoppingCart className="w-4 h-4 text-[#F58F20]" /> : <LayoutDashboard className="w-4 h-4" />}
+                                    <span>{isPurchaser ? 'Achats & Payment Requests' : __('Dashboard')}</span>
                                 </Link>
                             </div>
                         )}
 
-                        {/* Direction Générale */}
                         {canAccessDirector && (
                             <div className="space-y-1">
                                 <div className="flex items-center justify-between px-3 mb-1">
@@ -316,7 +303,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     }`}
                                 >
                                     <FileCheck2 className="w-4 h-4 text-emerald-400" />
-                                    <span>Approbations & Bon à Payer</span>
+                                    <span>Approbations Finales</span>
                                 </Link>
 
                                 <Link
@@ -329,18 +316,6 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                 >
                                     <FolderKanban className="w-4 h-4 text-blue-300" />
                                     <span>Synthèse des Projets</span>
-                                </Link>
-
-                                <Link
-                                    href={route('director.caisses')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
-                                        isRouteActive('director.caisses')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
-                                    }`}
-                                >
-                                    <Building2 className="w-4 h-4 text-amber-300" />
-                                    <span>Trésorerie & Caisses</span>
                                 </Link>
 
                                 <Link
@@ -357,7 +332,6 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                             </div>
                         )}
 
-                        {/* Staff / Coordonnateur */}
                         {isStaff && !isMP && (
                             <div className="space-y-1">
                                 <Link
@@ -371,34 +345,9 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     <FileText className="w-4 h-4" />
                                     <span>{__('Mes Réquisitions')}</span>
                                 </Link>
-
-                                <Link
-                                    href={route('transport.index')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
-                                        isRouteActive('transport.*')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
-                                    }`}
-                                >
-                                    <Truck className="w-4 h-4" />
-                                    <span>{__('Transport & Déplacements')}</span>
-                                </Link>
-
-                                <Link
-                                    href={route('justifications.index')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
-                                        isRouteActive('justifications.*')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
-                                    }`}
-                                >
-                                    <FileCheck className="w-4 h-4 text-emerald-400" />
-                                    <span>{__('Justificatifs')}</span>
-                                </Link>
                             </div>
                         )}
 
-                        {/* Manager de Projet */}
                         {isMP && (
                             <div className="space-y-1">
                                 <Link
@@ -426,30 +375,6 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                 </Link>
 
                                 <Link
-                                    href={route('justifications.index')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
-                                        isRouteActive('justifications.*')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
-                                    }`}
-                                >
-                                    <FileCheck className="w-4 h-4 text-amber-300" />
-                                    <span>{__('Justificatifs')}</span>
-                                </Link>
-
-                                <Link
-                                    href={route('transport.index')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
-                                        isRouteActive('transport.*')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
-                                    }`}
-                                >
-                                    <Truck className="w-4 h-4" />
-                                    <span>{__('Contrôle Transports')}</span>
-                                </Link>
-
-                                <Link
                                     href={route('requisitions.index')}
                                     className={`flex items-center gap-3 px-3 py-2 rounded transition ${
                                         isRouteActive('requisitions.*')
@@ -463,7 +388,6 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                             </div>
                         )}
 
-                        {/* Direction Financière */}
                         {isFinance && (
                             <div className="space-y-1">
                                 <span className="px-3 text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">
@@ -479,7 +403,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     }`}
                                 >
                                     <ShieldCheck className="w-4 h-4 text-primary" />
-                                    <span>Contrôle & Visas Réquisitions</span>
+                                    <span>Contrôle &amp; Visas Réquisitions</span>
                                 </Link>
 
                                 <Link
@@ -491,7 +415,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     }`}
                                 >
                                     <PieChart className="w-4 h-4 text-emerald-400" />
-                                    <span>Budgets & Donateurs</span>
+                                    <span>Budgets &amp; Donateurs</span>
                                 </Link>
 
                                 <Link
@@ -506,7 +430,6 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     <span>Importer lignes budgétaires</span>
                                 </Link>
 
-                                {/* NOUVEAU MENU : Taux de Change Journaliers */}
                                 <Link
                                     href={route('finance.exchange-rates.index')}
                                     className={`flex items-center gap-3 px-3 py-2 rounded transition ${
@@ -520,101 +443,55 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                 </Link>
 
                                 <Link
-                                    href={route('finance.caisses.index')}
+                                    href={route('finance.suppliers.index')}
                                     className={`flex items-center gap-3 px-3 py-2 rounded transition ${
-                                        isRouteActive('finance.caisses.index')
+                                        isRouteActive('finance.suppliers.*')
                                             ? 'bg-white/10 text-white font-bold'
                                             : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
-                                    <Building2 className="w-4 h-4 text-amber-300" />
-                                    <span>Gestion des Caisses & Soldes</span>
+                                    <Building2 className="w-4 h-4 text-[#F58F20]" />
+                                    <span>Fournisseurs &amp; Contrats</span>
                                 </Link>
 
                                 <Link
-                                    href={route('finance.caisses.sessions')}
+                                    href={route('finance.bank-accounts.index')}
                                     className={`flex items-center gap-3 px-3 py-2 rounded transition ${
-                                        isRouteActive('finance.caisses.sessions')
+                                        isRouteActive('finance.bank-accounts.*')
                                             ? 'bg-white/10 text-white font-bold'
                                             : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
-                                    <KeyRound className="w-4 h-4 text-[#F58F20]" />
-                                    <span>Approbations d'Ouvertures</span>
+                                    <Wallet className="w-4 h-4 text-blue-300" />
+                                    <span>Comptes Bancaires</span>
+                                </Link>
+
+                                <Link
+                                    href={route('finance.cash-registers.index')}
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                        isRouteActive('finance.cash-registers.*')
+                                            ? 'bg-white/10 text-white font-bold'
+                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                    }`}
+                                >
+                                    <FolderKanban className="w-4 h-4 text-amber-300" />
+                                    <span>Caisses (Sans Solde)</span>
+                                </Link>
+
+                                <Link
+                                    href={route('finance.staff-members.index')}
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                        isRouteActive('finance.staff-members.*')
+                                            ? 'bg-white/10 text-white font-bold'
+                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                    }`}
+                                >
+                                    <UserCheck className="w-4 h-4 text-purple-300" />
+                                    <span>Staff &amp; Matricules</span>
                                 </Link>
                             </div>
                         )}
 
-                        {/* Guichet Caisse */}
-                        {isCashier && (
-                            <div className="space-y-1">
-                                <span className="px-3 text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">
-                                    Guichet Caisse
-                                </span>
-
-                                <Link
-                                    href={route('cashier.dashboard')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
-                                        isRouteActive('cashier.dashboard')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
-                                    }`}
-                                >
-                                    <Wallet className="w-4 h-4 text-amber-300" />
-                                    <span>Guichet & Sessions</span>
-                                </Link>
-
-                                <Link
-                                    href={route('cashier.journal.du-jour')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
-                                        isRouteActive('cashier.journal.du-jour')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
-                                    }`}
-                                >
-                                    <CalendarDays className="w-4 h-4 text-cyan-300" />
-                                    <span>Journal du Jour</span>
-                                </Link>
-
-                                <Link
-                                    href={route('cashier.disbursements.index')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
-                                        isRouteActive('cashier.disbursements.*')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
-                                    }`}
-                                >
-                                    <ArrowUpRight className="w-4 h-4 text-emerald-400" />
-                                    <span>Bons à Décaisser (BSC)</span>
-                                </Link>
-
-                                <Link
-                                    href={route('cashier.receipts.index')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
-                                        isRouteActive('cashier.receipts.*')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
-                                    }`}
-                                >
-                                    <ArrowDownLeft className="w-4 h-4 text-blue-300" />
-                                    <span>Entrées de Caisse (BEC)</span>
-                                </Link>
-
-                                <Link
-                                    href={route('cashier.ledger.index')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
-                                        isRouteActive('cashier.ledger.*')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
-                                    }`}
-                                >
-                                    <BookOpen className="w-4 h-4 text-purple-300" />
-                                    <span>Grand Livre de Caisse</span>
-                                </Link>
-                            </div>
-                        )}
-
-                        {/* Administration Système */}
                         {isAdmin && (
                             <div className="space-y-1">
                                 <span className="px-3 text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">
@@ -660,7 +537,6 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                         )}
                     </nav>
 
-                    {/* Footer utilisateur */}
                     <div className="p-4 border-t border-white/10 shrink-0 space-y-3">
                         <div className="flex items-center gap-3">
                             {user.avatar ? (
@@ -695,7 +571,6 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                 </div>
             </aside>
 
-            {/* Backdrop mobile */}
             {mobileMenuOpen && (
                 <div
                     onClick={() => setMobileMenuOpen(false)}
@@ -703,7 +578,6 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                 />
             )}
 
-            {/* CONTENU PRINCIPAL */}
             <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
                 <header className="h-16 bg-white border-b border-[#E2E8F0] flex items-center justify-between px-4 sm:px-8 sticky top-0 z-30 shadow-sm">
                     <div className="flex items-center gap-3">
@@ -726,7 +600,6 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                     </div>
 
                     <div className="flex items-center gap-3">
-                        {/* Sélecteur langue */}
                         <div className="flex border border-[#B2BED6] rounded overflow-hidden text-[10px] font-bold">
                             <button
                                 type="button"
@@ -752,7 +625,6 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                             </button>
                         </div>
 
-                        {/* Procédures & Règles */}
                         <button
                             type="button"
                             onClick={() => setShowHelpModal(true)}
@@ -762,7 +634,6 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                             <HelpCircle className="w-5 h-5" />
                         </button>
 
-                        {/* Notifications */}
                         <div className="relative" ref={notifRef}>
                             <button
                                 type="button"
@@ -908,7 +779,6 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                             )}
                         </div>
 
-                        {/* Profil */}
                         <div className="relative" ref={profileRef}>
                             <button
                                 type="button"
@@ -967,7 +837,6 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                 </main>
             </div>
 
-            {/* MODALE NOTIFICATION */}
             {selectedNotif && (
                 <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4 animate-fade-in">
                     <div className="bg-white rounded border border-[#B2BED6] shadow-2xl max-w-sm w-full p-5 space-y-3 animate-scale-in">
@@ -1007,7 +876,6 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                 </div>
             )}
 
-            {/* MODALE RÈGLES FINANCIÈRES */}
             {showHelpModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-fade-in">
                     <div className="bg-white rounded border border-[#B2BED6] shadow-2xl max-w-lg w-full p-6 space-y-4 animate-scale-in">
@@ -1029,10 +897,10 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                         <div className="space-y-3 text-xs text-gray-700">
                             <div className="p-3 bg-blue-50 border border-blue-200 rounded">
                                 <strong className="text-[#04326D] block mb-1">
-                                    1. Petite Caisse (&le; 20 USD / 30 000 FC)
+                                    1. Fenêtre de Soumission (du 20 au 25)
                                 </strong>
                                 <p className="text-[11px] text-gray-600">
-                                    Achats d'urgence immédiats. Décaissement direct avec visa du Chef de Projet.
+                                    Les demandes sont soumises entre le 20 et le 25 de chaque mois. En dehors de cette période, le Manager de Projet doit solliciter l&apos;ouverture d&apos;une session spéciale.
                                 </p>
                             </div>
 
@@ -1047,10 +915,10 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
 
                             <div className="p-3 bg-orange-50 border border-orange-200 rounded">
                                 <strong className="text-[#F58F20] block mb-1">
-                                    3. Règle d'or de Décharge (48h ouvrées)
+                                    3. Validation &amp; Payment Request Physique
                                 </strong>
                                 <p className="text-[11px] text-gray-600">
-                                    Les pièces de caisse originales doivent être retournées dans les 48h suivant le décaissement.
+                                    Après approbation finale de la Directrice, la réquisition génère un Payment Request (Manager de Projet pour les Services, Responsable des Achats pour les Achats) pour signature physique.
                                 </p>
                             </div>
                         </div>
