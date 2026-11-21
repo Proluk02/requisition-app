@@ -1,8 +1,8 @@
 import { useState, useMemo } from 'react';
-import { Head, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import { PageProps } from '@/types';
-import { ShoppingCart, Search, FileCheck2, Clock, CheckCircle2 } from 'lucide-react';
+import { ShoppingCart, Search, FileCheck2, Clock, CheckCircle2, Plus, Eye, Pencil } from 'lucide-react';
 
 interface PurchaserRequisition {
     id: string;
@@ -20,6 +20,9 @@ interface PurchaserRequisition {
     statusLabel: string;
     dateSoumission: string;
     lignesCount: number;
+    payment_request_id?: string | null;
+    payment_request_voucher?: string | null;
+    payment_request_locked?: boolean;
 }
 
 interface Props extends PageProps {
@@ -40,6 +43,7 @@ export default function PurchaserDashboard({ requisitions = [] }: Props) {
                 r.numero.toLowerCase().includes(q) ||
                 r.projet.toLowerCase().includes(q) ||
                 r.initiateurNom.toLowerCase().includes(q) ||
+                (r.payment_request_voucher?.toLowerCase().includes(q) ?? false) ||
                 (r.observation?.toLowerCase().includes(q) ?? false)
             );
         });
@@ -54,19 +58,29 @@ export default function PurchaserDashboard({ requisitions = [] }: Props) {
             <Head title="Responsable des Achats — Payment Requests" />
 
             <div className="space-y-6">
-                <header className="border-b border-[#E2E8F0] pb-4">
-                    <nav className="text-[10px] font-bold uppercase tracking-widest text-[#B2BED6] mb-1.5 flex items-center gap-1.5">
-                        <ShoppingCart className="w-3.5 h-3.5 text-[#04326D]" />
-                        <span>Approvisionnement &amp; Achats</span>
-                        <span className="mx-1">/</span>
-                        <span className="text-[#04326D]">Payment Requests (Achats)</span>
-                    </nav>
-                    <h1 className="text-xl font-bold text-[#0B192C]">
-                        Réquisitions d&apos;Achat Approuvées — Payment Requests
-                    </h1>
-                    <p className="text-xs text-gray-500 mt-1">
-                        Responsable des achats : <strong className="text-[#0B192C]">{auth.user.name}</strong> • Établissez les Payment Requests pour les demandes d&apos;achat validées par la Direction.
-                    </p>
+                <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+                    <div>
+                        <nav className="text-[10px] font-bold uppercase tracking-widest text-[#B2BED6] mb-1.5 flex items-center gap-1.5">
+                            <ShoppingCart className="w-3.5 h-3.5 text-[#04326D]" />
+                            <span>Approvisionnement &amp; Achats</span>
+                            <span className="mx-1">/</span>
+                            <span className="text-[#04326D]">Payment Requests (Achats)</span>
+                        </nav>
+                        <h1 className="text-xl font-bold text-[#0B192C]">
+                            Réquisitions d&apos;Achat Approuvées — Payment Requests
+                        </h1>
+                        <p className="text-xs text-gray-500 mt-1">
+                            Responsable des achats : <strong className="text-[#0B192C]">{auth.user.name}</strong> • Établissez les Payment Requests pour les demandes d&apos;achat validées par la Direction.
+                        </p>
+                    </div>
+
+                    <Link
+                        href={route('payment-requests.index')}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#04326D] hover:bg-[#06428f] text-white rounded text-xs font-bold shadow transition"
+                    >
+                        <FileCheck2 className="w-4 h-4" />
+                        <span>Suivi des Payment Requests</span>
+                    </Link>
                 </header>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -96,7 +110,7 @@ export default function PurchaserDashboard({ requisitions = [] }: Props) {
                             <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                             <input
                                 type="text"
-                                placeholder="Rechercher N°, projet, initiateur..."
+                                placeholder="Rechercher N°, Voucher #, projet, initiateur..."
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                                 className="w-full pl-8 pr-3 py-1.5 border border-[#B2BED6] rounded text-xs bg-white focus:outline-none focus:border-[#04326D]"
@@ -122,7 +136,7 @@ export default function PurchaserDashboard({ requisitions = [] }: Props) {
                                     <th className="px-4 py-3">Numéro</th>
                                     <th className="px-4 py-3">Projet / Caisse</th>
                                     <th className="px-4 py-3">Initiateur</th>
-                                    <th className="px-4 py-3">Mois</th>
+                                    <th className="px-4 py-3">Mois / Voucher #</th>
                                     <th className="px-4 py-3 text-right">Montant</th>
                                     <th className="px-4 py-3 text-center">Statut PR</th>
                                     <th className="px-4 py-3 text-right">Action</th>
@@ -149,7 +163,12 @@ export default function PurchaserDashboard({ requisitions = [] }: Props) {
                                                 <p className="text-[10px] text-gray-500">{req.caisse}</p>
                                             </td>
                                             <td className="px-4 py-3.5 font-semibold">{req.initiateurNom}</td>
-                                            <td className="px-4 py-3.5 font-mono text-gray-600">{req.target_month || '—'}</td>
+                                            <td className="px-4 py-3.5 font-mono text-gray-600">
+                                                <p>{req.target_month || '—'}</p>
+                                                {req.payment_request_voucher && (
+                                                    <span className="text-[10px] font-bold text-[#04326D]">{req.payment_request_voucher}</span>
+                                                )}
+                                            </td>
                                             <td className="px-4 py-3.5 text-right font-mono font-bold">
                                                 {req.montantTotal.toLocaleString('fr-FR', { minimumFractionDigits: 2 })} {req.devise}
                                             </td>
@@ -158,10 +177,34 @@ export default function PurchaserDashboard({ requisitions = [] }: Props) {
                                                     {req.statusLabel}
                                                 </span>
                                             </td>
-                                            <td className="px-4 py-3.5 text-right">
-                                                <span className="text-[11px] font-semibold text-[#04326D] bg-blue-50 border border-blue-200 px-2.5 py-1 rounded">
-                                                    PR activé à l&apos;Étape 5
-                                                </span>
+                                            <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                                                {req.statusCode === 'ready_for_payment_request' && (
+                                                    <Link
+                                                        href={route('payment-requests.create-from-requisition', req.id)}
+                                                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#F58F20] hover:bg-[#d97c18] text-white rounded text-xs font-bold shadow-sm transition"
+                                                    >
+                                                        <Plus className="w-3.5 h-3.5" />
+                                                        <span>Créer Payment Request</span>
+                                                    </Link>
+                                                )}
+                                                {req.statusCode === 'pr_draft' && (
+                                                    <Link
+                                                        href={route('payment-requests.create-from-requisition', req.id)}
+                                                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#04326D] hover:bg-[#06428f] text-white rounded text-xs font-bold shadow-sm transition"
+                                                    >
+                                                        <Pencil className="w-3.5 h-3.5" />
+                                                        <span>Compléter Brouillon</span>
+                                                    </Link>
+                                                )}
+                                                {req.statusCode === 'completed' && req.payment_request_id && (
+                                                    <Link
+                                                        href={route('payment-requests.show', req.payment_request_id)}
+                                                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded text-xs font-bold shadow-sm transition"
+                                                    >
+                                                        <Eye className="w-3.5 h-3.5" />
+                                                        <span>Voir / Imprimer PR</span>
+                                                    </Link>
+                                                )}
                                             </td>
                                         </tr>
                                     ))

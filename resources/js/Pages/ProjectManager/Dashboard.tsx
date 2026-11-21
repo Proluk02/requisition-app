@@ -92,6 +92,9 @@ interface RequisitionMP {
     financeReturned: boolean;
     needsCorrection: boolean;
     dateSoumission: string;
+    payment_request_id?: string | null;
+    payment_request_voucher?: string | null;
+    payment_request_locked?: boolean;
     signatures: Signature[];
     lignes: LigneDemande[];
 }
@@ -490,7 +493,7 @@ export default function ProjectManagerDashboard({
                     </h1>
                     <p className="text-xs text-gray-500 mt-1">
                         Manager de Projet : <strong className="text-[#0B192C]">{user.name}</strong>{' '}
-                        • Contrôle analytique, correction et imputation budgétaire.
+                        • Contrôle analytique, correction, imputation budgétaire et Payment Requests (Services).
                     </p>
                 </div>
 
@@ -634,6 +637,7 @@ export default function ProjectManagerDashboard({
                                 <option value="en_attente_mp">À arbitrer (Visa MP)</option>
                                 <option value="valide_mp">Validées (Transmises)</option>
                                 <option value="a_corriger">À arbitrer / corriger</option>
+                                <option value="archive">Archivées (Mois expiré)</option>
                             </select>
                         </div>
 
@@ -710,6 +714,11 @@ export default function ProjectManagerDashboard({
                                                         {req.numero}
                                                     </span>
                                                 </div>
+                                                {req.payment_request_voucher && (
+                                                    <span className="text-[10px] font-mono text-emerald-700 font-bold block mt-0.5">
+                                                        PR: {req.payment_request_voucher}
+                                                    </span>
+                                                )}
                                             </td>
                                             <td className="py-3.5 px-4 whitespace-nowrap text-gray-600">
                                                 {req.dateSoumission}
@@ -745,15 +754,42 @@ export default function ProjectManagerDashboard({
                                                         ? 'bg-red-100 text-red-800'
                                                         : req.statut === 'en_attente_mp'
                                                           ? 'bg-amber-100 text-amber-800'
-                                                          : ['ready_for_payment_request', 'pr_draft', 'completed', 'decaisse', 'cloture'].includes(req.statusCode)
-                                                            ? 'bg-emerald-100 text-emerald-800'
-                                                            : 'bg-blue-100 text-[#04326D]'
+                                                          : req.statut === 'archive'
+                                                            ? 'bg-gray-200 text-gray-700'
+                                                            : ['ready_for_payment_request', 'pr_draft', 'completed', 'decaisse', 'cloture'].includes(req.statusCode)
+                                                              ? 'bg-emerald-100 text-emerald-800'
+                                                              : 'bg-blue-100 text-[#04326D]'
                                                 }`}>
                                                     {req.statusLabel}
                                                 </span>
                                             </td>
                                             <td className="py-3.5 px-4 text-right whitespace-nowrap">
                                                 <div className="flex items-center justify-end gap-1.5">
+                                                    {req.nature === 'Service' && req.statusCode === 'ready_for_payment_request' && (
+                                                        <Link
+                                                            href={route('payment-requests.create-from-requisition', req.id)}
+                                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F58F20] hover:bg-[#d97c18] text-white rounded font-bold text-xs transition"
+                                                        >
+                                                            Créer PR
+                                                        </Link>
+                                                    )}
+                                                    {req.nature === 'Service' && req.statusCode === 'pr_draft' && (
+                                                        <Link
+                                                            href={route('payment-requests.create-from-requisition', req.id)}
+                                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded font-bold text-xs transition"
+                                                        >
+                                                            Brouillon PR
+                                                        </Link>
+                                                    )}
+                                                    {req.nature === 'Service' && req.statusCode === 'completed' && req.payment_request_id && (
+                                                        <Link
+                                                            href={route('payment-requests.show', req.payment_request_id)}
+                                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded font-bold text-xs transition"
+                                                        >
+                                                            Voir PR
+                                                        </Link>
+                                                    )}
+
                                                     <button
                                                         type="button"
                                                         onClick={() => setDirectorPreviewReq(req)}

@@ -143,7 +143,6 @@ class FinanceReferencesTest extends TestCase
         $caisse = CashRegister::firstOrFail();
         $this->assertEquals($account->id, $caisse->bank_account_id);
 
-        // Devise différente bloquée
         $fcAccount = BankAccount::create([
             'label' => 'Saint Jean Eudes',
             'bank_name' => 'Rawbank',

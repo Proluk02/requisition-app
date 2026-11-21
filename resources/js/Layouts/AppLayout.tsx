@@ -281,6 +281,22 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                             </div>
                         )}
 
+                        {(isMP || isPurchaser || isFinance || canAccessDirector || isAdminManager || isAdmin) && (
+                            <div className="space-y-1">
+                                <Link
+                                    href={route('payment-requests.index')}
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                        isRouteActive('payment-requests.*')
+                                            ? 'bg-white/10 text-white font-bold'
+                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                    }`}
+                                >
+                                    <FileCheck2 className="w-4 h-4 text-[#F58F20]" />
+                                    <span>Suivi Payment Requests</span>
+                                </Link>
+                            </div>
+                        )}
+
                         {canAccessDirector && (
                             <div className="space-y-1">
                                 <div className="flex items-center justify-between px-3 mb-1">

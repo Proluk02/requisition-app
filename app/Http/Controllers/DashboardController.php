@@ -149,7 +149,13 @@ class DashboardController extends Controller
 
     private function renderPurchaserDashboard(User $user)
     {
-        $requisitions = Requisition::with(['user', 'project', 'demandes.splits', 'signatures.user'])
+        $requisitions = Requisition::with([
+                'user',
+                'project',
+                'demandes.splits',
+                'signatures.user',
+                'paymentRequest:id,requisition_id,voucher_number,status,is_locked',
+            ])
             ->where('is_archived', false)
             ->where('nature_requisition', 'Achat')
             ->whereIn('status', ['ready_for_payment_request', 'pr_draft', 'completed'])
@@ -171,6 +177,9 @@ class DashboardController extends Controller
                 'statusLabel' => $this->getUnifiedStatusLabel($r->status),
                 'dateSoumission' => $r->created_at?->format('d/m/Y') ?? '',
                 'lignesCount' => $r->demandes->count(),
+                'payment_request_id' => $r->paymentRequest ? (string) $r->paymentRequest->id : null,
+                'payment_request_voucher' => $r->paymentRequest?->voucher_number,
+                'payment_request_locked' => (bool) ($r->paymentRequest?->is_locked ?? false),
             ])
             ->values()
             ->all();
@@ -182,7 +191,14 @@ class DashboardController extends Controller
 
     private function renderProjectManagerDashboard(User $user)
     {
-        $requisitionsQuery = Requisition::with(['user.site', 'demandes.justificatifs', 'demandes.splits', 'signatures.user', 'project'])
+        $requisitionsQuery = Requisition::with([
+                'user.site',
+                'demandes.justificatifs',
+                'demandes.splits',
+                'signatures.user',
+                'project',
+                'paymentRequest:id,requisition_id,voucher_number,status,is_locked',
+            ])
             ->where('project_id', $user->project_id)
             ->orderByDesc('created_at');
 
@@ -933,6 +949,9 @@ class DashboardController extends Controller
                 'financeReturned' => $isReturnedToPm,
                 'needsCorrection' => $isReturnedToPm,
                 'dateSoumission' => $r->created_at?->format('d/m/Y') ?? '',
+                'payment_request_id' => $r->paymentRequest ? (string) $r->paymentRequest->id : null,
+                'payment_request_voucher' => $r->paymentRequest?->voucher_number,
+                'payment_request_locked' => (bool) ($r->paymentRequest?->is_locked ?? false),
                 'signatures' => $this->formatSignatures($r->signatures),
                 'lignes' => $r->demandes->map(function ($d) use ($budgetLines, $r) {
                     $codeNorm = BudgetLine::normalizeCode($d->code_allocation ?: $d->code_all_budget);

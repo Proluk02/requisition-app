@@ -14,6 +14,7 @@ use App\Http\Controllers\Finance\CashRegisterController as FinanceCashRegisterCo
 use App\Http\Controllers\Finance\StaffMemberController;
 use App\Http\Controllers\Finance\SupplierController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\PaymentRequestController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProjectManager\ReportingController;
 use App\Http\Controllers\RequisitionController;
@@ -147,6 +148,14 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::patch('/profile/pin', [ProfileController::class, 'updatePin'])->name('profile.pin.update');
 
     Route::get('/requisitions', [RequisitionController::class, 'index'])->name('requisitions.index');
+    // Module Payment Request (Création depuis réquisition, Brouillon/Validation définitive, Tracking, PDF)
+    Route::get('/payment-requests', [PaymentRequestController::class, 'index'])->name('payment-requests.index');
+    Route::get('/requisitions/{requisition}/payment-request', [PaymentRequestController::class, 'createFromRequisition'])->name('payment-requests.create-from-requisition');
+    Route::post('/requisitions/{requisition}/payment-request', [PaymentRequestController::class, 'storeOrUpdate'])->name('payment-requests.store-or-update');
+    Route::get('/payment-requests/{paymentRequest}', [PaymentRequestController::class, 'show'])->name('payment-requests.show');
+    Route::get('/payment-requests/{paymentRequest}/pdf', [PaymentRequestController::class, 'generatePdf'])->name('payment-requests.pdf');
+    Route::get('/payment-requests/attachments/{attachment}', [PaymentRequestController::class, 'showAttachment'])->name('payment-requests.attachments.show');
+
     Route::get('/requisitions/create', function (
         Request $request,
         SubmissionWindowService $windowService,

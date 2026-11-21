@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Requisition extends Model
 {
@@ -79,5 +80,10 @@ class Requisition extends Model
     public function budgetEngagements(): HasMany
     {
         return $this->hasMany(RequisitionBudgetEngagement::class);
+    }
+
+    public function paymentRequest(): HasOne
+    {
+        return $this->hasOne(PaymentRequest::class);
     }
 }
