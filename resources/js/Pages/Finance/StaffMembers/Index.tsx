@@ -16,6 +16,7 @@ import {
     Download,
     Upload,
 } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 interface StaffMemberItem {
     id: string;
@@ -46,6 +47,7 @@ export default function StaffMembersIndex({
     staffMembers = [],
     users = [],
 }: Props) {
+    const { __ } = useTranslation();
     const { flash } = usePage<PageProps & { flash?: { success?: string; error?: string } }>().props;
 
     const [search, setSearch] = useState('');
@@ -167,56 +169,41 @@ export default function StaffMembersIndex({
 
     return (
         <AppLayout>
-            <Head title="Staff & Matricules (Avances)" />
+            <Head title={__('Staff & Matricules (Avances)')} />
 
             <div className="space-y-5">
                 <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
                     <div>
                         <nav className="text-[11px] font-medium text-slate-500 mb-1 flex items-center gap-1.5">
                             <UserCheck className="w-3.5 h-3.5 text-primary" />
-                            <span>Direction Financière</span>
+                            <span>{__('Direction Financière')}{' '}</span>
                             <span>/</span>
-                            <span className="text-slate-900 font-semibold">Staff &amp; Matricules</span>
+                            <span className="text-slate-900 font-semibold">{__('Staff & Matricules')}{' '}</span>
                         </nav>
-                        <h1>Référentiel du Staff (Codes Matricules pour Avances)</h1>
+                        <h1>{__('Référentiel du Staff (Codes Matricules pour Avances)')}{' '}</h1>
                         <p className="text-xs text-slate-500 mt-0.5">
-                            Utilisé pour les avances employés sur les Payment Requests et importable par fichier Excel.
-                        </p>
+                            {__('Utilisé pour les avances employés sur les Payment Requests et importable par fichier Excel.')}{' '}</p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                        <a href={route('finance.staff-members.template')} className="erp-btn-secondary">
+                        <a href={route("finance.staff-members.template")} className="erp-btn-secondary">
                             <Download className="w-3.5 h-3.5 text-emerald-700" />
-                            <span>Modèle Excel</span>
+                            <span>{__('Modèle Excel')}{' '}</span>
                         </a>
                         <button type="button" onClick={openCreate} className="erp-btn-primary">
                             <Plus className="w-4 h-4" />
-                            <span>Nouveau Membre Staff</span>
+                            <span>{__('Nouveau Membre Staff')}{' '}</span>
                         </button>
                     </div>
                 </header>
-
-                {flash?.success && (
-                    <div className="p-3 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                        <span>{flash.success}</span>
-                    </div>
-                )}
-
-                {flash?.error && (
-                    <div className="p-3 rounded-md bg-red-50 border border-red-200 text-red-800 text-xs font-medium flex items-center gap-2">
-                        <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-                        <span>{flash.error}</span>
-                    </div>
-                )}
 
                 {/* Import Excel Staff */}
                 <form onSubmit={handleImport} className="erp-card p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                     <div className="flex items-center gap-2.5">
                         <FileSpreadsheet className="w-4 h-4 text-emerald-700 shrink-0" />
                         <div>
-                            <p className="font-semibold text-slate-900">Importation du Staff par fichier Excel (.xlsx, .xls, .csv)</p>
-                            <p className="text-[11px] text-slate-500">Crée ou met à jour les employés par matricule (ex. BP001..BP053) avec validation des numéros.</p>
+                            <p className="font-semibold text-slate-900">{__('Importation du Staff par fichier Excel (.xlsx, .xls, .csv)')}{' '}</p>
+                            <p className="text-[11px] text-slate-500">{__('Crée ou met à jour les employés par matricule (ex. BP001..BP053) avec validation des numéros.')}{' '}</p>
                         </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -232,7 +219,7 @@ export default function StaffMembersIndex({
                             className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white rounded text-xs font-medium transition-colors"
                         >
                             <Upload className="w-3.5 h-3.5" />
-                            <span>{importing ? 'Import...' : 'Importer'}</span>
+                            <span>{importing ? __('Import...') : __('Importer')}</span>
                         </button>
                     </div>
                 </form>
@@ -244,7 +231,7 @@ export default function StaffMembersIndex({
                                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                                 <input
                                     type="text"
-                                    placeholder="Rechercher matricule (BP...), nom, fonction..."
+                                    placeholder={__('Rechercher matricule (BP...), nom, fonction...')}
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
                                     className="erp-input pl-8"
@@ -252,38 +239,36 @@ export default function StaffMembersIndex({
                             </div>
                             <select
                                 value={statusFilter}
-                                onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'inactive')}
+                                onChange={(e) => setStatusFilter(e.target.value as 'all' | "active" | "inactive")}
                                 className="erp-input w-auto font-medium"
                             >
-                                <option value="all">Tous</option>
-                                <option value="active">Actifs</option>
-                                <option value="inactive">Inactifs</option>
+                                <option value="all">{__('Tous')}{' '}</option>
+                                <option value="active">{__('Actifs')}{' '}</option>
+                                <option value="inactive">{__('Inactifs')}{' '}</option>
                             </select>
                         </div>
                         <span className="text-[11px] font-medium text-slate-500 tabular-nums">
-                            {filtered.length} membre(s)
-                        </span>
+                            {filtered.length} {__('membre(s)')}{' '}</span>
                     </div>
 
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs border-collapse">
                             <thead>
                                 <tr>
-                                    <th className="erp-table-th">Matricule</th>
-                                    <th className="erp-table-th">Nom Complet</th>
-                                    <th className="erp-table-th">Fonction / Poste</th>
-                                    <th className="erp-table-th">Contact</th>
-                                    <th className="erp-table-th">Compte Bancaire</th>
-                                    <th className="erp-table-th text-center">Statut</th>
-                                    <th className="erp-table-th text-right">Actions</th>
+                                    <th className="erp-table-th">{__('Matricule')}{' '}</th>
+                                    <th className="erp-table-th">{__('Nom Complet')}{' '}</th>
+                                    <th className="erp-table-th">{__('Fonction / Poste')}{' '}</th>
+                                    <th className="erp-table-th">{__('Contact')}{' '}</th>
+                                    <th className="erp-table-th">{__('Compte Bancaire')}{' '}</th>
+                                    <th className="erp-table-th text-center">{__('Statut')}{' '}</th>
+                                    <th className="erp-table-th text-right">{__('Actions')}{' '}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-200">
                                 {filtered.length === 0 ? (
                                     <tr>
                                         <td colSpan={7} className="py-10 text-center text-slate-400">
-                                            Aucun membre trouvé.
-                                        </td>
+                                            {__('Aucun membre trouvé.')}{' '}</td>
                                     </tr>
                                 ) : (
                                     filtered.map((s) => (
@@ -301,10 +286,10 @@ export default function StaffMembersIndex({
                                             <td className="px-4 py-3 text-center">
                                                 <span className={`px-2 py-0.5 rounded text-[10.5px] font-medium border ${
                                                     s.is_active
-                                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                                        : 'bg-slate-100 text-slate-600 border-slate-200'
+                                                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                                        : "bg-slate-100 text-slate-600 border-slate-200"
                                                 }`}>
-                                                    {s.is_active ? 'Actif' : 'Inactif'}
+                                                    {s.is_active ? __('Actif') : __('Inactif')}
                                                 </span>
                                             </td>
                                             <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -339,14 +324,14 @@ export default function StaffMembersIndex({
                     <form onSubmit={handleSubmit} className="bg-white rounded-md border border-slate-200 shadow-modal max-w-xl w-full p-6 space-y-4 text-xs">
                         <header className="flex items-center justify-between border-b border-slate-200 pb-3">
                             <h2 className="text-base font-semibold text-slate-900">
-                                {editing ? `Modifier Staff : ${editing.matricule}` : 'Nouveau Membre du Staff'}
+                                {editing ? `Modifier Staff : ${editing.matricule}` : __('Nouveau Membre du Staff')}
                             </h2>
                             <button type="button" onClick={() => setModalOpen(false)}><X className="w-5 h-5 text-slate-400" /></button>
                         </header>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                                <label className="erp-label">Matricule * (ex: BP053)</label>
+                                <label className="erp-label">{__('Matricule * (ex: BP053)')}{' '}</label>
                                 <input
                                     type="text"
                                     value={form.data.matricule}
@@ -357,7 +342,7 @@ export default function StaffMembersIndex({
                                 {form.errors.matricule && <p className="text-[10.5px] text-red-600 mt-1">{form.errors.matricule}</p>}
                             </div>
                             <div>
-                                <label className="erp-label">Nom Complet *</label>
+                                <label className="erp-label">{__('Nom Complet *')}{' '}</label>
                                 <input
                                     type="text"
                                     value={form.data.full_name}
@@ -368,7 +353,7 @@ export default function StaffMembersIndex({
                                 {form.errors.full_name && <p className="text-[10.5px] text-red-600 mt-1">{form.errors.full_name}</p>}
                             </div>
                             <div>
-                                <label className="erp-label">Fonction / Poste</label>
+                                <label className="erp-label">{__('Fonction / Poste')}{' '}</label>
                                 <input
                                     type="text"
                                     value={form.data.position}
@@ -377,30 +362,30 @@ export default function StaffMembersIndex({
                                 />
                             </div>
                             <div>
-                                <label className="erp-label">Téléphone</label>
+                                <label className="erp-label">{__('Téléphone')}{' '}</label>
                                 <input
                                     type="tel"
                                     placeholder="Ex: 0992028194 ou +243992028194"
                                     value={form.data.phone}
                                     onChange={(e) => form.setData('phone', sanitizePhoneInput(e.target.value))}
-                                    className={`erp-input tabular-nums ${form.data.phone && !phoneValid ? 'erp-input-error' : ''}`}
+                                    className={`erp-input tabular-nums ${form.data.phone && !phoneValid ? __('erp-input-error') : ''}`}
                                 />
                                 {form.data.phone && !phoneValid && <p className="text-[10.5px] text-red-600 mt-1">{PHONE_HINT}</p>}
                                 {form.errors.phone && <p className="text-[10.5px] text-red-600 mt-1">{form.errors.phone}</p>}
                             </div>
                             <div>
-                                <label className="erp-label">Email</label>
+                                <label className="erp-label">{__('Email')}{' '}</label>
                                 <input
                                     type="email"
                                     value={form.data.email}
                                     onChange={(e) => form.setData('email', e.target.value)}
-                                    className={`erp-input ${form.data.email && !emailValid ? 'erp-input-error' : ''}`}
+                                    className={`erp-input ${form.data.email && !emailValid ? __('erp-input-error') : ''}`}
                                 />
-                                {form.data.email && !emailValid && <p className="text-[10.5px] text-red-600 mt-1">Adresse email invalide.</p>}
+                                {form.data.email && !emailValid && <p className="text-[10.5px] text-red-600 mt-1">{__('Adresse email invalide.')}{' '}</p>}
                                 {form.errors.email && <p className="text-[10.5px] text-red-600 mt-1">{form.errors.email}</p>}
                             </div>
                             <div>
-                                <label className="erp-label">N° Compte Bancaire (Optionnel)</label>
+                                <label className="erp-label">{__('N° Compte Bancaire (Optionnel)')}{' '}</label>
                                 <input
                                     type="text"
                                     value={form.data.bank_account_number}
@@ -409,7 +394,7 @@ export default function StaffMembersIndex({
                                 />
                             </div>
                             <div className="sm:col-span-2">
-                                <label className="erp-label">Adresse</label>
+                                <label className="erp-label">{__('Adresse')}{' '}</label>
                                 <input
                                     type="text"
                                     value={form.data.address}
@@ -418,13 +403,13 @@ export default function StaffMembersIndex({
                                 />
                             </div>
                             <div className="sm:col-span-2">
-                                <label className="erp-label">Compte Utilisateur lié (Optionnel)</label>
+                                <label className="erp-label">{__('Compte Utilisateur lié (Optionnel)')}{' '}</label>
                                 <select
                                     value={form.data.user_id}
-                                    onChange={(e) => form.setData('user_id', e.target.value)}
+                                    onChange={(e) => form.setData("user_id", e.target.value)}
                                     className="erp-input"
                                 >
-                                    <option value="">— Aucun compte applicatif lié —</option>
+                                    <option value="">{__('— Aucun compte applicatif lié —')}{' '}</option>
                                     {users.map((u) => (
                                         <option key={u.id} value={u.id}>
                                             {u.name} ({u.email})
@@ -441,13 +426,13 @@ export default function StaffMembersIndex({
                                 onChange={(e) => form.setData('is_active', e.target.checked)}
                                 className="rounded border-slate-300 text-primary"
                             />
-                            <span className="font-medium text-slate-700">Membre actif (disponible pour les avances)</span>
+                            <span className="font-medium text-slate-700">{__('Membre actif (disponible pour les avances)')}{' '}</span>
                         </label>
 
                         <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
-                            <button type="button" onClick={() => setModalOpen(false)} className="erp-btn-secondary">Annuler</button>
+                            <button type="button" onClick={() => setModalOpen(false)} className="erp-btn-secondary">{__('Annuler')}{' '}</button>
                             <button type="submit" disabled={form.processing || !phoneValid || !emailValid} className="erp-btn-primary">
-                                {form.processing ? 'Enregistrement...' : editing ? 'Mettre à jour' : 'Enregistrer'}
+                                {form.processing ? __('Enregistrement...') : editing ? __('Mettre à jour') : __('Enregistrer')}
                             </button>
                         </div>
                     </form>
@@ -457,13 +442,12 @@ export default function StaffMembersIndex({
             {deleteTarget && (
                 <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/50 p-4">
                     <div className="bg-white rounded-md p-6 max-w-md w-full space-y-4 text-xs shadow-modal border border-slate-200">
-                        <h3 className="font-semibold text-base text-slate-900">Supprimer ce membre du staff ?</h3>
+                        <h3 className="font-semibold text-base text-slate-900">{__('Supprimer ce membre du staff ?')}{' '}</h3>
                         <p className="text-slate-600">
-                            Voulez-vous supprimer <strong>{deleteTarget.matricule} — {deleteTarget.full_name}</strong> ?
-                        </p>
+                            {__('Voulez-vous supprimer')}{' '}<strong>{deleteTarget.matricule} — {deleteTarget.full_name}</strong> {__('?')}{' '}</p>
                         <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
-                            <button type="button" onClick={() => setDeleteTarget(null)} className="erp-btn-secondary">Annuler</button>
-                            <button type="button" onClick={handleDelete} className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded font-medium">Supprimer</button>
+                            <button type="button" onClick={() => setDeleteTarget(null)} className="erp-btn-secondary">{__('Annuler')}{' '}</button>
+                            <button type="button" onClick={handleDelete} className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded font-medium">{__('Supprimer')}{' '}</button>
                         </div>
                     </div>
                 </div>

@@ -5,6 +5,7 @@ import UpdatePasswordForm from './Partials/UpdatePasswordForm';
 import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm';
 import UpdateSignaturePinForm from './Partials/UpdateSignaturePinForm';
 import { UserCircle2, ChevronRight, Settings } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 interface Props extends PageProps {
     mustVerifyEmail: boolean;
@@ -19,18 +20,19 @@ export default function Edit({
     hasPin,
     pinSetAt,
 }: Props) {
+    const { __ } = useTranslation();
     return (
         <AuthenticatedLayout
             header={
                 <div className="flex items-center gap-2 text-xs text-gray-500">
                     <Settings className="w-3.5 h-3.5" />
-                    <span>Mon compte</span>
+                    <span>{__('Mon compte')}{' '}</span>
                     <ChevronRight className="w-3 h-3" />
-                    <span className="text-on-surface font-semibold">Profil</span>
+                    <span className="text-on-surface font-semibold">{__('Profil')}{' '}</span>
                 </div>
             }
         >
-            <Head title="Mon Profil" />
+            <Head title={__('Mon Profil')} />
 
             <div className="space-y-6">
                 {/* En-tête de page */}
@@ -40,11 +42,9 @@ export default function Edit({
                     </div>
                     <div>
                         <h1 className="text-xl font-bold text-[#0B192C]">
-                            Mon Profil & Sécurité
-                        </h1>
+                            {__('Mon Profil & Sécurité')}{' '}</h1>
                         <p className="text-xs text-gray-500 mt-0.5">
-                            Gérez vos informations personnelles, votre mot de passe et votre code PIN de signature électronique.
-                        </p>
+                            {__('Gérez vos informations personnelles, votre mot de passe et votre code PIN de signature électronique.')}{' '}</p>
                     </div>
                 </div>
 

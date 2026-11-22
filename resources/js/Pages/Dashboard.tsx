@@ -1,16 +1,18 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, usePage } from '@inertiajs/react';
 import { PageProps } from '@/types';
+import { useTranslation } from '@/lib/i18n';
 
 export default function Dashboard() {
+    const { __ } = useTranslation();
     const { auth, stats } = usePage<PageProps<{ stats?: { usersCount?: number; requisitionsCount?: number } }>>().props;
     const isAdmin = auth.user.role === 'admin';
     const usersCount = stats?.usersCount ?? 0;
     const requisitionsCount = stats?.requisitionsCount ?? 0;
 
     return (
-        <AuthenticatedLayout header={<h2 className="text-xl font-bold text-[#04326D]">Tableau de Bord Administration</h2>}>
-            <Head title="Dashboard" />
+        <AuthenticatedLayout header={<h2 className="text-xl font-bold text-[#04326D]">{__('Tableau de Bord Administration')}{' '}</h2>}>
+            <Head title={__('Tableau de bord')} />
 
             {/* Grille Bento pour Admin */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -22,32 +24,29 @@ export default function Dashboard() {
                         <div className="bg-[#F58F20]/10 border-l-4 border-tertiary p-4 rounded-r-lg flex items-center gap-4">
                             <span className="text-tertiary text-2xl">⚠️</span>
                             <div>
-                                <h4 className="font-bold text-tertiary uppercase text-xs">Alerte Système</h4>
-                                <p className="text-sm text-gray-700">3 nouveaux utilisateurs en attente de validation 2FA.</p>
+                                <h4 className="font-bold text-tertiary uppercase text-xs">{__('Alerte Système')}{' '}</h4>
+                                <p className="text-sm text-gray-700">{__('3 nouveaux utilisateurs en attente de validation 2FA.')}{' '}</p>
                             </div>
                         </div>
                     )}
 
                     {/* Stats */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <StatCard title="Total Utilisateurs" value={String(usersCount)} color="primary" />
-                        <StatCard title="Réquisitions du Jour" value={String(requisitionsCount)} color="secondary" />
+                        <StatCard title={__('Total Utilisateurs')} value={String(usersCount)} color="primary" />
+                        <StatCard title={__('Réquisitions du Jour')} value={String(requisitionsCount)} color="secondary" />
                     </div>
                 </div>
 
                 {/* Sidebar (4 colonnes) - Panneau de contrôle */}
                 <div className="lg:col-span-4 bg-white border border-outline-variant rounded-xl p-6 shadow-sm">
-                    <h3 className="font-bold text-[#0B192C] mb-4">Accès Rapide Admin</h3>
+                    <h3 className="font-bold text-[#0B192C] mb-4">{__('Accès Rapide Admin')}{' '}</h3>
                     <div className="space-y-3">
                         <button className="w-full text-left p-3 rounded-lg bg-surface-container-low hover:bg-surface-variant transition text-sm font-medium">
-                            📁 Gestion Projets & AGR
-                        </button>
+                            {__('📁 Gestion Projets & AGR')}{' '}</button>
                         <button className="w-full text-left p-3 rounded-lg bg-surface-container-low hover:bg-surface-variant transition text-sm font-medium">
-                            📊 Rapports Financiers
-                        </button>
+                            {__('📊 Rapports Financiers')}{' '}</button>
                         <button className="w-full text-left p-3 rounded-lg bg-surface-container-low hover:bg-surface-variant transition text-sm font-medium">
-                            ⚙️ Paramètres Système
-                        </button>
+                            {__('⚙️ Paramètres Système')}{' '}</button>
                     </div>
                 </div>
             </div>

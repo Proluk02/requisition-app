@@ -11,11 +11,12 @@ class SetLocale
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $locale = $request->session()->get('locale', config('app.locale', 'fr'));
+        $locale = $request->session()->get(
+            'locale',
+            $request->cookie('locale', config('app.locale', 'fr'))
+        );
 
-        if (in_array($locale, ['fr', 'en'])) {
-            App::setLocale($locale);
-        }
+        App::setLocale(in_array($locale, ['fr', 'en'], true) ? $locale : 'fr');
 
         return $next($request);
     }

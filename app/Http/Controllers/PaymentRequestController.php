@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use setasign\Fpdi\Fpdi;
+use setasign\Fpdi\PdfParser\StreamReader;
 
 class PaymentRequestController extends Controller
 {
@@ -227,19 +229,56 @@ class PaymentRequestController extends Controller
      */
     public function generatePdf(Request $request, PaymentRequest $paymentRequest)
     {
-        $paymentRequest->load(['requisition', 'items', 'attachments', 'bankAccount', 'supplier', 'staffMember', 'project']);
+        $paymentRequest->load([
+            'requisition.demandes.justificatifs',
+            'requisition.demandes.splits',
+            'requisition.signatures.user',
+            'requisition.project',
+            'requisition.user',
+            'items',
+            'attachments',
+            'bankAccount',
+            'supplier',
+            'staffMember',
+            'project',
+        ]);
         abort_unless($this->prService->canViewPaymentRequest($request->user(), $paymentRequest), 403);
 
         $qrDataUri = $this->generateQrDataUri($paymentRequest->voucher_number, $paymentRequest->verification_hash);
 
-        $pdf = Pdf::loadView('pdf.payment-request', [
+        $requisitionPdf = Pdf::loadView('pdf.requisition', [
+            'requisition' => $paymentRequest->requisition,
+        ])->setPaper('a4', 'landscape')->output();
+
+        $paymentRequestPdf = Pdf::loadView('pdf.payment-request', [
             'pr' => $paymentRequest,
             'qrDataUri' => $qrDataUri,
-        ])->setPaper('a4', 'portrait');
+        ])->setPaper('a4', 'portrait')->output();
 
-        $filename = 'PaymentRequest_'.$paymentRequest->voucher_number.'.pdf';
+        $combinedPdf = new Fpdi;
+        $this->appendPdfPages($combinedPdf, $requisitionPdf);
+        $this->appendPdfPages($combinedPdf, $paymentRequestPdf);
 
-        return $pdf->download($filename);
+        $filename = 'Requisition_'.$paymentRequest->requisition->numero_requisition
+            .'_PaymentRequest_'.$paymentRequest->voucher_number.'.pdf';
+        $filename = str_replace(['/', '\\', '"'], '-', $filename);
+
+        return response($combinedPdf->Output('S'), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+        ]);
+    }
+
+    private function appendPdfPages(Fpdi $destination, string $sourcePdf): void
+    {
+        $pageCount = $destination->setSourceFile(StreamReader::createByString($sourcePdf));
+
+        for ($pageNumber = 1; $pageNumber <= $pageCount; $pageNumber++) {
+            $template = $destination->importPage($pageNumber);
+            $size = $destination->getTemplateSize($template);
+            $destination->AddPage($size['orientation'], [$size['width'], $size['height']]);
+            $destination->useTemplate($template);
+        }
     }
 
     public function showAttachment(Request $request, PaymentRequestAttachment $attachment)

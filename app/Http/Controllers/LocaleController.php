@@ -9,12 +9,12 @@ class LocaleController extends Controller
 {
     public function switch(Request $request, string $locale)
     {
-        if (in_array($locale, ['fr', 'en'])) {
+        if (in_array($locale, ['fr', 'en'], true)) {
             session(['locale' => $locale]);
             App::setLocale($locale);
-            cookie()->queue('locale', $locale, 60 * 24 * 365); // 1 an
+            cookie()->queue(cookie()->forever('locale', $locale));
         }
 
-        return back();
+        return redirect()->back();
     }
 }

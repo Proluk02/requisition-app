@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="UTF-8">
-    <title>Payment Request {{ $pr->voucher_number }}</title>
+    <title>{{ __('Payment Request') }} {{ $pr->voucher_number }}</title>
     <style>
         @page { margin: 12mm 12mm; }
         body { font-family: DejaVu Sans, sans-serif; font-size: 9.5px; color: #111827; margin: 0; }
@@ -76,29 +76,29 @@
         <tr>
             <td style="width: 53%; vertical-align: top; padding-right: 6px;">
                 <table class="meta-table">
-                    <tr><th colspan="2">Payable To :</th></tr>
+                    <tr><th colspan="2">{{ __('Payable To :') }}</th></tr>
                     <tr>
-                        <td class="lbl">Name :</td>
+                        <td class="lbl">{{ __('Name :') }}</td>
                         <td class="val"><strong>{{ $pr->payable_to_name }}</strong></td>
                     </tr>
                     <tr>
-                        <td class="lbl">Matricule :</td>
+                        <td class="lbl">{{ __('Matricule :') }}</td>
                         <td class="val-mono">{{ $pr->payable_to_matricule ?: '—' }}</td>
                     </tr>
                     <tr>
-                        <td class="lbl">Address :</td>
+                        <td class="lbl">{{ __('Address :') }}</td>
                         <td class="val">{{ $pr->payable_to_address ?: '—' }}</td>
                     </tr>
                     <tr>
-                        <td class="lbl">No Tel :</td>
+                        <td class="lbl">{{ __('No Tel :') }}</td>
                         <td class="val-mono">{{ $pr->payable_to_phone ?: '—' }}</td>
                     </tr>
                     <tr>
-                        <td class="lbl">Mail :</td>
+                        <td class="lbl">{{ __('Mail :') }}</td>
                         <td class="val">{{ $pr->payable_to_email ?: '—' }}</td>
                     </tr>
                     <tr>
-                        <td class="lbl">Invoice Date :</td>
+                        <td class="lbl">{{ __('Invoice Date :') }}</td>
                         <td class="val">{{ $pr->invoice_date?->format('d/m/Y') ?: '—' }}</td>
                     </tr>
                     <tr>
@@ -107,7 +107,7 @@
                     </tr>
                     <tr>
                         <td colspan="2" style="font-size: 7.8px; font-style: italic; color: #4B5563;">
-                            {{ $pr->issuance_note ?: '(if left blank, issuance is within 10 days of date received)' }}
+                            {{ $pr->issuance_note ?: __('(if left blank, issuance is within 10 days of date received)') }}
                         </td>
                     </tr>
                 </table>
@@ -115,37 +115,37 @@
 
             <td style="width: 47%; vertical-align: top; padding-left: 6px;">
                 <table class="meta-table">
-                    <tr><th colspan="2">Accounting Use Only</th></tr>
+                    <tr><th colspan="2">{{ __('Accounting Use Only') }}</th></tr>
                     <tr>
-                        <td class="lbl">Voucher # :</td>
+                        <td class="lbl">{{ __('Voucher # :') }}</td>
                         <td class="val-mono">{{ $pr->voucher_number }}</td>
                     </tr>
                     <tr>
-                        <td class="lbl">Requisition # :</td>
+                        <td class="lbl">{{ __('Requisition # :') }}</td>
                         <td class="val-mono">{{ $pr->requisition?->numero_requisition ?? '—' }}</td>
                     </tr>
                     <tr>
-                        <td class="lbl">Debited Acct. :</td>
+                        <td class="lbl">{{ __('Debited Acct. :') }}</td>
                         <td class="val-mono">{{ $pr->debited_account ?: '—' }}</td>
                     </tr>
                     <tr>
-                        <td class="lbl">Credit Acct. :</td>
+                        <td class="lbl">{{ __('Credit Acct. :') }}</td>
                         <td class="val-mono">{{ $pr->credit_account ?: '—' }}</td>
                     </tr>
                     <tr>
-                        <td class="lbl">Invoice # :</td>
+                        <td class="lbl">{{ __('Invoice # :') }}</td>
                         <td class="val">{{ $pr->invoice_number ?: '—' }}</td>
                     </tr>
                     <tr>
-                        <td class="lbl">Date :</td>
+                        <td class="lbl">{{ __('Date :') }}</td>
                         <td class="val">{{ $pr->request_date?->format('d-M-y') }}</td>
                     </tr>
                     <tr>
-                        <td class="lbl">Amount :</td>
+                        <td class="lbl">{{ __('Amount :') }}</td>
                         <td class="val-mono">{{ number_format($pr->total_amount, 2, ',', ' ') }}</td>
                     </tr>
                     <tr>
-                        <td class="lbl">Currency :</td>
+                        <td class="lbl">{{ __('Currency :') }}</td>
                         <td class="val"><strong>{{ $displayCurrency }}</strong></td>
                     </tr>
                 </table>
@@ -156,16 +156,16 @@
     <table class="items-table">
         <thead>
             <tr>
-                <th rowspan="2" style="width: 30%;">In Payment of</th>
-                <th rowspan="2" style="width: 11%;">Charge Name</th>
-                <th rowspan="2" style="width: 10%;">Donor</th>
-                <th colspan="3">Charge Number</th>
-                <th rowspan="2" style="width: 13%;">Amount ({{ $displayCurrency }})</th>
+                <th rowspan="2" style="width: 30%;">{{ __('In Payment of') }}</th>
+                <th rowspan="2" style="width: 11%;">{{ __('Charge Name') }}</th>
+                <th rowspan="2" style="width: 10%;">{{ __('Donor') }}</th>
+                <th colspan="3">{{ __('Charge Number') }}</th>
+                <th rowspan="2" style="width: 13%;">{{ __('Amount') }} ({{ $displayCurrency }})</th>
             </tr>
             <tr>
-                <th style="width: 10%;">Project</th>
-                <th style="width: 11%;">Logfram</th>
-                <th style="width: 15%;">Expenditure Type</th>
+                <th style="width: 10%;">{{ __('Project') }}</th>
+                <th style="width: 11%;">{{ __('Logfram') }}</th>
+                <th style="width: 15%;">{{ __('Expenditure Type') }}</th>
             </tr>
         </thead>
         <tbody>
@@ -191,9 +191,9 @@
 
             <tr class="total-row">
                 <td colspan="5" style="font-style: italic; font-weight: normal; color: #374151;">
-                    Supporting documentation must be attached.
+                    {{ __('Supporting documentation must be attached.') }}
                 </td>
-                <td class="text-right">Total</td>
+                <td class="text-right">{{ __('Total') }}</td>
                 <td class="text-right" style="font-family: DejaVu Sans Mono, monospace; font-size: 10px; color: #04326D;">
                     {{ number_format($pr->total_amount, 2, ',', ' ') }} {{ $displayCurrency }}
                 </td>
@@ -204,34 +204,34 @@
     <table class="sig-table">
         <tr>
             <td class="sig-box">
-                <div><strong>Prepared by :</strong> {{ $pr->prepared_by_name }}</div>
-                <div style="margin-top: 2px;"><strong>Position :</strong> {{ $pr->prepared_by_position }}</div>
+                <div><strong>{{ __('Prepared by :') }}</strong> {{ $pr->prepared_by_name }}</div>
+                <div style="margin-top: 2px;"><strong>{{ __('Position :') }}</strong> {{ $pr->prepared_by_position }}</div>
                 <div class="sig-line">
-                    Signature : ________________________ &nbsp;&nbsp; Date : ____________
+                    {{ __('Signature :') }} ________________________ &nbsp;&nbsp; {{ __('Date :') }} ____________
                 </div>
             </td>
             <td style="width: 4%;"></td>
             <td class="sig-box">
-                <div><strong>Reviewed by :</strong> {{ $pr->reviewed_by_name }}</div>
-                <div style="margin-top: 2px;"><strong>Position :</strong> {{ $pr->reviewed_by_position }}</div>
+                <div><strong>{{ __('Reviewed by :') }}</strong> {{ $pr->reviewed_by_name }}</div>
+                <div style="margin-top: 2px;"><strong>{{ __('Position :') }}</strong> {{ $pr->reviewed_by_position }}</div>
                 <div class="sig-line">
-                    Signature : ________________________ &nbsp;&nbsp; Date : ____________
+                    {{ __('Signature :') }} ________________________ &nbsp;&nbsp; {{ __('Date :') }} ____________
                 </div>
             </td>
         </tr>
         <tr><td colspan="3" style="height: 8px;"></td></tr>
         <tr>
             <td class="sig-box">
-                <div><strong>Approved by :</strong> {{ $pr->approved_by_name }}</div>
-                <div style="margin-top: 2px;"><strong>Position :</strong> {{ $pr->approved_by_position }}</div>
+                <div><strong>{{ __('Approved by :') }}</strong> {{ $pr->approved_by_name }}</div>
+                <div style="margin-top: 2px;"><strong>{{ __('Position :') }}</strong> {{ $pr->approved_by_position }}</div>
                 <div class="sig-line">
-                    Signature : ________________________ &nbsp;&nbsp; Date : ____________
+                    {{ __('Signature :') }} ________________________ &nbsp;&nbsp; {{ __('Date :') }} ____________
                 </div>
             </td>
             <td colspan="2" style="vertical-align: bottom; text-align: right; font-size: 8px; color: #4B5563;">
-                Statut système : <strong>{{ $pr->is_locked ? 'VALIDÉ & VERROUILLÉ' : 'BROUILLON' }}</strong><br>
+                {{ __('System status:') }} <strong>{{ $pr->is_locked ? __('VALIDATED & LOCKED') : __('DRAFT') }}</strong><br>
                 @if($pr->validated_at)
-                    Enregistré le {{ $pr->validated_at->format('d/m/Y à H:i') }}
+                    {{ __('Recorded on') }} {{ $pr->validated_at->format('d/m/Y H:i') }}
                 @endif
             </td>
         </tr>

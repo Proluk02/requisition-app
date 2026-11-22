@@ -5,6 +5,7 @@ import PaymentRequestPrintSheet, { type PrintablePaymentRequest } from '@/Compon
 import { openPrintPreview } from '@/lib/printPreview';
 import { PageProps } from '@/types';
 import { Printer, Download, Pencil, Lock, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 interface PaymentRequestDetail extends PrintablePaymentRequest {
     id: string;
@@ -22,6 +23,7 @@ interface Props extends PageProps {
 }
 
 export default function PaymentRequestShow({ paymentRequest, canEditDraft }: Props) {
+    const { __ } = useTranslation();
     const { flash } = usePage<PageProps & { flash?: { success?: string } }>().props;
     const [printing, setPrinting] = useState(false);
 
@@ -55,7 +57,7 @@ export default function PaymentRequestShow({ paymentRequest, canEditDraft }: Pro
                 <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
                     <div className="flex items-center gap-3">
                         <Link
-                            href={route('payment-requests.index')}
+                            href={route("payment-requests.index")}
                             className="p-2 border border-[#B2BED6] rounded bg-white hover:bg-gray-50"
                         >
                             <ArrowLeft className="w-4 h-4 text-[#0B192C]" />
@@ -67,16 +69,15 @@ export default function PaymentRequestShow({ paymentRequest, canEditDraft }: Pro
                                 </h1>
                                 {paymentRequest.is_locked ? (
                                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-emerald-100 text-emerald-800 border border-emerald-200 rounded text-[10px] font-bold uppercase">
-                                        <Lock className="w-3 h-3" /> Validé &amp; Verrouillé à vie
-                                    </span>
+                                        <Lock className="w-3 h-3" /> {__('Validé & Verrouillé à vie')}{' '}</span>
                                 ) : (
                                     <span className="px-2.5 py-0.5 bg-amber-100 text-amber-800 border border-amber-200 rounded text-[10px] font-bold uppercase">
-                                        Brouillon (Échéance : {paymentRequest.draft_deadline_at || '—'})
+                                        {__('Brouillon (Échéance :')}{' '}{paymentRequest.draft_deadline_at || '—'})
                                     </span>
                                 )}
                             </div>
                             <p className="text-xs text-gray-500 mt-0.5">
-                                Réquisition {paymentRequest.requisition_numero} ({paymentRequest.nature}) • Projet {paymentRequest.project_name}
+                                {__('Réquisition')}{' '}{paymentRequest.requisition_numero} ({paymentRequest.nature}{__(') • Projet')}{' '}{paymentRequest.project_name}
                             </p>
                         </div>
                     </div>
@@ -84,11 +85,11 @@ export default function PaymentRequestShow({ paymentRequest, canEditDraft }: Pro
                     <div className="flex flex-wrap items-center gap-2">
                         {canEditDraft && (
                             <Link
-                                href={route('payment-requests.create-from-requisition', paymentRequest.requisition_id)}
+                                href={route("payment-requests.create-from-requisition", paymentRequest.requisition_id)}
                                 className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#F58F20] hover:bg-[#d97c18] text-white rounded text-xs font-bold shadow transition"
                             >
                                 <Pencil className="w-3.5 h-3.5" />
-                                <span>Modifier / Valider le Brouillon</span>
+                                <span>{__('Modifier / Valider le Brouillon')}{' '}</span>
                             </Link>
                         )}
                         <button
@@ -97,24 +98,17 @@ export default function PaymentRequestShow({ paymentRequest, canEditDraft }: Pro
                             className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#04326D] text-[#04326D] bg-white hover:bg-blue-50 rounded text-xs font-bold transition"
                         >
                             <Printer className="w-4 h-4" />
-                            <span>Imprimer</span>
+                            <span>{__('Imprimer')}{' '}</span>
                         </button>
                         <a
-                            href={route('payment-requests.pdf', paymentRequest.id)}
+                            href={route("payment-requests.pdf", paymentRequest.id)}
                             className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#04326D] hover:bg-[#06428f] text-white rounded text-xs font-bold shadow transition"
                         >
                             <Download className="w-4 h-4" />
-                            <span>Télécharger PDF</span>
+                            <span>{__('Télécharger PDF')}{' '}</span>
                         </a>
                     </div>
                 </header>
-
-                {flash?.success && (
-                    <div className="p-3.5 bg-emerald-50 border border-emerald-300 text-emerald-900 rounded text-xs font-semibold flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                        <span>{flash.success}</span>
-                    </div>
-                )}
 
                 <div className="bg-white border border-[#B2BED6] rounded shadow-sm p-4">
                     <PaymentRequestPrintSheet pr={paymentRequest} />
@@ -122,7 +116,7 @@ export default function PaymentRequestShow({ paymentRequest, canEditDraft }: Pro
 
                 {paymentRequest.attachments.length > 0 && (
                     <div className="bg-white border border-[#B2BED6] rounded p-4 text-xs space-y-2">
-                        <h3 className="font-bold uppercase text-[#0B192C]">Pièces jointes au Payment Request</h3>
+                        <h3 className="font-bold uppercase text-[#0B192C]">{__('Pièces jointes au Payment Request')}{' '}</h3>
                         <div className="flex flex-wrap gap-2">
                             {paymentRequest.attachments.map((att) => (
                                 <a

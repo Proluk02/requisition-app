@@ -19,6 +19,8 @@ use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
+use setasign\Fpdi\Fpdi;
+use setasign\Fpdi\PdfParser\StreamReader;
 use Tests\TestCase;
 
 class PaymentRequestTest extends TestCase
@@ -174,14 +176,14 @@ class PaymentRequestTest extends TestCase
             ]],
         ])->assertSessionHasNoErrors();
 
-        // 2. Visa PAM
-        $this->actingAs($pam)->patch(route('requisitions.admin-decision', $req), [
+        // 2. Visa Finance
+        $this->actingAs($finance)->patch(route('requisitions.finance-decision', $req), [
             'decision' => 'approve',
             'pin' => '1234',
         ])->assertSessionHasNoErrors();
 
-        // 3. Visa Finance
-        $this->actingAs($finance)->patch(route('requisitions.finance-decision', $req), [
+        // 3. Visa PAM
+        $this->actingAs($pam)->patch(route('requisitions.admin-decision', $req), [
             'decision' => 'approve',
             'pin' => '1234',
         ])->assertSessionHasNoErrors();
@@ -306,6 +308,15 @@ class PaymentRequestTest extends TestCase
         $pdfResponse = $this->actingAs($purchaser)->get(route('payment-requests.pdf', $pr));
         $pdfResponse->assertStatus(200);
         $this->assertStringContainsString('application/pdf', (string) $pdfResponse->headers->get('content-type'));
+
+        $combinedPdf = new Fpdi;
+        $pageCount = $combinedPdf->setSourceFile(StreamReader::createByString($pdfResponse->getContent()));
+        $this->assertGreaterThan(1, $pageCount);
+
+        $firstPage = $combinedPdf->getTemplateSize($combinedPdf->importPage(1));
+        $lastPage = $combinedPdf->getTemplateSize($combinedPdf->importPage($pageCount));
+        $this->assertGreaterThan($firstPage['height'], $firstPage['width']);
+        $this->assertGreaterThan($lastPage['width'], $lastPage['height']);
     }
 
     public function test_service_payment_request_for_staff_advance_assigns_pm_as_preparer(): void

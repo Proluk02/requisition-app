@@ -12,6 +12,7 @@ import {
     AlertCircle,
     X,
 } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 interface SiteItem {
     id: string;
@@ -37,6 +38,7 @@ interface Props extends PageProps {
 }
 
 export default function ProjectsIndex({ projects = [], availableSites = [] }: Props) {
+    const { __ } = useTranslation();
     const { flash } = usePage<PageProps>().props;
 
     const [modalOpen, setModalOpen] = useState(false);
@@ -112,23 +114,21 @@ export default function ProjectsIndex({ projects = [], availableSites = [] }: Pr
 
     return (
         <AppLayout>
-            <Head title="Administration — Projets Institutionnels" />
+            <Head title={__('Administration — Projets Institutionnels')} />
 
             <div className="space-y-6">
                 <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-[#E2E8F0]">
                     <div>
                         <nav className="text-[10px] font-bold uppercase tracking-widest text-[#B2BED6] mb-1.5 flex items-center gap-1.5">
                             <FolderKanban className="w-3.5 h-3.5 text-[#04326D]" />
-                            <span>Administration</span>
+                            <span>{__('Administration')}{' '}</span>
                             <span className="mx-1">/</span>
-                            <span className="text-[#04326D]">Projets</span>
+                            <span className="text-[#04326D]">{__('Projets')}{' '}</span>
                         </nav>
                         <h1 className="text-xl font-bold text-[#0B192C]">
-                            Projets Institutionnels & Affectation des Sites
-                        </h1>
+                            {__('Projets Institutionnels & Affectation des Sites')}{' '}</h1>
                         <p className="text-[12px] text-gray-500 mt-1">
-                            Configuration des sigles projets, intitulés et rattachement des zones d'intervention.
-                        </p>
+                            {__('Configuration des sigles projets, intitulés et rattachement des zones d\'intervention.')}{' '}</p>
                     </div>
 
                     <button
@@ -137,42 +137,28 @@ export default function ProjectsIndex({ projects = [], availableSites = [] }: Pr
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#04326D] hover:bg-[#06428f] text-white rounded font-bold text-xs shadow-sm transition"
                     >
                         <Plus className="w-4 h-4" />
-                        <span>Nouveau Projet</span>
+                        <span>{__('Nouveau Projet')}{' '}</span>
                     </button>
                 </header>
-
-                {flash?.success && (
-                    <div className="p-3.5 rounded bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-semibold flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-                        <span>{flash.success}</span>
-                    </div>
-                )}
-                {flash?.error && (
-                    <div className="p-3.5 rounded bg-red-50 border border-red-300 text-red-900 text-xs font-semibold flex items-center gap-2">
-                        <AlertCircle className="w-4 h-4 text-red-700 shrink-0" />
-                        <span>{flash.error}</span>
-                    </div>
-                )}
 
                 <div className="bg-white border border-[#B2BED6] rounded shadow-sm overflow-hidden">
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs border-collapse">
                             <thead>
                                 <tr className="bg-[#0B192C] text-white uppercase text-[10px] font-bold tracking-wider">
-                                    <th className="py-3 px-4">Sigle Projet</th>
-                                    <th className="py-3 px-4">Intitulé Complet</th>
-                                    <th className="py-3 px-4">Sites Rattachés</th>
-                                    <th className="py-3 px-4 text-center">Agents</th>
-                                    <th className="py-3 px-4 text-center">Réquisitions</th>
-                                    <th className="py-3 px-4 text-right">Actions</th>
+                                    <th className="py-3 px-4">{__('Sigle Projet')}{' '}</th>
+                                    <th className="py-3 px-4">{__('Intitulé Complet')}{' '}</th>
+                                    <th className="py-3 px-4">{__('Sites Rattachés')}{' '}</th>
+                                    <th className="py-3 px-4 text-center">{__('Agents')}{' '}</th>
+                                    <th className="py-3 px-4 text-center">{__('Réquisitions')}{' '}</th>
+                                    <th className="py-3 px-4 text-right">{__('Actions')}{' '}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-[#E2E8F0] text-gray-700">
                                 {projects.length === 0 ? (
                                     <tr>
                                         <td colSpan={6} className="py-12 text-center text-gray-400 italic">
-                                            Aucun projet enregistré pour le moment.
-                                        </td>
+                                            {__('Aucun projet enregistré pour le moment.')}{' '}</td>
                                     </tr>
                                 ) : (
                                     projects.map((p) => (
@@ -187,8 +173,7 @@ export default function ProjectsIndex({ projects = [], availableSites = [] }: Pr
                                                 <div className="flex flex-wrap gap-1">
                                                     {p.sites.length === 0 ? (
                                                         <span className="text-[10px] text-gray-400 italic">
-                                                            Aucun site
-                                                        </span>
+                                                            {__('Aucun site')}{' '}</span>
                                                     ) : (
                                                         p.sites.map((s) => (
                                                             <span
@@ -242,7 +227,7 @@ export default function ProjectsIndex({ projects = [], availableSites = [] }: Pr
                     <div className="bg-white rounded border border-[#B2BED6] shadow-2xl max-w-lg w-full p-6 space-y-4 animate-slide-down">
                         <header className="flex items-start justify-between border-b pb-3">
                             <h3 className="text-sm font-bold text-[#0B192C] uppercase tracking-wide">
-                                {editingProject ? `Modifier Projet : ${editingProject.name}` : 'Nouveau Projet Institutionnel'}
+                                {editingProject ? `Modifier Projet : ${editingProject.name}` : __('Nouveau Projet Institutionnel')}
                             </h3>
                             <button
                                 type="button"
@@ -256,7 +241,7 @@ export default function ProjectsIndex({ projects = [], availableSites = [] }: Pr
                         <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
                             <div className="grid grid-cols-3 gap-3">
                                 <div className="col-span-1">
-                                    <label className="block font-bold text-gray-700 mb-1">Sigle (Code) *</label>
+                                    <label className="block font-bold text-gray-700 mb-1">{__('Sigle (Code) *')}{' '}</label>
                                     <input
                                         type="text"
                                         placeholder="ex: UB, CB, HB"
@@ -270,7 +255,7 @@ export default function ProjectsIndex({ projects = [], availableSites = [] }: Pr
                                     )}
                                 </div>
                                 <div className="col-span-2">
-                                    <label className="block font-bold text-gray-700 mb-1">Intitulé Officiel *</label>
+                                    <label className="block font-bold text-gray-700 mb-1">{__('Intitulé Officiel *')}{' '}</label>
                                     <input
                                         type="text"
                                         placeholder="ex: USIMAMIZI BORA (Bonne Gouvernance)"
@@ -286,7 +271,7 @@ export default function ProjectsIndex({ projects = [], availableSites = [] }: Pr
                             </div>
 
                             <div>
-                                <label className="block font-bold text-gray-700 mb-1">Description / Contexte</label>
+                                <label className="block font-bold text-gray-700 mb-1">{__('Description / Contexte')}{' '}</label>
                                 <textarea
                                     rows={2}
                                     placeholder="Objectifs et cadre opérationnel..."
@@ -298,8 +283,7 @@ export default function ProjectsIndex({ projects = [], availableSites = [] }: Pr
 
                             <div className="p-3 bg-gray-50 border border-gray-200 rounded space-y-2">
                                 <label className="block text-[11px] font-bold text-[#0B192C] uppercase tracking-wider">
-                                    Affecter les Sites d'Exécution du Projet
-                                </label>
+                                    {__('Affecter les Sites d\'Exécution du Projet')}{' '}</label>
                                 <div className="grid grid-cols-2 gap-2 max-h-36 overflow-y-auto">
                                     {availableSites.map((site) => {
                                         const checked = form.data.site_ids.includes(site.id);
@@ -308,8 +292,8 @@ export default function ProjectsIndex({ projects = [], availableSites = [] }: Pr
                                                 key={site.id}
                                                 className={`flex items-center gap-2 p-2 rounded border cursor-pointer transition ${
                                                     checked
-                                                        ? 'bg-blue-50 border-[#04326D] text-[#04326D] font-bold'
-                                                        : 'bg-white border-gray-200 text-gray-700'
+                                                        ? "bg-blue-50 border-[#04326D] text-[#04326D] font-bold"
+                                                        : "bg-white border-gray-200 text-gray-700"
                                                 }`}
                                             >
                                                 <input
@@ -331,15 +315,13 @@ export default function ProjectsIndex({ projects = [], availableSites = [] }: Pr
                                     onClick={() => setModalOpen(false)}
                                     className="px-3.5 py-1.5 border border-[#B2BED6] rounded text-xs font-semibold text-gray-600 hover:bg-gray-50"
                                 >
-                                    Annuler
-                                </button>
+                                    {__('Annuler')}{' '}</button>
                                 <button
                                     type="submit"
                                     disabled={form.processing}
                                     className="px-4 py-1.5 bg-[#04326D] text-white rounded text-xs font-bold shadow hover:bg-[#06428f]"
                                 >
-                                    Enregistrer
-                                </button>
+                                    {__('Enregistrer')}{' '}</button>
                             </div>
                         </form>
                     </div>

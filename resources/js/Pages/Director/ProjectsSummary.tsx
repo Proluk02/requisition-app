@@ -3,6 +3,7 @@ import { Head, Link } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import EmptyState from '@/Components/Director/EmptyState';
 import { PieChart, BarChart3 } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 interface ProjectData {
     id: string;
@@ -18,6 +19,7 @@ interface ProjectData {
 const fmt = (n: number, currency: string) => `${n.toLocaleString('fr-FR')} ${currency}`;
 
 export default function ProjectsSummary({ projects = [] }: { projects: ProjectData[] }) {
+    const { __ } = useTranslation();
     const totals = useMemo(() => projects.reduce(
         (acc, p) => ({
             dossiers: acc.dossiers + p.count,
@@ -34,30 +36,28 @@ export default function ProjectsSummary({ projects = [] }: { projects: ProjectDa
 
     return (
         <AppLayout>
-            <Head title="Synthèse des projets" />
+            <Head title={__('Synthèse des projets')} />
 
             <div className="space-y-6">
                 <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-[#E2E8F0]">
                     <div>
                         <nav className="text-[10px] font-bold uppercase tracking-widest text-[#B2BED6] mb-1.5">
-                            <span>Direction Générale</span>
+                            <span>{__('Direction Générale')}{' '}</span>
                             <span className="mx-1.5">/</span>
-                            <span className="text-[#04326D]">Projets</span>
+                            <span className="text-[#04326D]">{__('Projets')}{' '}</span>
                         </nav>
-                        <h1 className="text-xl font-bold text-[#0B192C]">Synthèse des projets</h1>
+                        <h1 className="text-xl font-bold text-[#0B192C]">{__('Synthèse des projets')}{' '}</h1>
                         <p className="text-[12px] text-gray-500 mt-1">
-                            Consommation budgétaire et volume d'engagements par projet.
-                        </p>
+                            {__('Consommation budgétaire et volume d\'engagements par projet.')}{' '}</p>
                     </div>
                     <Link
-                        href={route('dashboard')}
+                        href={route("dashboard")}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-bold text-gray-700 border border-[#B2BED6] rounded hover:bg-gray-50"
                     >
                         <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
                             <path d="M19 12H5M12 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
-                        Retour au tableau de bord
-                    </Link>
+                        {__('Retour au tableau de bord')}{' '}</Link>
                 </header>
 
                 {/* --- GRAPHIQUES --- */}
@@ -67,7 +67,7 @@ export default function ProjectsSummary({ projects = [] }: { projects: ProjectDa
                         <div className="flex items-center justify-between border-b pb-2.5">
                             <h3 className="text-xs font-bold uppercase tracking-wider text-[#0B192C] flex items-center gap-1.5">
                                 <PieChart className="w-4 h-4 text-[#04326D]" />
-                                <span>Volume Budgétaire Global</span>
+                                <span>{__('Volume Budgétaire Global')}{' '}</span>
                             </h3>
                             <span className="text-[10px] font-mono text-gray-500 font-bold">USD</span>
                         </div>
@@ -92,22 +92,20 @@ export default function ProjectsSummary({ projects = [] }: { projects: ProjectDa
                                     <span className="text-xs font-black font-mono text-[#0B192C] block">
                                         {isEmpty ? '-' : `${pctDecaisse}%`}
                                     </span>
-                                    <span className="text-[8px] font-bold uppercase text-gray-400 block -mt-0.5">Exécuté</span>
+                                    <span className="text-[8px] font-bold uppercase text-gray-400 block -mt-0.5">{__('Exécuté')}{' '}</span>
                                 </div>
                             </div>
                             <div className="space-y-1.5 text-[11px] flex-1">
                                 <div className="flex items-center justify-between">
                                     <span className="flex items-center gap-1.5 text-gray-600">
-                                        <span className={`w-2.5 h-2.5 rounded-full ${isEmpty ? 'bg-gray-300' : 'bg-gray-300'}`} />
-                                        Total Engagé :
-                                    </span>
+                                        <span className={`w-2.5 h-2.5 rounded-full ${isEmpty ? "bg-gray-300" : "bg-gray-300"}`} />
+                                        {__('Total Engagé :')}{' '}</span>
                                     <strong className="font-mono text-gray-700">{fmt(totals.engage, '')}</strong>
                                 </div>
                                 <div className="flex items-center justify-between pt-1 border-t border-gray-100">
                                     <span className="flex items-center gap-1.5 text-gray-600">
-                                        <span className={`w-2.5 h-2.5 rounded-full ${isEmpty ? 'bg-gray-300' : 'bg-[#04326D]'}`} />
-                                        Dont Décaissé :
-                                    </span>
+                                        <span className={`w-2.5 h-2.5 rounded-full ${isEmpty ? "bg-gray-300" : "bg-[#04326D]"}`} />
+                                        {__('Dont Décaissé :')}{' '}</span>
                                     <strong className="font-mono text-[#04326D]">{fmt(totals.decaisse, '')}</strong>
                                 </div>
                             </div>
@@ -119,9 +117,9 @@ export default function ProjectsSummary({ projects = [] }: { projects: ProjectDa
                         <div className="flex items-center justify-between border-b pb-2.5">
                             <h3 className="text-xs font-bold uppercase tracking-wider text-[#0B192C] flex items-center gap-1.5">
                                 <BarChart3 className="w-4 h-4 text-[#04326D]" />
-                                <span>Poids des Projets (Volume Engagé)</span>
+                                <span>{__('Poids des Projets (Volume Engagé)')}{' '}</span>
                             </h3>
-                            <span className="text-[10px] font-mono text-gray-500 font-bold">Max: {fmt(maxProjectVol, 'USD')}</span>
+                            <span className="text-[10px] font-mono text-gray-500 font-bold">{__('Max:')}{' '}{fmt(maxProjectVol, 'USD')}</span>
                         </div>
                         <div className="pt-5 flex items-end justify-between h-40 gap-2 relative">
                             <div className="absolute inset-0 flex flex-col justify-between pointer-events-none opacity-20 pb-5">
@@ -129,8 +127,7 @@ export default function ProjectsSummary({ projects = [] }: { projects: ProjectDa
                             </div>
                             {projects.length === 0 ? (
                                 <div className="w-full h-full flex items-center justify-center text-gray-400 text-xs italic pb-5">
-                                    Aucun projet enregistré.
-                                </div>
+                                    {__('Aucun projet enregistré.')}{' '}</div>
                             ) : (
                                 projects.slice(0, 10).map((p) => {
                                     const heightPct = Math.max((p.total_usd / maxProjectVol) * 100, 2);
@@ -139,7 +136,7 @@ export default function ProjectsSummary({ projects = [] }: { projects: ProjectDa
                                             <div className="absolute bottom-[calc(100%+0.5rem)] mb-0 hidden group-hover:block z-10 w-max max-w-[160px] bg-gray-900 text-white text-[10px] p-2.5 rounded shadow-lg text-center animate-fade-in">
                                                 <span className="font-bold border-b border-gray-700 pb-1 mb-1 block truncate">{p.name}</span>
                                                 <span className="font-mono text-xs block text-emerald-400">
-                                                    Engagé: {fmt(p.total_usd, 'USD')}
+                                                    {__('Engagé:')}{' '}{fmt(p.total_usd, 'USD')}
                                                 </span>
                                             </div>
                                             <div
@@ -177,6 +174,7 @@ export default function ProjectsSummary({ projects = [] }: { projects: ProjectDa
 }
 
 function ProjectCard({ project }: { project: ProjectData }) {
+    const { __ } = useTranslation();
     const taux = project.total_usd > 0 ? Math.round((project.decaisse_usd / project.total_usd) * 100) : 0;
 
     return (
@@ -188,33 +186,32 @@ function ProjectCard({ project }: { project: ProjectData }) {
                         <p className="text-[10.5px] text-gray-500 mt-0.5 truncate">{project.full_name}</p>
                     </div>
                     <span className="text-[10px] font-bold text-[#04326D] bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded whitespace-nowrap">
-                        {project.count} réq.
-                    </span>
+                        {project.count} {__('réq.')}{' '}</span>
                 </div>
             </header>
 
             <div className="px-4 py-3 space-y-3">
                 <dl className="space-y-1.5">
-                    <Row label="Volume USD" value={`${project.total_usd.toLocaleString('fr-FR')} USD`} />
-                    <Row label="Volume FC" value={`${project.total_fc.toLocaleString('fr-FR')} FC`} />
+                    <Row label={__('Volume USD')} value={`${project.total_usd.toLocaleString("fr-FR")} USD`} />
+                    <Row label={__('Volume FC')} value={`${project.total_fc.toLocaleString("fr-FR")} FC`} />
                     <Row
-                        label="Décaissé"
-                        value={`${project.decaisse_usd.toLocaleString('fr-FR')} USD`}
+                        label={__('Décaissé')}
+                        value={`${project.decaisse_usd.toLocaleString("fr-FR")} USD`}
                         valueClass="text-emerald-700 font-bold"
                     />
                 </dl>
 
                 <div className="pt-2 border-t border-[#E2E8F0] flex items-center justify-between text-[12px]">
-                    <span className="text-gray-500">En circuit (attente)</span>
+                    <span className="text-gray-500">{__('En circuit (attente)')}{' '}</span>
                     <span className="font-bold text-[#F58F20]">
-                        {project.en_attente_count} dossier{project.en_attente_count > 1 ? 's' : ''}
+                        {project.en_attente_count} {__('dossier')}{' '}{project.en_attente_count > 1 ? __('s') : ''}
                     </span>
                 </div>
 
                 {project.total_usd > 0 && (
                     <div>
                         <div className="flex items-center justify-between text-[10.5px] text-gray-500 mb-1">
-                            <span className="font-bold uppercase tracking-widest">Taux de décaissement</span>
+                            <span className="font-bold uppercase tracking-widest">{__('Taux de décaissement')}{' '}</span>
                             <span className="font-bold tabular-nums">{taux}%</span>
                         </div>
                         <div className="h-1.5 bg-[#E2E8F0] rounded-full overflow-hidden flex">

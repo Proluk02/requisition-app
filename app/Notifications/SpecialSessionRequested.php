@@ -13,7 +13,9 @@ class SpecialSessionRequested extends Notification
 
     public function __construct(
         public SpecialSubmissionSession $session
-    ) {}
+    ) {
+        $this->locale = app()->getLocale();
+    }
 
     public function via(object $notifiable): array
     {
@@ -25,11 +27,14 @@ class SpecialSessionRequested extends Notification
         $this->session->loadMissing(['project', 'requester']);
 
         return (new MailMessage)
-            ->subject("Demande de Session Spéciale Hors Délai — Projet {$this->session->project?->name}")
-            ->greeting("Bonjour {$notifiable->name},")
-            ->line("Le Manager de Projet **{$this->session->requester?->name}** demande l'ouverture d'une **session spéciale de soumission de réquisitions** (hors période du 20 au 25) pour le projet **{$this->session->project?->name}**.")
-            ->line("Motif invoqué : {$this->session->reason}")
-            ->action('Examiner la demande', route('director.dashboard'))
-            ->line('Une fois votre autorisation accordée, la Finance pourra ouvrir la session pour la durée définie.');
+            ->subject(__('Demande de Session Spéciale Hors Délai — Projet :project', ['project' => $this->session->project?->name]))
+            ->greeting(__('Bonjour :name,', ['name' => $notifiable->name]))
+            ->line(__('Le Manager de Projet :requester demande une session spéciale de soumission de réquisitions hors période du 20 au 25 pour le projet :project.', [
+                'requester' => $this->session->requester?->name,
+                'project' => $this->session->project?->name,
+            ]))
+            ->line(__('Motif invoqué : :reason', ['reason' => $this->session->reason]))
+            ->action(__('Examiner la demande'), route('director.dashboard'))
+            ->line(__('Une fois votre autorisation accordée, la Finance pourra ouvrir la session pour la durée définie.'));
     }
 }

@@ -22,6 +22,7 @@ import {
     Phone,
     Paperclip,
 } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 interface SupplierDocItem {
     id: string;
@@ -88,6 +89,7 @@ export default function SuppliersIndex({
     typesDocuments = ['Contrat_Partenariat', 'RCCM', 'Identification_Nationale', 'Notification_Num_Impot', 'RIB_Bancaire', 'Autre'],
     statutsVerification = ['En attente', 'Valide', 'Rejeté', 'Expiré'],
 }: Props) {
+    const { __ } = useTranslation();
     const { flash } = usePage<PageProps & { flash?: { success?: string; error?: string } }>().props;
 
     const [search, setSearch] = useState('');
@@ -383,64 +385,50 @@ export default function SuppliersIndex({
 
     return (
         <AppLayout>
-            <Head title="Fournisseurs & Contrats (Finance)" />
+            <Head title={__('Fournisseurs & Contrats (Finance)')} />
 
             <div className="space-y-5">
                 <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
                     <div>
                         <nav className="text-[11px] font-medium text-slate-500 mb-1 flex items-center gap-1.5">
                             <Building2 className="w-3.5 h-3.5 text-primary" />
-                            <span>Direction Financière</span>
+                            <span>{__('Direction Financière')}{' '}</span>
                             <span>/</span>
-                            <span className="text-slate-900 font-semibold">Fournisseurs &amp; Contrats</span>
+                            <span className="text-slate-900 font-semibold">{__('Fournisseurs & Contrats')}{' '}</span>
                         </nav>
-                        <h1>Répertoire des Fournisseurs (Normes RDC)</h1>
+                        <h1>{__('Répertoire des Fournisseurs (Normes RDC)')}{' '}</h1>
                         <p className="text-xs text-slate-500 mt-0.5">
-                            Identification fiscale (Impôt, RCCM, Id. Nat, ARSP), coordonnées bancaires, dossiers contractuels et import Excel.
-                        </p>
+                            {__('Identification fiscale (Impôt, RCCM, Id. Nat, ARSP), coordonnées bancaires, dossiers contractuels et import Excel.')}{' '}</p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                        <a href={route('finance.suppliers.template')} className="erp-btn-secondary">
+                        <a href={route("finance.suppliers.template")} className="erp-btn-secondary">
                             <Download className="w-3.5 h-3.5 text-emerald-700" />
-                            <span>Modèle Excel</span>
+                            <span>{__('Modèle Excel')}{' '}</span>
                         </a>
                         <button type="button" onClick={openCreate} className="erp-btn-primary">
                             <Plus className="w-4 h-4" />
-                            <span>Nouveau Fournisseur</span>
+                            <span>{__('Nouveau Fournisseur')}{' '}</span>
                         </button>
                     </div>
                 </header>
 
-                {flash?.success && (
-                    <div className="p-3 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                        <span>{flash.success}</span>
-                    </div>
-                )}
-                {flash?.error && (
-                    <div className="p-3 rounded-md bg-red-50 border border-red-200 text-red-800 text-xs font-medium flex items-center gap-2">
-                        <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-                        <span>{flash.error}</span>
-                    </div>
-                )}
-
                 {/* Indicateurs sobres */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                     <div className="erp-card p-3.5">
-                        <span className="text-[11px] font-medium text-slate-500">Total Fournisseurs</span>
+                        <span className="text-[11px] font-medium text-slate-500">{__('Total Fournisseurs')}{' '}</span>
                         <p className="text-xl font-semibold tabular-nums text-slate-900 mt-1">{stats.total}</p>
                     </div>
                     <div className="erp-card p-3.5">
-                        <span className="text-[11px] font-medium text-slate-500">Actifs (Éligibles PR)</span>
+                        <span className="text-[11px] font-medium text-slate-500">{__('Actifs (Éligibles PR)')}{' '}</span>
                         <p className="text-xl font-semibold tabular-nums text-emerald-700 mt-1">{stats.actifs}</p>
                     </div>
                     <div className="erp-card p-3.5">
-                        <span className="text-[11px] font-medium text-slate-500">En attente validation</span>
+                        <span className="text-[11px] font-medium text-slate-500">{__('En attente validation')}{' '}</span>
                         <p className="text-xl font-semibold tabular-nums text-amber-700 mt-1">{stats.attente}</p>
                     </div>
                     <div className="erp-card p-3.5">
-                        <span className="text-[11px] font-medium text-slate-500">Suspendus / Blacklistés</span>
+                        <span className="text-[11px] font-medium text-slate-500">{__('Suspendus / Blacklistés')}{' '}</span>
                         <p className="text-xl font-semibold tabular-nums text-red-700 mt-1">{stats.bloques}</p>
                     </div>
                 </div>
@@ -450,8 +438,8 @@ export default function SuppliersIndex({
                     <div className="flex items-center gap-2.5">
                         <FileSpreadsheet className="w-4 h-4 text-emerald-700 shrink-0" />
                         <div>
-                            <p className="font-semibold text-slate-900">Importation par fichier Excel (.xlsx, .xls, .csv)</p>
-                            <p className="text-[11px] text-slate-500">Crée ou met à jour les fournisseurs en préservant les numéros de téléphone complets.</p>
+                            <p className="font-semibold text-slate-900">{__('Importation par fichier Excel (.xlsx, .xls, .csv)')}{' '}</p>
+                            <p className="text-[11px] text-slate-500">{__('Crée ou met à jour les fournisseurs en préservant les numéros de téléphone complets.')}{' '}</p>
                         </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -467,7 +455,7 @@ export default function SuppliersIndex({
                             className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white rounded text-xs font-medium transition-colors"
                         >
                             <Upload className="w-3.5 h-3.5" />
-                            <span>{importing ? 'Import...' : 'Importer'}</span>
+                            <span>{importing ? __('Import...') : __('Importer')}</span>
                         </button>
                     </div>
                 </form>
@@ -480,7 +468,7 @@ export default function SuppliersIndex({
                                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                                 <input
                                     type="text"
-                                    placeholder="Rechercher code, raison sociale, Impôt, RCCM, tél..."
+                                    placeholder={__('Rechercher code, raison sociale, Impôt, RCCM, tél...')}
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
                                     className="erp-input pl-8"
@@ -491,7 +479,7 @@ export default function SuppliersIndex({
                                 onChange={(e) => setFilterForme(e.target.value)}
                                 className="erp-input w-auto font-medium"
                             >
-                                <option value="all">Toutes formes juridiques</option>
+                                <option value="all">{__('Toutes formes juridiques')}{' '}</option>
                                 {formesJuridiques.map((f) => (
                                     <option key={f} value={f}>{f}</option>
                                 ))}
@@ -501,36 +489,34 @@ export default function SuppliersIndex({
                                 onChange={(e) => setFilterStatut(e.target.value)}
                                 className="erp-input w-auto font-medium"
                             >
-                                <option value="all">Tous statuts</option>
+                                <option value="all">{__('Tous statuts')}{' '}</option>
                                 {statuts.map((st) => (
                                     <option key={st} value={st}>{st}</option>
                                 ))}
                             </select>
                         </div>
                         <span className="text-[11px] font-medium text-slate-500 tabular-nums">
-                            {filteredSuppliers.length} fournisseur(s)
-                        </span>
+                            {filteredSuppliers.length} {__('fournisseur(s)')}{' '}</span>
                     </div>
 
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs border-collapse">
                             <thead>
                                 <tr>
-                                    <th className="erp-table-th">Code &amp; Raison Sociale</th>
-                                    <th className="erp-table-th">Identifiants RDC</th>
-                                    <th className="erp-table-th">Coordonnées</th>
-                                    <th className="erp-table-th">Banque / Compte</th>
-                                    <th className="erp-table-th text-center">Dossier</th>
-                                    <th className="erp-table-th text-center">Statut</th>
-                                    <th className="erp-table-th text-right">Actions</th>
+                                    <th className="erp-table-th">{__('Code & Raison Sociale')}{' '}</th>
+                                    <th className="erp-table-th">{__('Identifiants RDC')}{' '}</th>
+                                    <th className="erp-table-th">{__('Coordonnées')}{' '}</th>
+                                    <th className="erp-table-th">{__('Banque / Compte')}{' '}</th>
+                                    <th className="erp-table-th text-center">{__('Dossier')}{' '}</th>
+                                    <th className="erp-table-th text-center">{__('Statut')}{' '}</th>
+                                    <th className="erp-table-th text-right">{__('Actions')}{' '}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-200">
                                 {filteredSuppliers.length === 0 ? (
                                     <tr>
                                         <td colSpan={7} className="py-10 text-center text-slate-400">
-                                            Aucun fournisseur trouvé.
-                                        </td>
+                                            {__('Aucun fournisseur trouvé.')}{' '}</td>
                                     </tr>
                                 ) : (
                                     filteredSuppliers.map((s) => (
@@ -541,13 +527,13 @@ export default function SuppliersIndex({
                                                 </span>
                                                 <p className="font-semibold text-slate-900 mt-1">{s.raison_sociale}</p>
                                                 <span className="text-[11px] text-slate-500">
-                                                    {s.forme_juridique}{s.assujetti_tva ? ' • Assujetti TVA 16%' : ''}
+                                                    {s.forme_juridique}{s.assujetti_tva ? __('• Assujetti TVA 16%') : ''}
                                                 </span>
                                             </td>
                                             <td className="px-4 py-3 text-[11px] space-y-0.5 text-slate-600 tabular-nums">
-                                                <p><span className="text-slate-500">Impôt :</span> <strong className="text-slate-800">{s.num_impot || '—'}</strong></p>
-                                                <p><span className="text-slate-500">RCCM :</span> {s.rccm || '—'}</p>
-                                                <p><span className="text-slate-500">Id.Nat :</span> {s.id_nat || '—'}</p>
+                                                <p><span className="text-slate-500">{__('Impôt :')}{' '}</span> <strong className="text-slate-800">{s.num_impot || '—'}</strong></p>
+                                                <p><span className="text-slate-500">{__('RCCM :')}{' '}</span> {s.rccm || '—'}</p>
+                                                <p><span className="text-slate-500">{__('Id.Nat :')}{' '}</span> {s.id_nat || '—'}</p>
                                             </td>
                                             <td className="px-4 py-3 text-[11px] space-y-0.5">
                                                 <p className="font-medium text-slate-800 flex items-center gap-1 tabular-nums">
@@ -571,7 +557,7 @@ export default function SuppliersIndex({
                                                     className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded text-[11px] font-medium transition-colors"
                                                 >
                                                     <FolderOpen className="w-3.5 h-3.5 text-primary" />
-                                                    <span>{s.documents.length} pièce(s)</span>
+                                                    <span>{s.documents.length} {__('pièce(s)')}{' '}</span>
                                                 </button>
                                             </td>
                                             <td className="px-4 py-3 text-center">
@@ -615,11 +601,10 @@ export default function SuppliersIndex({
                         <header className="flex items-center justify-between border-b border-slate-200 pb-3">
                             <div>
                                 <h2 className="text-base font-semibold text-slate-900">
-                                    {editingSupplier ? `Modifier Fournisseur : ${editingSupplier.raison_sociale}` : 'Nouveau Fournisseur (Normes RDC)'}
+                                    {editingSupplier ? `Modifier Fournisseur : ${editingSupplier.raison_sociale}` : __('Nouveau Fournisseur (Normes RDC)')}
                                 </h2>
                                 <p className="text-[11px] text-slate-500 mt-0.5">
-                                    Remplissez la fiche légale et joignez directement les pièces justificatives (contrat, RCCM, Impôt...).
-                                </p>
+                                    {__('Remplissez la fiche légale et joignez directement les pièces justificatives (contrat, RCCM, Impôt...).')}{' '}</p>
                             </div>
                             <button type="button" onClick={() => setModalOpen(false)} className="p-1 text-slate-400 hover:text-slate-600">
                                 <X className="w-5 h-5" />
@@ -637,11 +622,10 @@ export default function SuppliersIndex({
                         {/* 1. Identité & Fiscalité */}
                         <div className="space-y-3">
                             <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-1">
-                                1. Identité &amp; Identifiants Légaux (RDC)
-                            </h3>
+                                {__('1. Identité & Identifiants Légaux (RDC)')}{' '}</h3>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
-                                    <label className="erp-label">Code Fournisseur (Auto si vide)</label>
+                                    <label className="erp-label">{__('Code Fournisseur (Auto si vide)')}{' '}</label>
                                     <input
                                         type="text"
                                         placeholder="Ex: FRN-2026-001"
@@ -651,7 +635,7 @@ export default function SuppliersIndex({
                                     />
                                 </div>
                                 <div className="sm:col-span-2">
-                                    <label className="erp-label">Raison Sociale / Nom *</label>
+                                    <label className="erp-label">{__('Raison Sociale / Nom *')}{' '}</label>
                                     <input
                                         type="text"
                                         value={formData.raison_sociale}
@@ -661,7 +645,7 @@ export default function SuppliersIndex({
                                     />
                                 </div>
                                 <div>
-                                    <label className="erp-label">Forme Juridique *</label>
+                                    <label className="erp-label">{__('Forme Juridique *')}{' '}</label>
                                     <select
                                         value={formData.forme_juridique}
                                         onChange={(e) => setFormData({ ...formData, forme_juridique: e.target.value })}
@@ -671,7 +655,7 @@ export default function SuppliersIndex({
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="erp-label">Numéro Impôt (DGI) *</label>
+                                    <label className="erp-label">{__('Numéro Impôt (DGI) *')}{' '}</label>
                                     <input
                                         type="text"
                                         value={formData.num_impot}
@@ -681,7 +665,7 @@ export default function SuppliersIndex({
                                     />
                                 </div>
                                 <div>
-                                    <label className="erp-label">Statut *</label>
+                                    <label className="erp-label">{__('Statut *')}{' '}</label>
                                     <select
                                         value={formData.statut}
                                         onChange={(e) => setFormData({ ...formData, statut: e.target.value })}
@@ -700,7 +684,7 @@ export default function SuppliersIndex({
                                     />
                                 </div>
                                 <div>
-                                    <label className="erp-label">Identification Nationale (Id. Nat)</label>
+                                    <label className="erp-label">{__('Identification Nationale (Id. Nat)')}{' '}</label>
                                     <input
                                         type="text"
                                         value={formData.id_nat}
@@ -709,7 +693,7 @@ export default function SuppliersIndex({
                                     />
                                 </div>
                                 <div>
-                                    <label className="erp-label">Numéro ARSP (Sous-traitance)</label>
+                                    <label className="erp-label">{__('Numéro ARSP (Sous-traitance)')}{' '}</label>
                                     <input
                                         type="text"
                                         value={formData.num_arsp}
@@ -725,18 +709,17 @@ export default function SuppliersIndex({
                                     onChange={(e) => setFormData({ ...formData, assujetti_tva: e.target.checked })}
                                     className="rounded border-slate-300 text-primary"
                                 />
-                                <span className="font-medium text-slate-700">Fournisseur assujetti à la TVA (16%)</span>
+                                <span className="font-medium text-slate-700">{__('Fournisseur assujetti à la TVA (16%)')}{' '}</span>
                             </label>
                         </div>
 
                         {/* 2. Coordonnées avec validation dynamique */}
                         <div className="space-y-3">
                             <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-1">
-                                2. Localisation &amp; Contact
-                            </h3>
+                                {__('2. Localisation & Contact')}{' '}</h3>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div className="sm:col-span-3">
-                                    <label className="erp-label">Adresse Physique *</label>
+                                    <label className="erp-label">{__('Adresse Physique *')}{' '}</label>
                                     <input
                                         type="text"
                                         value={formData.adresse_physique}
@@ -746,7 +729,7 @@ export default function SuppliersIndex({
                                     />
                                 </div>
                                 <div>
-                                    <label className="erp-label">Ville</label>
+                                    <label className="erp-label">{__('Ville')}{' '}</label>
                                     <input
                                         type="text"
                                         value={formData.ville}
@@ -755,7 +738,7 @@ export default function SuppliersIndex({
                                     />
                                 </div>
                                 <div>
-                                    <label className="erp-label">Province</label>
+                                    <label className="erp-label">{__('Province')}{' '}</label>
                                     <input
                                         type="text"
                                         value={formData.province}
@@ -764,7 +747,7 @@ export default function SuppliersIndex({
                                     />
                                 </div>
                                 <div>
-                                    <label className="erp-label">Nom du Contact Principal</label>
+                                    <label className="erp-label">{__('Nom du Contact Principal')}{' '}</label>
                                     <input
                                         type="text"
                                         value={formData.nom_contact_principal}
@@ -773,13 +756,13 @@ export default function SuppliersIndex({
                                     />
                                 </div>
                                 <div>
-                                    <label className="erp-label">Téléphone Principal *</label>
+                                    <label className="erp-label">{__('Téléphone Principal *')}{' '}</label>
                                     <input
                                         type="tel"
                                         placeholder="Ex: 0992028194 ou +243992028194"
                                         value={formData.telephone_principal}
                                         onChange={(e) => setFormData({ ...formData, telephone_principal: sanitizePhoneInput(e.target.value) })}
-                                        className={`erp-input tabular-nums ${formData.telephone_principal && !phone1Valid ? 'erp-input-error' : ''}`}
+                                        className={`erp-input tabular-nums ${formData.telephone_principal && !phone1Valid ? __('erp-input-error') : ''}`}
                                         required
                                     />
                                     {formData.telephone_principal && !phone1Valid && (
@@ -787,28 +770,28 @@ export default function SuppliersIndex({
                                     )}
                                 </div>
                                 <div>
-                                    <label className="erp-label">Téléphone Secondaire</label>
+                                    <label className="erp-label">{__('Téléphone Secondaire')}{' '}</label>
                                     <input
                                         type="tel"
                                         placeholder="Optionnel"
                                         value={formData.telephone_secondaire}
                                         onChange={(e) => setFormData({ ...formData, telephone_secondaire: sanitizePhoneInput(e.target.value) })}
-                                        className={`erp-input tabular-nums ${formData.telephone_secondaire && !phone2Valid ? 'erp-input-error' : ''}`}
+                                        className={`erp-input tabular-nums ${formData.telephone_secondaire && !phone2Valid ? __('erp-input-error') : ''}`}
                                     />
                                     {formData.telephone_secondaire && !phone2Valid && (
                                         <p className="text-[10.5px] text-red-600 mt-1">{PHONE_HINT}</p>
                                     )}
                                 </div>
                                 <div>
-                                    <label className="erp-label">Email</label>
+                                    <label className="erp-label">{__('Email')}{' '}</label>
                                     <input
                                         type="email"
                                         value={formData.email}
                                         onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                                        className={`erp-input ${formData.email && !emailValid ? 'erp-input-error' : ''}`}
+                                        className={`erp-input ${formData.email && !emailValid ? __('erp-input-error') : ''}`}
                                     />
                                     {formData.email && !emailValid && (
-                                        <p className="text-[10.5px] text-red-600 mt-1">Adresse email invalide.</p>
+                                        <p className="text-[10.5px] text-red-600 mt-1">{__('Adresse email invalide.')}{' '}</p>
                                     )}
                                 </div>
                             </div>
@@ -817,11 +800,10 @@ export default function SuppliersIndex({
                         {/* 3. Coordonnées Bancaires */}
                         <div className="space-y-3">
                             <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-1">
-                                3. Coordonnées Bancaires &amp; Mobile Money
-                            </h3>
+                                {__('3. Coordonnées Bancaires & Mobile Money')}{' '}</h3>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
-                                    <label className="erp-label">Nom de la Banque</label>
+                                    <label className="erp-label">{__('Nom de la Banque')}{' '}</label>
                                     <input
                                         type="text"
                                         value={formData.nom_banque}
@@ -830,7 +812,7 @@ export default function SuppliersIndex({
                                     />
                                 </div>
                                 <div>
-                                    <label className="erp-label">N° Compte Bancaire (Credit Acct.)</label>
+                                    <label className="erp-label">{__('N° Compte Bancaire (Credit Acct.)')}{' '}</label>
                                     <input
                                         type="text"
                                         value={formData.numero_compte_bancaire}
@@ -839,7 +821,7 @@ export default function SuppliersIndex({
                                     />
                                 </div>
                                 <div>
-                                    <label className="erp-label">Devise Principale</label>
+                                    <label className="erp-label">{__('Devise Principale')}{' '}</label>
                                     <select
                                         value={formData.devise_principale}
                                         onChange={(e) => setFormData({ ...formData, devise_principale: e.target.value })}
@@ -851,7 +833,7 @@ export default function SuppliersIndex({
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="erp-label">Code SWIFT</label>
+                                    <label className="erp-label">{__('Code SWIFT')}{' '}</label>
                                     <input
                                         type="text"
                                         value={formData.code_swift}
@@ -860,13 +842,13 @@ export default function SuppliersIndex({
                                     />
                                 </div>
                                 <div>
-                                    <label className="erp-label">Compte Mobile Money</label>
+                                    <label className="erp-label">{__('Compte Mobile Money')}{' '}</label>
                                     <input
                                         type="tel"
                                         placeholder="Ex: 0851139627"
                                         value={formData.compte_mobile_money}
                                         onChange={(e) => setFormData({ ...formData, compte_mobile_money: sanitizePhoneInput(e.target.value) })}
-                                        className={`erp-input tabular-nums ${formData.compte_mobile_money && !mobileMoneyValid ? 'erp-input-error' : ''}`}
+                                        className={`erp-input tabular-nums ${formData.compte_mobile_money && !mobileMoneyValid ? __('erp-input-error') : ''}`}
                                     />
                                     {formData.compte_mobile_money && !mobileMoneyValid && (
                                         <p className="text-[10.5px] text-red-600 mt-1">{PHONE_HINT}</p>
@@ -880,19 +862,17 @@ export default function SuppliersIndex({
                             <div className="flex items-center justify-between border-b border-slate-200 pb-1.5">
                                 <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                                     <Paperclip className="w-3.5 h-3.5 text-primary" />
-                                    4. Pièces &amp; Contrats à joindre au dossier
-                                </h3>
+                                    {__('4. Pièces & Contrats à joindre au dossier')}{' '}</h3>
                                 <button type="button" onClick={addPendingDoc} className="erp-btn-secondary py-1 px-2.5 text-[11px]">
                                     <Plus className="w-3.5 h-3.5" />
-                                    <span>Joindre un document</span>
+                                    <span>{__('Joindre un document')}{' '}</span>
                                 </button>
                             </div>
 
                             {editingSupplier && editingSupplier.documents.length > 0 && (
                                 <div className="p-2.5 bg-slate-50 border border-slate-200 rounded space-y-1">
                                     <p className="text-[11px] font-medium text-slate-600">
-                                        {editingSupplier.documents.length} document(s) déjà enregistré(s) :
-                                    </p>
+                                        {editingSupplier.documents.length} {__('document(s) déjà enregistré(s) :')}{' '}</p>
                                     <div className="flex flex-wrap gap-2">
                                         {editingSupplier.documents.map((doc) => (
                                             <a
@@ -912,17 +892,16 @@ export default function SuppliersIndex({
 
                             {pendingDocs.length === 0 ? (
                                 <p className="text-[11px] text-slate-400">
-                                    Cliquez sur « Joindre un document » pour attacher un contrat de partenariat, RCCM, notification Num. Impôt, RIB...
-                                </p>
+                                    {__('Cliquez sur « Joindre un document » pour attacher un contrat de partenariat, RCCM, notification Num. Impôt, RIB...')}{' '}</p>
                             ) : (
                                 <div className="space-y-2.5">
                                     {pendingDocs.map((doc) => (
                                         <div key={doc.id} className="p-3 bg-slate-50 border border-slate-200 rounded grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                                             <div className="sm:col-span-3">
-                                                <label className="erp-label">Type de pièce *</label>
+                                                <label className="erp-label">{__('Type de pièce *')}{' '}</label>
                                                 <select
                                                     value={doc.type_document}
-                                                    onChange={(e) => updatePendingDoc(doc.id, 'type_document', e.target.value)}
+                                                    onChange={(e) => updatePendingDoc(doc.id, "type_document", e.target.value)}
                                                     className="erp-input"
                                                 >
                                                     {typesDocuments.map((t) => (
@@ -931,7 +910,7 @@ export default function SuppliersIndex({
                                                 </select>
                                             </div>
                                             <div className="sm:col-span-2">
-                                                <label className="erp-label">N° Document</label>
+                                                <label className="erp-label">{__('N° Document')}{' '}</label>
                                                 <input
                                                     type="text"
                                                     placeholder="Ex: CTR-01"
@@ -941,7 +920,7 @@ export default function SuppliersIndex({
                                                 />
                                             </div>
                                             <div className="sm:col-span-2">
-                                                <label className="erp-label">Expiration</label>
+                                                <label className="erp-label">{__('Expiration')}{' '}</label>
                                                 <input
                                                     type="date"
                                                     value={doc.date_expiration}
@@ -950,7 +929,7 @@ export default function SuppliersIndex({
                                                 />
                                             </div>
                                             <div className="sm:col-span-4">
-                                                <label className="erp-label">Fichier (PDF, JPG, PNG) *</label>
+                                                <label className="erp-label">{__('Fichier (PDF, JPG, PNG) *')}{' '}</label>
                                                 <input
                                                     type="file"
                                                     accept=".pdf,.jpg,.jpeg,.png"
@@ -977,14 +956,13 @@ export default function SuppliersIndex({
 
                         <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
                             <button type="button" onClick={() => setModalOpen(false)} className="erp-btn-secondary">
-                                Annuler
-                            </button>
+                                {__('Annuler')}{' '}</button>
                             <button
                                 type="submit"
                                 disabled={saving || !phone1Valid || !phone2Valid || !mobileMoneyValid || !emailValid}
                                 className="erp-btn-primary"
                             >
-                                {saving ? 'Enregistrement...' : editingSupplier ? 'Mettre à jour' : 'Enregistrer le Fournisseur'}
+                                {saving ? __('Enregistrement...') : editingSupplier ? __('Mettre à jour') : __('Enregistrer le Fournisseur')}
                             </button>
                         </div>
                     </form>
@@ -998,8 +976,7 @@ export default function SuppliersIndex({
                         <header className="flex items-start justify-between border-b border-slate-200 pb-3">
                             <div>
                                 <span className="text-[10.5px] font-semibold uppercase text-primary flex items-center gap-1">
-                                    <ShieldCheck className="w-3.5 h-3.5" /> Dossier Administratif &amp; Contrats
-                                </span>
+                                    <ShieldCheck className="w-3.5 h-3.5" /> {__('Dossier Administratif & Contrats')}{' '}</span>
                                 <h2 className="text-base font-semibold text-slate-900 mt-0.5">
                                     {docsSupplier.raison_sociale} ({docsSupplier.code_fournisseur})
                                 </h2>
@@ -1008,13 +985,13 @@ export default function SuppliersIndex({
                         </header>
 
                         <form onSubmit={handleUploadDocument} className="p-4 bg-slate-50 border border-slate-200 rounded space-y-3">
-                            <h3 className="font-semibold text-slate-800 text-xs">Joindre un document supplémentaire</h3>
+                            <h3 className="font-semibold text-slate-800 text-xs">{__('Joindre un document supplémentaire')}{' '}</h3>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
-                                    <label className="erp-label">Type de document *</label>
+                                    <label className="erp-label">{__('Type de document *')}{' '}</label>
                                     <select
                                         value={docForm.data.type_document}
-                                        onChange={(e) => docForm.setData('type_document', e.target.value)}
+                                        onChange={(e) => docForm.setData("type_document", e.target.value)}
                                         className="erp-input"
                                     >
                                         {typesDocuments.map((t) => (
@@ -1023,7 +1000,7 @@ export default function SuppliersIndex({
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="erp-label">N° Document / Contrat</label>
+                                    <label className="erp-label">{__('N° Document / Contrat')}{' '}</label>
                                     <input
                                         type="text"
                                         value={docForm.data.numero_document}
@@ -1032,17 +1009,17 @@ export default function SuppliersIndex({
                                     />
                                 </div>
                                 <div>
-                                    <label className="erp-label">Statut Vérification</label>
+                                    <label className="erp-label">{__('Statut Vérification')}{' '}</label>
                                     <select
                                         value={docForm.data.statut_verification}
-                                        onChange={(e) => docForm.setData('statut_verification', e.target.value)}
+                                        onChange={(e) => docForm.setData("statut_verification", e.target.value)}
                                         className="erp-input"
                                     >
                                         {statutsVerification.map((st) => <option key={st} value={st}>{st}</option>)}
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="erp-label">Date Émission</label>
+                                    <label className="erp-label">{__('Date Émission')}{' '}</label>
                                     <input
                                         type="date"
                                         value={docForm.data.date_emission}
@@ -1051,7 +1028,7 @@ export default function SuppliersIndex({
                                     />
                                 </div>
                                 <div>
-                                    <label className="erp-label">Date Expiration</label>
+                                    <label className="erp-label">{__('Date Expiration')}{' '}</label>
                                     <input
                                         type="date"
                                         value={docForm.data.date_expiration}
@@ -1060,7 +1037,7 @@ export default function SuppliersIndex({
                                     />
                                 </div>
                                 <div>
-                                    <label className="erp-label">Fichier scanné (PDF/IMG, max 10Mo) *</label>
+                                    <label className="erp-label">{__('Fichier scanné (PDF/IMG, max 10Mo) *')}{' '}</label>
                                     <input
                                         type="file"
                                         accept=".pdf,.jpg,.jpeg,.png"
@@ -1072,7 +1049,7 @@ export default function SuppliersIndex({
                             </div>
                             <div className="flex justify-end">
                                 <button type="submit" disabled={docForm.processing || !docForm.data.file} className="erp-btn-primary">
-                                    {docForm.processing ? 'Envoi...' : 'Ajouter au Dossier'}
+                                    {docForm.processing ? __('Envoi...') : __('Ajouter au Dossier')}
                                 </button>
                             </div>
                         </form>
@@ -1081,15 +1058,15 @@ export default function SuppliersIndex({
                             <table className="w-full text-left text-xs">
                                 <thead>
                                     <tr>
-                                        <th className="erp-table-th">Type &amp; Fichier</th>
-                                        <th className="erp-table-th">N° / Dates</th>
-                                        <th className="erp-table-th">Vérification</th>
-                                        <th className="erp-table-th text-right">Actions</th>
+                                        <th className="erp-table-th">{__('Type & Fichier')}{' '}</th>
+                                        <th className="erp-table-th">{__('N° / Dates')}{' '}</th>
+                                        <th className="erp-table-th">{__('Vérification')}{' '}</th>
+                                        <th className="erp-table-th text-right">{__('Actions')}{' '}</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-200">
                                     {docsSupplier.documents.length === 0 ? (
-                                        <tr><td colSpan={4} className="p-6 text-center text-slate-400">Aucun document attaché à ce fournisseur.</td></tr>
+                                        <tr><td colSpan={4} className="p-6 text-center text-slate-400">{__('Aucun document attaché à ce fournisseur.')}{' '}</td></tr>
                                     ) : (
                                         docsSupplier.documents.map((d) => (
                                             <tr key={d.id}>
@@ -1098,11 +1075,11 @@ export default function SuppliersIndex({
                                                         <FileText className="w-3.5 h-3.5" />
                                                         {d.type_document.replace(/_/g, ' ')}
                                                     </p>
-                                                    <p className="text-[11px] text-slate-500">{d.nom_fichier_original} ({d.taille_ko} Ko)</p>
+                                                    <p className="text-[11px] text-slate-500">{d.nom_fichier_original} ({d.taille_ko} {__('Ko)')}{' '}</p>
                                                 </td>
                                                 <td className="p-2.5 text-[11px] text-slate-600 tabular-nums">
-                                                    <p>N° : {d.numero_document || '—'}</p>
-                                                    <p>Exp : {d.date_expiration || '—'}</p>
+                                                    <p>{__('N° :')}{' '}{d.numero_document || '—'}</p>
+                                                    <p>{__('Exp :')}{' '}{d.date_expiration || '—'}</p>
                                                 </td>
                                                 <td className="p-2.5">
                                                     <select
@@ -1120,8 +1097,7 @@ export default function SuppliersIndex({
                                                         rel="noreferrer"
                                                         className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 text-primary rounded font-medium hover:bg-slate-200"
                                                     >
-                                                        <Eye className="w-3.5 h-3.5" /> Voir
-                                                    </a>
+                                                        <Eye className="w-3.5 h-3.5" /> {__('Voir')}{' '}</a>
                                                     <button
                                                         type="button"
                                                         onClick={() => handleDeleteDoc(d.id)}
@@ -1143,13 +1119,12 @@ export default function SuppliersIndex({
             {deleteTarget && (
                 <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/50 p-4">
                     <div className="bg-white rounded-md p-6 max-w-md w-full space-y-4 text-xs shadow-modal border border-slate-200">
-                        <h3 className="font-semibold text-base text-slate-900">Supprimer ce fournisseur ?</h3>
+                        <h3 className="font-semibold text-base text-slate-900">{__('Supprimer ce fournisseur ?')}{' '}</h3>
                         <p className="text-slate-600">
-                            Voulez-vous supprimer définitivement <strong>{deleteTarget.raison_sociale}</strong> et tous ses documents scannés ?
-                        </p>
+                            {__('Voulez-vous supprimer définitivement')}{' '}<strong>{deleteTarget.raison_sociale}</strong> {__('et tous ses documents scannés ?')}{' '}</p>
                         <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
-                            <button type="button" onClick={() => setDeleteTarget(null)} className="erp-btn-secondary">Annuler</button>
-                            <button type="button" onClick={handleDelete} className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded font-medium">Supprimer</button>
+                            <button type="button" onClick={() => setDeleteTarget(null)} className="erp-btn-secondary">{__('Annuler')}{' '}</button>
+                            <button type="button" onClick={handleDelete} className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded font-medium">{__('Supprimer')}{' '}</button>
                         </div>
                     </div>
                 </div>

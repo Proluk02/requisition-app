@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="UTF-8">
     <title>Réquisition {{ $requisition->numero_requisition }}</title>
@@ -218,7 +218,7 @@
                         <td style="border: none; padding: 0; width: 45px; vertical-align: top; text-align: right;">
                             <div style="border: 1px solid #000; background: #fff; padding: 2px; text-align: center; display: inline-block;">
                                 ' . $qrHtml . '
-                                <div style="font-size: 5px; font-weight: bold; font-family: monospace; margin-top: 1px; letter-spacing: -0.5px;">CERTIFIÉ</div>
+                                <div style="font-size: 5px; font-weight: bold; font-family: monospace; margin-top: 1px; letter-spacing: -0.5px;">' . __('CERTIFIÉ') . '</div>
                             </div>
                         </td>
                     </tr>
@@ -227,9 +227,9 @@
         }
     }
 
-    $montantEnLettres = 'Selon arrêté réglementaire';
+    $montantEnLettres = __('Selon arrêté réglementaire');
     if (extension_loaded('intl')) {
-        $fmt = new NumberFormatter('fr', NumberFormatter::SPELLOUT);
+        $fmt = new NumberFormatter(app()->getLocale(), NumberFormatter::SPELLOUT);
         $montantEnLettres = ucfirst($fmt->format($requisition->montant_total)) . ' ' . $requisition->devise;
     }
 @endphp
@@ -260,17 +260,17 @@
             <div style="font-size: 9.5px; color: #374151; margin-top: 3px; line-height: 1.35;">
                 N° 04, Avenue Bon Pasteur contre Sendwe, Quartier Kanina, Commune Dilala,<br>
                 Ville de Kolwezi, Province du Lualaba/RDC<br>
-                <span class="italic font-bold" style="color: #000;">Référence : Concession Domaine Mariale</span>
+                <span class="italic font-bold" style="color: #000;">{{ __('Référence : Concession Domaine Mariale') }}</span>
             </div>
         </td>
         <td class="text-right" style="vertical-align: top; padding-top: 5px;">
             <div style="font-size: 16px; font-weight: bold; text-decoration: underline; text-transform: uppercase;">
-                {{ $isService ? 'RÉQUISITION DE SERVICES' : "RÉQUISITION D'ACHAT" }}
+                {{ $isService ? __('RÉQUISITION DE SERVICES') : __("RÉQUISITION D'ACHAT") }}
             </div>
 
             @if($requisition->is_urgent)
                 <div style="display: inline-block; border: 2px solid #b91c1c; color: #b91c1c; padding: 2px 5px; font-size: 10px; font-weight: bold; margin-top: 5px; background-color: #fef2f2;">
-                    ** CIRCUIT URGENT **
+                    {{ __('** CIRCUIT URGENT **') }}
                 </div>
             @endif
 
@@ -285,25 +285,25 @@
 <table class="info-box">
     <tr>
         <td style="width: 50%;">
-            <span class="label">DEMANDÉ(E) PAR :</span>
+            <span class="label">{{ __('DEMANDÉ(E) PAR :') }}</span>
             <span class="valeur" style="text-decoration: underline; margin-left: 5px;">{{ $nomDemandeur }}</span>
         </td>
         <td style="width: 25%;">
-            <span class="label">DATE :</span>
+            <span class="label">{{ __('DATE :') }}</span>
             <span class="valeur">{{ $requisition->created_at->format('d/m/Y') }}</span>
         </td>
         <td style="width: 25%;">
-            <span class="label">{{ $isService ? 'DATE PAIEMENT :' : 'À LIVRER LE :' }}</span>
+            <span class="label">{{ $isService ? __('DATE PAIEMENT :') : __('À LIVRER LE :') }}</span>
             <span class="valeur">{{ $dateEcheance }}</span>
         </td>
     </tr>
     <tr>
         <td>
-            <span class="label">PROJET :</span>
+            <span class="label">{{ __('PROJET :') }}</span>
             <span class="valeur">{{ $requisition->projet }}</span>
         </td>
         <td colspan="2">
-            <span class="label">CAISSE DE DÉCAISSEMENT :</span>
+            <span class="label">{{ __('CAISSE DE DÉCAISSEMENT :') }}</span>
             <span class="valeur">{{ $requisition->caisse_decaissement }}</span>
         </td>
     </tr>
@@ -314,14 +314,14 @@
     <thead>
         <tr>
             <th rowspan="2" style="width: 20px;">N°</th>
-            <th rowspan="2" style="width: 60px;">Code d'activité</th>
-            <th rowspan="2" style="width: 120px;">Code d'allocation / Ventilation</th>
+            <th rowspan="2" style="width: 60px;">{{ __("Code d'activité") }}</th>
+            <th rowspan="2" style="width: 120px;">{{ __("Code d'allocation / Ventilation") }}</th>
             <th rowspan="2">{{ $isService ? 'Nature de service' : 'Description' }}</th>
             <th rowspan="2" style="width: 35px;">{{ $isService ? 'Durée' : 'Qté' }}</th>
             <th rowspan="2" style="width: 35px;">Unité</th>
-            <th colspan="3" class="text-center">P.U ({{ $requisition->devise }})</th>
-            <th colspan="3" class="text-center">P.T ({{ $requisition->devise }})</th>
-            <th rowspan="2" style="width: 35px;">OBS</th>
+            <th colspan="3" class="text-center">{{ __('P.U') }} ({{ $requisition->devise }})</th>
+            <th colspan="3" class="text-center">{{ __('P.T') }} ({{ $requisition->devise }})</th>
+            <th rowspan="2" style="width: 35px;">{{ __('OBS') }}</th>
         </tr>
         <tr>
             <th style="width: 45px;">EUR</th>
@@ -353,7 +353,7 @@
                 <td class="font-mono text-left" style="vertical-align: top; padding: 2px 4px;">
                     @if($art->splits->count() > 0)
                         <div style="font-size: 8.5px; color: #6b7280; font-weight: bold; border-bottom: 1px solid #d1d5db; padding-bottom: 2px; margin-bottom: 2px;">
-                            VENTILÉ ({{ $art->splits->count() }}) :
+                            {{ __('VENTILÉ (:count) :', ['count' => $art->splits->count()]) }}
                         </div>
                         @foreach($art->splits as $split)
                             <div style="font-size: 9px; margin-bottom: 1px; clear: both;">
@@ -386,7 +386,7 @@
             </tr>
         @endforeach
         <tr style="background-color: #f9fafb;">
-            <td colspan="9" class="text-right font-bold uppercase" style="letter-spacing: 1px;">Total :</td>
+            <td colspan="9" class="text-right font-bold uppercase" style="letter-spacing: 1px;">{{ __('Total :') }}</td>
             <td class="text-right font-bold font-mono">{{ $isEUR ? number_format($requisition->montant_total, 2, ',', ' ') : '—' }}</td>
             <td class="text-right font-bold font-mono">{{ $isUSD ? number_format($requisition->montant_total, 2, ',', ' ') : '—' }}</td>
             <td class="text-right font-bold font-mono">{{ $isCDF ? number_format($requisition->montant_total, 2, ',', ' ') : '—' }}</td>
@@ -399,14 +399,14 @@
 <table style="width: 100%; margin-top: 15px;">
     <tr>
         <td class="total-letters" style="width: 60%; margin-top: 0;">
-            <strong>Montant total en lettres :</strong>
+            <strong>{{ __('Montant total en lettres :') }}</strong>
             <em class="font-bold italic" style="margin-left: 5px; font-family: serif; font-size: 12px;">{{ $montantEnLettres }}</em>
         </td>
         <td style="width: 40%; text-align: right; padding-left: 10px; vertical-align: bottom;">
             @if($requisition->status === 'decaisse')
                 <div style="font-size: 10px; color: #4b5563; font-weight: bold; font-family: monospace;">
-                    Payé le : {{ \Carbon\Carbon::parse($requisition->date_decaissement)->format('d/m/Y H:i') }}<br>
-                    Mode : {{ $requisition->mode_paiement }}
+                    {{ __('Payé le :') }} {{ \Carbon\Carbon::parse($requisition->date_decaissement)->format('d/m/Y H:i') }}<br>
+                    {{ __('Mode :') }} {{ $requisition->mode_paiement }}
                 </div>
             @endif
         </td>
@@ -422,26 +422,26 @@
         <tr>
             <!-- VISA MP -->
             <td class="sig-cell">
-                <div class="sig-header">1. Manager projet</div>
-                {!! renderSignature($sigMP, "Manager de Projet", "En attente visa MP") !!}
+                <div class="sig-header">{{ __('1. Manager projet') }}</div>
+                {!! renderSignature($sigMP, __('Manager de Projet'), __('En attente visa MP')) !!}
             </td>
 
             <!-- VISA PAM -->
             <td class="sig-cell">
-                <div class="sig-header">2. Administration (PAM)</div>
-                {!! renderSignature($sigAdmin, "Manager d'Administration (PAM)", "En attente visa PAM") !!}
+                <div class="sig-header">{{ __('2. Administration (PAM)') }}</div>
+                {!! renderSignature($sigAdmin, __("Manager d'Administration (PAM)"), __('En attente visa PAM')) !!}
             </td>
 
             <!-- VISA FINANCE -->
             <td class="sig-cell">
-                <div class="sig-header">3. Manager Finances</div>
-                {!! renderSignature($sigFinance, "Manager des Finances", "En attente visa financier") !!}
+                <div class="sig-header">{{ __('3. Manager Finances') }}</div>
+                {!! renderSignature($sigFinance, __('Manager des Finances'), __('En attente visa financier')) !!}
             </td>
 
             <!-- VISA DIRECTRICE -->
             <td class="sig-cell">
-                <div class="sig-header">4. Directrice</div>
-                {!! renderSignature($sigDirectrice, "Directrice Générale", "En attente d'approbation") !!}
+                <div class="sig-header">{{ __('4. Directrice') }}</div>
+                {!! renderSignature($sigDirectrice, __('Directrice Générale'), __("En attente d'approbation")) !!}
             </td>
         </tr>
     </table>

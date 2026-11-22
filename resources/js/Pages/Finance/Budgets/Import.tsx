@@ -20,6 +20,7 @@ import {
     AlertTriangle,
     Table2,
 } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 interface ProjectOption {
     id: string;
@@ -46,6 +47,7 @@ const requiredColumns = [
 const MAX_SIZE_BYTES = 10 * 1024 * 1024;
 
 export default function ImportBudgetLines({ projects = [] }: Props) {
+    const { __ } = useTranslation();
     const { flash } = usePage<PageProps>().props;
 
     const form = useForm<{ project_id: string; file: File | null }>({
@@ -120,55 +122,40 @@ export default function ImportBudgetLines({ projects = [] }: Props) {
 
     return (
         <AppLayout>
-            <Head title="Importer la Maquette Budgétaire" />
+            <Head title={__('Importer la Maquette Budgétaire')} />
 
             <div className="space-y-6">
                 <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-[#E2E8F0]">
                     <div>
                         <nav className="text-[10px] font-bold uppercase tracking-widest text-[#B2BED6] mb-1.5 flex items-center gap-1.5">
                             <PieChart className="w-3.5 h-3.5 text-[#04326D]" />
-                            <span>Direction Financière</span>
+                            <span>{__('Direction Financière')}{' '}</span>
                             <span className="mx-1">/</span>
                             <Link
-                                href={route('finance.budgets.index')}
+                                href={route("finance.budgets.index")}
                                 className="hover:text-[#04326D] transition"
                             >
-                                Centre Budgétaire
-                            </Link>
+                                {__('Centre Budgétaire')}{' '}</Link>
                             <span className="mx-1">/</span>
-                            <span className="text-[#04326D]">Importation</span>
+                            <span className="text-[#04326D]">{__('Importation')}{' '}</span>
                         </nav>
                         <h1 className="text-xl font-bold text-[#0B192C]">
-                            Importer la Maquette Budgétaire
-                        </h1>
+                            {__('Importer la Maquette Budgétaire')}{' '}</h1>
                         <p className="text-[12px] text-gray-500 mt-1">
-                            Chargement en masse des lignes budgétaires, codifications analytiques et affectations bailleurs depuis Excel ou CSV.
-                        </p>
+                            {__('Chargement en masse des lignes budgétaires, codifications analytiques et affectations bailleurs depuis Excel ou CSV.')}{' '}</p>
                     </div>
 
                     <div className="flex items-center gap-2">
                         <Link
-                            href={route('finance.budgets.index')}
+                            href={route("finance.budgets.index")}
                             className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-[#B2BED6] hover:bg-gray-50 text-[#0B192C] rounded font-bold text-xs shadow-sm transition"
                         >
                             <ArrowLeft className="w-4 h-4 text-[#04326D]" />
-                            <span>Retour au Centre Budgétaire</span>
+                            <span>{__('Retour au Centre Budgétaire')}{' '}</span>
                         </Link>
                     </div>
                 </header>
 
-                {flash?.success && (
-                    <div className="p-3.5 rounded bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-semibold flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-                        <span>{flash.success}</span>
-                    </div>
-                )}
-                {flash?.error && (
-                    <div className="p-3.5 rounded bg-red-50 border border-red-300 text-red-900 text-xs font-semibold flex items-center gap-2">
-                        <AlertCircle className="w-4 h-4 text-red-700 shrink-0" />
-                        <span>{flash.error}</span>
-                    </div>
-                )}
                 {localError && (
                     <div className="p-3.5 rounded bg-red-50 border border-red-300 text-red-900 text-xs font-semibold flex items-center gap-2">
                         <AlertTriangle className="w-4 h-4 text-red-700 shrink-0" />
@@ -180,8 +167,7 @@ export default function ImportBudgetLines({ projects = [] }: Props) {
                     <div className="bg-white p-4 rounded border border-[#B2BED6] shadow-sm flex items-center justify-between">
                         <div>
                             <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
-                                Projets Disponibles
-                            </span>
+                                {__('Projets Disponibles')}{' '}</span>
                             <p className="text-2xl font-black text-[#0B192C] mt-1 font-mono">
                                 {projects.length}
                             </p>
@@ -194,12 +180,10 @@ export default function ImportBudgetLines({ projects = [] }: Props) {
                     <div className="bg-white p-4 rounded border border-[#B2BED6] shadow-sm flex items-center justify-between">
                         <div>
                             <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
-                                Formats Acceptés
-                            </span>
+                                {__('Formats Acceptés')}{' '}</span>
                             <p className="text-sm font-black text-[#0B192C] mt-1 font-mono uppercase">
-                                .XLSX · .CSV · .TXT
-                            </p>
-                            <span className="text-[10px] text-gray-400">Taille max : 10 Mo</span>
+                                {__('.XLSX · .CSV · .TXT')}{' '}</p>
+                            <span className="text-[10px] text-gray-400">{__('Taille max : 10 Mo')}{' '}</span>
                         </div>
                         <div className="p-2.5 rounded bg-emerald-50 border border-emerald-100 text-emerald-700">
                             <FileSpreadsheet className="w-5 h-5" />
@@ -209,12 +193,10 @@ export default function ImportBudgetLines({ projects = [] }: Props) {
                     <div className="bg-[#0B192C] p-4 rounded text-white shadow-sm flex items-center justify-between">
                         <div>
                             <span className="text-[10px] font-bold uppercase tracking-wider text-[#B2BED6]">
-                                Mode d’Intégration
-                            </span>
+                                {__('Mode d’Intégration')}{' '}</span>
                             <p className="text-sm font-bold text-white mt-1">
-                                Mise à jour automatique (Upsert)
-                            </p>
-                            <span className="text-[10px] text-[#B2BED6]">Codes existants réajustés</span>
+                                {__('Mise à jour automatique (Upsert)')}{' '}</p>
+                            <span className="text-[10px] text-[#B2BED6]">{__('Codes existants réajustés')}{' '}</span>
                         </div>
                         <div className="p-2.5 rounded bg-white/10 text-white">
                             <Layers className="w-5 h-5" />
@@ -229,25 +211,22 @@ export default function ImportBudgetLines({ projects = [] }: Props) {
                             <div className="flex items-center gap-2">
                                 <Upload className="w-4 h-4 text-[#04326D]" />
                                 <h2 className="text-xs font-bold uppercase tracking-wider text-[#0B192C]">
-                                    Paramètres du Fichier d'Import
-                                </h2>
+                                    {__('Paramètres du Fichier d\'Import')}{' '}</h2>
                             </div>
                             <span className="text-[10px] font-bold text-[#04326D] bg-blue-100 px-2 py-0.5 rounded">
-                                Étape Obligatoire
-                            </span>
+                                {__('Étape Obligatoire')}{' '}</span>
                         </div>
 
                         <form onSubmit={handleSubmit} className="p-5 space-y-5 text-xs">
                             <div>
                                 <label className="block font-bold text-gray-700 mb-1.5">
-                                    Projet de Rattachement *
-                                </label>
+                                    {__('Projet de Rattachement *')}{' '}</label>
                                 <select
                                     value={form.data.project_id}
-                                    onChange={(e) => form.setData('project_id', e.target.value)}
+                                    onChange={(e) => form.setData("project_id", e.target.value)}
                                     className="w-full border border-[#B2BED6] rounded p-2 text-xs font-semibold bg-white focus:outline-none focus:border-[#04326D]"
                                 >
-                                    {projects.length === 0 && <option value="">Aucun projet disponible</option>}
+                                    {projects.length === 0 && <option value="">{__('Aucun projet disponible')}{' '}</option>}
                                     {projects.map((p) => (
                                         <option key={p.id} value={p.id}>
                                             {p.name}
@@ -266,8 +245,7 @@ export default function ImportBudgetLines({ projects = [] }: Props) {
 
                             <div>
                                 <label className="block font-bold text-gray-700 mb-1">
-                                    Fichier de Maquette (.xlsx, .xls, .csv) *
-                                </label>
+                                    {__('Fichier de Maquette (.xlsx, .xls, .csv) *')}{' '}</label>
                                 <div className="border-2 border-dashed border-[#B2BED6] rounded p-4 bg-gray-50/50 hover:bg-gray-50 transition">
                                     <input
                                         type="file"
@@ -286,11 +264,10 @@ export default function ImportBudgetLines({ projects = [] }: Props) {
                                             </div>
                                             <div className="flex items-center gap-2 shrink-0 ml-2">
                                                 <span className="text-[10px] text-gray-500 font-mono">
-                                                    {(form.data.file.size / 1024).toFixed(1)} Ko
-                                                </span>
+                                                    {(form.data.file.size / 1024).toFixed(1)} {__('Ko')}{' '}</span>
                                                 <button
                                                     type="button"
-                                                    onClick={() => form.setData('file', null)}
+                                                    onClick={() => form.setData("file", null)}
                                                     className="text-gray-400 hover:text-red-600 transition"
                                                     aria-label="Retirer le fichier"
                                                     title="Retirer le fichier"
@@ -317,20 +294,18 @@ export default function ImportBudgetLines({ projects = [] }: Props) {
                             <div className="p-3 bg-blue-50 border border-blue-200 rounded text-[11px] text-gray-700 leading-relaxed space-y-1">
                                 <div className="flex items-center gap-1.5 font-bold text-[#04326D]">
                                     <Info className="w-3.5 h-3.5" />
-                                    <span>Traitement des Donateurs et Codes</span>
+                                    <span>{__('Traitement des Donateurs et Codes')}{' '}</span>
                                 </div>
                                 <p>
-                                    Si le bailleur mentionné dans la colonne <strong>DONATEUR</strong> n'existe pas encore, il sera créé automatiquement. Si la colonne <strong>CODE</strong> est vide, le système reconstituera le code à partir des 4 segments (Category.Subcat.Descript.Split).
-                                </p>
+                                    {__('Si le bailleur mentionné dans la colonne')}{' '}<strong>{__('DONATEUR')}{' '}</strong> {__('n\'existe pas encore, il sera créé automatiquement. Si la colonne')}{' '}<strong>{__('CODE')}{' '}</strong> {__('est vide, le système reconstituera le code à partir des 4 segments (Category.Subcat.Descript.Split).')}{' '}</p>
                             </div>
 
                             <div className="flex items-center justify-between pt-3 border-t border-[#E2E8F0]">
                                 <Link
-                                    href={route('finance.budgets.index')}
+                                    href={route("finance.budgets.index")}
                                     className="px-3.5 py-1.5 border border-[#B2BED6] rounded text-xs font-semibold text-gray-600 hover:bg-gray-50 transition"
                                 >
-                                    Annuler
-                                </Link>
+                                    {__('Annuler')}{' '}</Link>
 
                                 <button
                                     type="submit"
@@ -339,7 +314,7 @@ export default function ImportBudgetLines({ projects = [] }: Props) {
                                 >
                                     <Upload className="w-4 h-4" />
                                     <span>
-                                        {form.processing ? 'Importation en cours...' : 'Lancer l’importation'}
+                                        {form.processing ? __('Importation en cours...') : __('Lancer l’importation')}
                                     </span>
                                 </button>
                             </div>
@@ -352,18 +327,15 @@ export default function ImportBudgetLines({ projects = [] }: Props) {
                             <div className="flex items-center gap-2">
                                 <Table2 className="w-4 h-4 text-emerald-700" />
                                 <h2 className="text-xs font-bold uppercase tracking-wider text-[#0B192C]">
-                                    Structure des 9 Colonnes Obligatoires
-                                </h2>
+                                    {__('Structure des 9 Colonnes Obligatoires')}{' '}</h2>
                             </div>
                             <span className="text-[10px] font-mono font-bold text-gray-500">
-                                Ligne 1 = En-têtes
-                            </span>
+                                {__('Ligne 1 = En-têtes')}{' '}</span>
                         </div>
 
                         <div className="p-4 space-y-3 text-xs">
                             <p className="text-[11px] text-gray-500">
-                                Votre fichier Excel ou CSV doit impérativement respecter cette nomenclature exacte sur la première ligne :
-                            </p>
+                                {__('Votre fichier Excel ou CSV doit impérativement respecter cette nomenclature exacte sur la première ligne :')}{' '}</p>
 
                             <div className="divide-y divide-gray-100 border border-[#E2E8F0] rounded overflow-hidden">
                                 {requiredColumns.map((col) => (
@@ -387,17 +359,17 @@ export default function ImportBudgetLines({ projects = [] }: Props) {
                                     type="button"
                                     onClick={handleCopyHeaders}
                                     className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 bg-white border border-[#B2BED6] hover:bg-gray-50 text-[#04326D] rounded text-[11px] font-bold transition"
-                                    title="Copier les en-têtes dans le presse-papier"
+                                    title={__('Copier les en-têtes dans le presse-papier')}
                                 >
                                     {copyDone ? (
                                         <>
                                             <Check className="w-3.5 h-3.5 text-emerald-600" />
-                                            <span>Copié !</span>
+                                            <span>{__('Copié !')}{' '}</span>
                                         </>
                                     ) : (
                                         <>
                                             <Copy className="w-3.5 h-3.5" />
-                                            <span>Copier les en-têtes</span>
+                                            <span>{__('Copier les en-têtes')}{' '}</span>
                                         </>
                                     )}
                                 </button>
@@ -405,18 +377,17 @@ export default function ImportBudgetLines({ projects = [] }: Props) {
                                     type="button"
                                     onClick={handleDownloadTemplate}
                                     className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 bg-white border border-[#B2BED6] hover:bg-gray-50 text-[#04326D] rounded text-[11px] font-bold transition"
-                                    title="Télécharger un modèle CSV pré-rempli"
+                                    title={__('Télécharger un modèle CSV pré-rempli')}
                                 >
                                     <Download className="w-3.5 h-3.5" />
-                                    <span>Télécharger modèle</span>
+                                    <span>{__('Télécharger modèle')}{' '}</span>
                                 </button>
                             </div>
 
                             <div className="p-3 bg-gray-50 border border-gray-200 rounded text-[11px] text-gray-600 space-y-1">
-                                <strong className="text-[#0B192C] block">Format monétaire :</strong>
+                                <strong className="text-[#0B192C] block">{__('Format monétaire :')}{' '}</strong>
                                 <p>
-                                    Les montants de la colonne <strong>BUDGET_INITIAL</strong> doivent être numériques (ex : <span className="font-mono font-bold text-gray-800">1500.50</span>). Les séparateurs de milliers ou symboles ($) sont automatiquement nettoyés.
-                                </p>
+                                    {__('Les montants de la colonne')}{' '}<strong>{__('BUDGET_INITIAL')}{' '}</strong> {__('doivent être numériques (ex :')}{' '}<span className="font-mono font-bold text-gray-800">1500.50</span>{__('). Les séparateurs de milliers ou symboles ($) sont automatiquement nettoyés.')}{' '}</p>
                             </div>
                         </div>
                     </div>

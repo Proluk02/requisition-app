@@ -12,6 +12,7 @@ import {
     AlertCircle,
     X,
 } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 interface CashRegisterItem {
     id: string;
@@ -41,6 +42,7 @@ export default function CashRegistersIndex({
     cashRegisters = [],
     bankAccounts = [],
 }: Props) {
+    const { __ } = useTranslation();
     const { flash } = usePage<PageProps & { flash?: { success?: string; error?: string } }>().props;
 
     const [search, setSearch] = useState('');
@@ -125,42 +127,27 @@ export default function CashRegistersIndex({
 
     return (
         <AppLayout>
-            <Head title="Caisses & Sources (Sans Solde)" />
+            <Head title={__('Caisses & Sources (Sans Solde)')} />
 
             <div className="space-y-5">
                 <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
                     <div>
                         <nav className="text-[11px] font-medium text-slate-500 mb-1 flex items-center gap-1.5">
                             <FolderKanban className="w-3.5 h-3.5 text-primary" />
-                            <span>Direction Financière</span>
+                            <span>{__('Direction Financière')}{' '}</span>
                             <span>/</span>
-                            <span className="text-slate-900 font-semibold">Caisses (Sans Solde)</span>
+                            <span className="text-slate-900 font-semibold">{__('Caisses (Sans Solde)')}{' '}</span>
                         </nav>
-                        <h1>Caisses &amp; Sources de Financement (Sans Solde)</h1>
+                        <h1>{__('Caisses & Sources de Financement (Sans Solde)')}{' '}</h1>
                         <p className="text-xs text-slate-500 mt-0.5">
-                            Sources sélectionnables sur les réquisitions (Caisse Principale, Local Found, Saint-Jean Eudes, Boulangerie...).
-                        </p>
+                            {__('Sources sélectionnables sur les réquisitions (Caisse Principale, Local Found, Saint-Jean Eudes, Boulangerie...).')}{' '}</p>
                     </div>
 
                     <button type="button" onClick={openCreate} className="erp-btn-primary">
                         <Plus className="w-4 h-4" />
-                        <span>Nouvelle Caisse</span>
+                        <span>{__('Nouvelle Caisse')}{' '}</span>
                     </button>
                 </header>
-
-                {flash?.success && (
-                    <div className="p-3 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                        <span>{flash.success}</span>
-                    </div>
-                )}
-
-                {flash?.error && (
-                    <div className="p-3 rounded-md bg-red-50 border border-red-200 text-red-800 text-xs font-medium flex items-center gap-2">
-                        <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-                        <span>{flash.error}</span>
-                    </div>
-                )}
 
                 <div className="erp-card overflow-hidden">
                     <div className="p-3.5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -168,35 +155,33 @@ export default function CashRegistersIndex({
                             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                             <input
                                 type="text"
-                                placeholder="Rechercher nom, code, devise, compte lié..."
+                                placeholder={__('Rechercher nom, code, devise, compte lié...')}
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                                 className="erp-input pl-8"
                             />
                         </div>
                         <span className="text-[11px] font-medium text-slate-500 tabular-nums">
-                            {filtered.length} caisse(s)
-                        </span>
+                            {filtered.length} {__('caisse(s)')}{' '}</span>
                     </div>
 
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs border-collapse">
                             <thead>
                                 <tr>
-                                    <th className="erp-table-th">Nom de la Caisse</th>
-                                    <th className="erp-table-th">Code</th>
-                                    <th className="erp-table-th text-center">Devise</th>
-                                    <th className="erp-table-th">Compte Bancaire Associé</th>
-                                    <th className="erp-table-th text-center">Statut</th>
-                                    <th className="erp-table-th text-right">Actions</th>
+                                    <th className="erp-table-th">{__('Nom de la Caisse')}{' '}</th>
+                                    <th className="erp-table-th">{__('Code')}{' '}</th>
+                                    <th className="erp-table-th text-center">{__('Devise')}{' '}</th>
+                                    <th className="erp-table-th">{__('Compte Bancaire Associé')}{' '}</th>
+                                    <th className="erp-table-th text-center">{__('Statut')}{' '}</th>
+                                    <th className="erp-table-th text-right">{__('Actions')}{' '}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-200">
                                 {filtered.length === 0 ? (
                                     <tr>
                                         <td colSpan={6} className="py-10 text-center text-slate-400">
-                                            Aucune caisse trouvée.
-                                        </td>
+                                            {__('Aucune caisse trouvée.')}{' '}</td>
                                     </tr>
                                 ) : (
                                     filtered.map((c) => (
@@ -211,16 +196,16 @@ export default function CashRegistersIndex({
                                                         <p className="text-[10.5px] text-slate-500 tabular-nums">{c.bank_account_number}</p>
                                                     </div>
                                                 ) : (
-                                                    <span className="text-slate-400 text-[11px]">Paiement Cash / Non lié</span>
+                                                    <span className="text-slate-400 text-[11px]">{__('Paiement Cash / Non lié')}{' '}</span>
                                                 )}
                                             </td>
                                             <td className="px-4 py-3 text-center">
                                                 <span className={`px-2 py-0.5 rounded text-[10.5px] font-medium border ${
                                                     c.is_active
-                                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                                        : 'bg-slate-100 text-slate-600 border-slate-200'
+                                                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                                        : "bg-slate-100 text-slate-600 border-slate-200"
                                                 }`}>
-                                                    {c.is_active ? 'Active' : 'Inactive'}
+                                                    {c.is_active ? __('Active') : __('Inactive')}
                                                 </span>
                                             </td>
                                             <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -255,14 +240,14 @@ export default function CashRegistersIndex({
                     <form onSubmit={handleSubmit} className="bg-white rounded-md border border-slate-200 shadow-modal max-w-md w-full p-6 space-y-4 text-xs">
                         <header className="flex items-center justify-between border-b border-slate-200 pb-3">
                             <h2 className="text-base font-semibold text-slate-900">
-                                {editing ? `Modifier Caisse : ${editing.name}` : 'Nouvelle Caisse (Sans Solde)'}
+                                {editing ? `Modifier Caisse : ${editing.name}` : __('Nouvelle Caisse (Sans Solde)')}
                             </h2>
                             <button type="button" onClick={() => setModalOpen(false)}><X className="w-5 h-5 text-slate-400" /></button>
                         </header>
 
                         <div className="space-y-3">
                             <div>
-                                <label className="erp-label">Nom de la Caisse *</label>
+                                <label className="erp-label">{__('Nom de la Caisse *')}{' '}</label>
                                 <input
                                     type="text"
                                     placeholder="Ex: Caisse Principale, Boulangerie, Local Found..."
@@ -275,7 +260,7 @@ export default function CashRegistersIndex({
                             </div>
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label className="erp-label">Code Unique *</label>
+                                    <label className="erp-label">{__('Code Unique *')}{' '}</label>
                                     <input
                                         type="text"
                                         placeholder="Ex: CP-USD"
@@ -287,26 +272,26 @@ export default function CashRegistersIndex({
                                     {form.errors.code && <p className="text-[10.5px] text-red-600 mt-1">{form.errors.code}</p>}
                                 </div>
                                 <div>
-                                    <label className="erp-label">Devise *</label>
+                                    <label className="erp-label">{__('Devise *')}{' '}</label>
                                     <select
                                         value={form.data.devise}
                                         onChange={(e) => form.setData({ ...form.data, devise: e.target.value as 'USD' | 'FC' | 'EUR', bank_account_id: '' })}
                                         className="erp-input font-medium"
                                     >
                                         <option value="USD">USD</option>
-                                        <option value="FC">FC (CDF)</option>
+                                        <option value="FC">{__('FC (CDF)')}{' '}</option>
                                         <option value="EUR">EUR</option>
                                     </select>
                                 </div>
                             </div>
                             <div>
-                                <label className="erp-label">Compte Bancaire associé (Optionnel)</label>
+                                <label className="erp-label">{__('Compte Bancaire associé (Optionnel)')}{' '}</label>
                                 <select
                                     value={form.data.bank_account_id}
-                                    onChange={(e) => form.setData('bank_account_id', e.target.value)}
+                                    onChange={(e) => form.setData("bank_account_id", e.target.value)}
                                     className="erp-input"
                                 >
-                                    <option value="">— Aucun (Caisse cash / sélection manuelle au PR) —</option>
+                                    <option value="">{__('— Aucun (Caisse cash / sélection manuelle au PR) —')}{' '}</option>
                                     {matchingBankAccounts.map((a) => (
                                         <option key={a.id} value={a.id}>
                                             {a.label} ({a.account_number})
@@ -322,14 +307,14 @@ export default function CashRegistersIndex({
                                     onChange={(e) => form.setData('is_active', e.target.checked)}
                                     className="rounded border-slate-300 text-primary"
                                 />
-                                <span className="font-medium text-slate-700">Caisse active (visible lors des réquisitions)</span>
+                                <span className="font-medium text-slate-700">{__('Caisse active (visible lors des réquisitions)')}{' '}</span>
                             </label>
                         </div>
 
                         <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
-                            <button type="button" onClick={() => setModalOpen(false)} className="erp-btn-secondary">Annuler</button>
+                            <button type="button" onClick={() => setModalOpen(false)} className="erp-btn-secondary">{__('Annuler')}{' '}</button>
                             <button type="submit" disabled={form.processing} className="erp-btn-primary">
-                                {form.processing ? 'Enregistrement...' : editing ? 'Mettre à jour' : 'Enregistrer'}
+                                {form.processing ? __('Enregistrement...') : editing ? __('Mettre à jour') : __('Enregistrer')}
                             </button>
                         </div>
                     </form>
@@ -339,13 +324,12 @@ export default function CashRegistersIndex({
             {deleteTarget && (
                 <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/50 p-4">
                     <div className="bg-white rounded-md p-6 max-w-md w-full space-y-4 text-xs shadow-modal border border-slate-200">
-                        <h3 className="font-semibold text-base text-slate-900">Supprimer cette caisse ?</h3>
+                        <h3 className="font-semibold text-base text-slate-900">{__('Supprimer cette caisse ?')}{' '}</h3>
                         <p className="text-slate-600">
-                            Voulez-vous supprimer <strong>{deleteTarget.name}</strong> ({deleteTarget.code}) ?
-                        </p>
+                            {__('Voulez-vous supprimer')}{' '}<strong>{deleteTarget.name}</strong> ({deleteTarget.code}{__(') ?')}{' '}</p>
                         <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
-                            <button type="button" onClick={() => setDeleteTarget(null)} className="erp-btn-secondary">Annuler</button>
-                            <button type="button" onClick={handleDelete} className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded font-medium">Supprimer</button>
+                            <button type="button" onClick={() => setDeleteTarget(null)} className="erp-btn-secondary">{__('Annuler')}{' '}</button>
+                            <button type="button" onClick={handleDelete} className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded font-medium">{__('Supprimer')}{' '}</button>
                         </div>
                     </div>
                 </div>

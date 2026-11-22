@@ -19,6 +19,7 @@ import {
     CalendarClock,
     CheckCircle2,
 } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 type DeviseType = 'EUR' | 'USD' | 'FC';
 
@@ -81,6 +82,7 @@ export default function CreateRequisition({
     windowInfo,
     activeSpecialSessionProjectIds = [],
 }: Props) {
+    const { __ } = useTranslation();
     const { auth } = usePage<PageProps>().props;
     const user = auth.user;
 
@@ -247,7 +249,7 @@ export default function CreateRequisition({
 
     const handleAttachJustificatif = (ligneId: string) => {
         if (!justifDesc) {
-            alert('Veuillez indiquer la description du justificatif.');
+            alert(__('Veuillez indiquer la description du justificatif.'));
             return;
         }
 
@@ -292,22 +294,22 @@ export default function CreateRequisition({
         e.preventDefault();
 
         if (!canSubmitForSelectedProject) {
-            alert('Soumission hors délai (20 au 25). Aucune session spéciale active pour ce projet.');
+            alert(__('Soumission hors délai (20 au 25). Aucune session spéciale active pour ce projet.'));
             return;
         }
 
         if (montantTotal <= 0) {
-            alert('Le montant total doit être supérieur à zéro.');
+            alert(__('Le montant total doit être supérieur à zéro.'));
             return;
         }
 
         if (!caisseDecaissement) {
-            alert('Veuillez sélectionner une caisse / source de financement.');
+            alert(__('Veuillez sélectionner une caisse / source de financement.'));
             return;
         }
 
         if (!selectedProject) {
-            alert("Aucun projet n'est sélectionné. Si la liste est vide, contactez un administrateur pour lier un projet à votre profil.");
+            alert(__('Aucun projet n\'est sélectionné. Si la liste est vide, contactez un administrateur pour lier un projet à votre profil.'));
             return;
         }
 
@@ -374,17 +376,16 @@ export default function CreateRequisition({
 
     return (
         <AppLayout>
-            <Head title="Nouvelle Demande de Fonds" />
+            <Head title={__('Nouvelle Demande de Fonds')} />
 
             <div className="space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-outline-soft pb-5">
                     <div>
                         <nav className="text-[11px] text-gray-500 font-medium mb-1 flex items-center gap-1">
-                            <Link href={route('dashboard')} className="hover:text-primary transition">
-                                Dashboard
-                            </Link>
+                            <Link href={route("dashboard")} className="hover:text-primary transition">
+                                {__('Tableau de bord')}{' '}</Link>
                             <ChevronRight className="w-3 h-3" />
-                            <span className="text-on-surface font-bold">Expression de Besoin</span>
+                            <span className="text-on-surface font-bold">{__('Expression de Besoin')}{' '}</span>
                         </nav>
                         <div className="flex flex-wrap items-center gap-3">
                             <h1 className="text-xl font-bold text-on-surface flex items-center gap-2">
@@ -394,27 +395,25 @@ export default function CreateRequisition({
                                     <Wrench className="w-5 h-5 text-tertiary" />
                                 )}
                                 {natureRequisition === 'Achat'
-                                    ? "Réquisition d'Achat"
-                                    : 'Réquisition de Services'}
+                                    ? __('Réquisition d\'Achat')
+                                    : __('Réquisition de Services')}
                             </h1>
                             <span className="bg-sidebar text-tertiary px-3 py-0.5 rounded-md font-mono font-bold text-xs">
-                                {selectedProject ? `N° ${numeroRequisition}` : 'N° EN-ATTENTE'}
+                                {selectedProject ? `N° ${numeroRequisition}` : __('N° EN-ATTENTE')}
                             </span>
                             {isUrgent && (
                                 <span className="bg-error text-white px-2.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider animate-pulse">
-                                    Circuit Urgent
-                                </span>
+                                    {__('Circuit Urgent')}{' '}</span>
                             )}
                         </div>
                     </div>
 
                     <div className="flex items-center gap-2">
                         <Link
-                            href={route('dashboard')}
+                            href={route("dashboard")}
                             className="px-3.5 py-2 border border-outline-variant text-gray-700 bg-white hover:bg-gray-50 rounded-md text-xs font-semibold transition"
                         >
-                            Annuler
-                        </Link>
+                            {__('Annuler')}{' '}</Link>
                         <button
                             type="button"
                             onClick={handleSubmit}
@@ -422,7 +421,7 @@ export default function CreateRequisition({
                             className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary hover:bg-primary-light disabled:opacity-50 text-white rounded-md text-xs font-semibold shadow-sm hover:shadow-md transition-all active:scale-[0.98]"
                         >
                             <Send className="w-3.5 h-3.5" />
-                            {isSubmitting ? 'Transmission…' : 'Soumettre au Manager'}
+                            {isSubmitting ? __('Transmission…') : __('Soumettre au Manager')}
                         </button>
                     </div>
                 </div>
@@ -432,21 +431,19 @@ export default function CreateRequisition({
                     canSubmitForSelectedProject ? (
                         <div className={`p-3.5 rounded-lg border flex items-start gap-3 text-xs ${
                             isNormalWindow
-                                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                                : 'bg-blue-50 border-blue-300 text-blue-950'
+                                ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                                : "bg-blue-50 border-blue-300 text-blue-950"
                         }`}>
                             <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
                             <div>
                                 {isNormalWindow ? (
                                     <p>
-                                        <strong>Fenêtre normale ouverte (du {windowInfo.window_start_day} au {windowInfo.window_end_day} du mois) :</strong>{' '}
-                                        Par défaut, votre réquisition porte sur le mois suivant (<strong>{windowInfo.next_month_label}</strong>), mais vous pouvez librement choisir le mois en cours.
-                                    </p>
+                                        <strong>{__('Fenêtre normale ouverte (du')}{' '}{windowInfo.window_start_day} {__('au')}{' '}{windowInfo.window_end_day} {__('du mois) :')}{' '}</strong>{' '}
+                                        {__('Par défaut, votre réquisition porte sur le mois suivant (')}{' '}<strong>{windowInfo.next_month_label}</strong>{__('), mais vous pouvez librement choisir le mois en cours.')}{' '}</p>
                                 ) : (
                                     <p>
-                                        <strong>Session spéciale active pour le projet {selectedProject} :</strong>{' '}
-                                        Soumission exceptionnelle autorisée hors délai. Par défaut, le mois cible est le mois en cours (<strong>{windowInfo.current_month_label}</strong>), avec possibilité de choisir le mois suivant.
-                                    </p>
+                                        <strong>{__('Session spéciale active pour le projet')}{' '}{selectedProject} :</strong>{' '}
+                                        {__('Soumission exceptionnelle autorisée hors délai. Par défaut, le mois cible est le mois en cours (')}{' '}<strong>{windowInfo.current_month_label}</strong>{__('), avec possibilité de choisir le mois suivant.')}{' '}</p>
                                 )}
                             </div>
                         </div>
@@ -455,14 +452,12 @@ export default function CreateRequisition({
                             <CalendarClock className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
                             <div>
                                 <h3 className="font-bold text-sm text-red-800">
-                                    Soumission bloquée — Hors délai (Fenêtre du 20 au 25)
-                                </h3>
+                                    {__('Soumission bloquée — Hors délai (Fenêtre du 20 au 25)')}{' '}</h3>
                                 <p className="mt-1 leading-relaxed">
-                                    Nous sommes le <strong>{windowInfo.current_day}</strong> du mois. La période normale de soumission (20 au 25) est fermée et aucune session spéciale n&apos;est actuellement ouverte pour le projet <strong>{selectedProject || 'sélectionné'}</strong>.
+                                    {__('Nous sommes le')}{' '}<strong>{windowInfo.current_day}</strong> {__('du mois. La période normale de soumission (20 au 25) est fermée et aucune session spéciale n\'est actuellement ouverte pour le projet')}{' '}<strong>{selectedProject || "sélectionné"}</strong>.
                                 </p>
                                 <p className="mt-1 font-semibold">
-                                    Demandez à votre Manager de Projet de solliciter l&apos;autorisation de la Directrice afin que les Finances ouvrent une session spéciale.
-                                </p>
+                                    {__('Demandez à votre Manager de Projet de solliciter l\'autorisation de la Directrice afin que les Finances ouvrent une session spéciale.')}{' '}</p>
                             </div>
                         </div>
                     )
@@ -477,18 +472,18 @@ export default function CreateRequisition({
                             <div className="ml-3">
                                 <h3 className="text-sm font-bold text-red-800">
                                     {isCoordinator
-                                        ? 'Aucun projet autorisé sur votre site'
+                                        ? __('Aucun projet autorisé sur votre site')
                                         : isDso
-                                          ? 'Aucun projet autorisé pour votre profil DSO'
-                                          : "Aucun projet n'est accessible"}
+                                          ? __('Aucun projet autorisé pour votre profil DSO')
+                                          : __('Aucun projet n\'est accessible')}
                                 </h3>
                                 <div className="mt-2 text-xs text-red-700">
                                     <p>
                                         {isCoordinator
-                                            ? "Pour des raisons de sécurité budgétaire, vous ne pouvez initier de demande de fonds. Veuillez contacter l'Administration pour affecter des projets à votre site opérationnel."
+                                            ? __('Pour des raisons de sécurité budgétaire, vous ne pouvez initier de demande de fonds. Veuillez contacter l\'Administration pour affecter des projets à votre site opérationnel.')
                                             : isDso
-                                              ? "Veuillez contacter l'Administration pour affecter votre projet principal et les projets sociaux autorisés à votre compte DSO."
-                                              : "Vous n'êtes actuellement rattaché à aucun projet. Impossible de créer une réquisition."}
+                                              ? __('Veuillez contacter l\'Administration pour affecter votre projet principal et les projets sociaux autorisés à votre compte DSO.')
+                                              : __('Vous n\'êtes actuellement rattaché à aucun projet. Impossible de créer une réquisition.')}
                                     </p>
                                 </div>
                             </div>
@@ -501,10 +496,8 @@ export default function CreateRequisition({
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-outline-soft pb-3 gap-2">
                             <h2 className="text-xs font-bold text-on-surface uppercase tracking-wider flex items-center gap-2">
                                 <span className="w-5 h-5 rounded-full bg-primary text-white text-[10px] font-bold flex items-center justify-center">
-                                    I
-                                </span>
-                                Paramètres de la Demande
-                            </h2>
+                                    {__('I')}{' '}</span>
+                                {__('Paramètres de la Demande')}{' '}</h2>
 
                             <label className="inline-flex items-center gap-2 cursor-pointer bg-error-soft border border-error/20 px-3 py-1.5 rounded-md hover:bg-error-soft/80 transition">
                                 <input
@@ -515,25 +508,21 @@ export default function CreateRequisition({
                                 />
                                 <span className="text-xs font-bold text-error-dark flex items-center gap-1">
                                     <AlertTriangle className="w-3.5 h-3.5" />
-                                    Déclarer comme urgente
-                                </span>
+                                    {__('Déclarer comme urgente')}{' '}</span>
                             </label>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-5 gap-4 text-xs">
                             <div>
                                 <label className="block font-semibold text-gray-700 mb-1.5">
-                                    Nature de la Réquisition *
-                                </label>
+                                    {__('Nature de la Réquisition *')}{' '}</label>
                                 <select
                                     value={natureRequisition}
-                                    onChange={(e) =>
-                                        handleNatureChange(e.target.value as 'Achat' | 'Service')
-                                    }
+                                    onChange={(e) => handleNatureChange(e.target.value as 'Achat' | "Service")}
                                     className="w-full border border-primary rounded-md p-2 text-xs font-semibold text-primary bg-primary-soft/50 focus:outline-none focus:ring-1 focus:ring-primary/30 transition"
                                 >
-                                    <option value="Achat">Achat</option>
-                                    <option value="Service">Service</option>
+                                    <option value="Achat">{__('Achat')}{' '}</option>
+                                    <option value="Service">{__('Service')}{' '}</option>
                                 </select>
                             </div>
 
@@ -541,15 +530,14 @@ export default function CreateRequisition({
                                 <label className="block font-semibold text-gray-700 mb-1.5 flex items-center justify-between">
                                     <span>
                                         {isDso
-                                            ? 'Projet concerné (DSO) *'
+                                            ? __('Projet concerné (DSO) *')
                                             : isCoordinator
-                                              ? 'Projet affecté à votre site *'
-                                              : 'Mon Projet affecté *'}
+                                              ? __('Projet affecté à votre site *')
+                                              : __('Mon Projet affecté *')}
                                     </span>
                                     {!canChooseProject && (
                                         <span className="text-[10px] text-gray-400 font-normal flex items-center gap-1">
-                                            <Lock className="w-3 h-3 text-emerald-600" /> Lié au profil
-                                        </span>
+                                            <Lock className="w-3 h-3 text-emerald-600" /> {__('Lié au profil')}{' '}</span>
                                     )}
                                 </label>
                                 <select
@@ -558,14 +546,14 @@ export default function CreateRequisition({
                                     disabled={!canChooseProject}
                                     className={`w-full border rounded-md p-2 text-xs font-semibold focus:outline-none transition ${
                                         projectsList.length === 0
-                                            ? 'border-red-300 bg-red-50 text-red-500'
+                                            ? "border-red-300 bg-red-50 text-red-500"
                                             : !canChooseProject
-                                              ? 'border-emerald-300 bg-emerald-50/60 text-emerald-900 cursor-not-allowed shadow-inner'
-                                              : 'border-outline-variant bg-white focus:border-primary focus:ring-1 focus:ring-primary/20'
+                                              ? "border-emerald-300 bg-emerald-50/60 text-emerald-900 cursor-not-allowed shadow-inner"
+                                              : "border-outline-variant bg-white focus:border-primary focus:ring-1 focus:ring-primary/20"
                                     }`}
                                 >
                                     {projectsList.length === 0 ? (
-                                        <option value="">(Aucun projet disponible)</option>
+                                        <option value="">{__('(Aucun projet disponible)')}{' '}</option>
                                     ) : (
                                         projectsList.map((p) => (
                                             <option key={p.id} value={p.name}>
@@ -578,8 +566,7 @@ export default function CreateRequisition({
 
                             <div>
                                 <label className="block font-semibold text-gray-700 mb-1.5">
-                                    Mois cible concerné *
-                                </label>
+                                    {__('Mois cible concerné *')}{' '}</label>
                                 <select
                                     value={targetMonth}
                                     onChange={(e) => setTargetMonth(e.target.value)}
@@ -596,12 +583,10 @@ export default function CreateRequisition({
 
                             <div>
                                 <label className="block font-semibold text-gray-700 mb-1.5">
-                                    Caisse / Source de Paiement *
-                                </label>
+                                    {__('Caisse / Source de Paiement *')}{' '}</label>
                                 {caisses.length === 0 ? (
                                     <div className="border border-red-300 bg-red-50 text-red-700 p-2 rounded text-[11px] font-semibold">
-                                        Aucune caisse active enregistrée.
-                                    </div>
+                                        {__('Aucune caisse active enregistrée.')}{' '}</div>
                                 ) : (
                                     <select
                                         value={caisseDecaissement}
@@ -620,15 +605,14 @@ export default function CreateRequisition({
 
                             <div>
                                 <label className="block font-semibold text-gray-700 mb-1.5 flex items-center justify-between">
-                                    <span>Devise de paiement</span>
+                                    <span>{__('Devise de paiement')}{' '}</span>
                                     <span className="text-[10px] text-gray-400 font-normal flex items-center gap-1">
-                                        <Lock className="w-3 h-3 text-emerald-600" /> Liée à la caisse
-                                    </span>
+                                        <Lock className="w-3 h-3 text-emerald-600" /> {__('Liée à la caisse')}{' '}</span>
                                 </label>
                                 <div className="relative">
                                     <input
                                         type="text"
-                                        value={devise === 'EUR' ? 'EUR (€)' : devise === 'USD' ? 'USD ($)' : 'FC (CDF)'}
+                                        value={devise === 'EUR' ? "EUR (€)" : devise === 'USD' ? "USD ($)" : "FC (CDF)"}
                                         disabled
                                         className="w-full border border-emerald-300 bg-emerald-50/60 rounded-md p-2 text-xs font-mono font-bold text-emerald-900 cursor-not-allowed shadow-inner"
                                     />
@@ -640,8 +624,7 @@ export default function CreateRequisition({
                             {natureRequisition === 'Achat' ? (
                                 <div>
                                     <label className="block font-semibold text-gray-700 mb-1.5">
-                                        À livrer le (échéance de livraison)
-                                    </label>
+                                        {__('À livrer le (échéance de livraison)')}{' '}</label>
                                     <input
                                         type="date"
                                         value={dateLivraison}
@@ -652,8 +635,7 @@ export default function CreateRequisition({
                             ) : (
                                 <div>
                                     <label className="block font-semibold text-gray-700 mb-1.5">
-                                        Date de paiement souhaitée
-                                    </label>
+                                        {__('Date de paiement souhaitée')}{' '}</label>
                                     <input
                                         type="date"
                                         value={datePaiement}
@@ -665,13 +647,12 @@ export default function CreateRequisition({
 
                             <div>
                                 <label className="block font-semibold text-gray-700 mb-1.5">
-                                    Observation / Contexte
-                                </label>
+                                    {__('Observation / Contexte')}{' '}</label>
                                 <input
                                     type="text"
                                     value={observation}
                                     onChange={(e) => setObservation(e.target.value)}
-                                    placeholder="Précisez le contexte, l'urgence ou la justification…"
+                                    placeholder={__('Précisez le contexte, l\'urgence ou la justification…')}
                                     className="w-full border border-outline-variant rounded-md p-2 text-xs focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition"
                                 />
                             </div>
@@ -682,11 +663,10 @@ export default function CreateRequisition({
                         <div className="p-4 bg-sidebar text-white flex items-center justify-between">
                             <div className="flex items-center gap-2">
                                 <h2 className="text-xs font-bold uppercase tracking-wider">
-                                    Lignes d&apos;Articles ou Prestations ({natureRequisition})
+                                    {__('Lignes d\'Articles ou Prestations (')}{' '}{natureRequisition})
                                 </h2>
                                 <span className="bg-primary text-white text-[10px] font-mono px-2 py-0.5 rounded-md">
-                                    {lignes.length} ligne(s)
-                                </span>
+                                    {lignes.length} {__('ligne(s)')}{' '}</span>
                             </div>
 
                             <button
@@ -695,7 +675,7 @@ export default function CreateRequisition({
                                 className="inline-flex items-center gap-1.5 bg-primary hover:bg-primary-light text-white text-xs font-semibold px-3 py-1.5 rounded-md transition"
                             >
                                 <Plus className="w-3.5 h-3.5" />
-                                <span>Ajouter une ligne</span>
+                                <span>{__('Ajouter une ligne')}{' '}</span>
                             </button>
                         </div>
 
@@ -703,35 +683,30 @@ export default function CreateRequisition({
                             <table className="w-full text-left text-xs border-collapse">
                                 <thead>
                                     <tr className="bg-surface-muted text-gray-600 uppercase text-[10px] font-bold border-b border-outline-soft">
-                                        <th className="py-2.5 px-3 w-10 text-center">N°</th>
+                                        <th className="py-2.5 px-3 w-10 text-center">{__('N°')}{' '}</th>
                                         <th className="py-2.5 px-3 min-w-[240px]">
                                             {natureRequisition === 'Achat'
-                                                ? "Description de l'article"
-                                                : 'Nature du service'}
+                                                ? __('Description de l\'article')
+                                                : __('Nature du service')}
                                         </th>
                                         <th className="py-2.5 px-3 w-36 text-center text-gray-400">
-                                            Code Budget
-                                            <span className="text-[9px] block font-normal normal-case">
-                                                (Attribué par MP)
-                                            </span>
+                                            {__('Code Budget')}{' '}<span className="text-[9px] block font-normal normal-case">
+                                                {__('(Attribué par MP)')}{' '}</span>
                                         </th>
 
                                         {natureRequisition === 'Achat' ? (
                                             <th className="py-2.5 px-2 w-20 text-center bg-primary-soft text-primary">
-                                                Qté
-                                            </th>
+                                                {__('Qté')}{' '}</th>
                                         ) : (
                                             <th className="py-2.5 px-2 w-20 text-center bg-tertiary-soft text-tertiary">
-                                                Durée
-                                            </th>
+                                                {__('Durée')}{' '}</th>
                                         )}
 
-                                        <th className="py-2.5 px-2 w-24">Unité</th>
-                                        <th className="py-2.5 px-3 w-28 text-right">Prix Unit.</th>
-                                        <th className="py-2.5 px-3 w-32 text-right">Total Ligne</th>
+                                        <th className="py-2.5 px-2 w-24">{__('Unité')}{' '}</th>
+                                        <th className="py-2.5 px-3 w-28 text-right">{__('Prix Unit.')}{' '}</th>
+                                        <th className="py-2.5 px-3 w-32 text-right">{__('Total Ligne')}{' '}</th>
                                         <th className="py-2.5 px-3 w-40 text-center">
-                                            Devis / Justificatifs
-                                        </th>
+                                            {__('Devis / Justificatifs')}{' '}</th>
                                         <th className="py-2.5 px-2 w-10 text-center" />
                                     </tr>
                                 </thead>
@@ -747,14 +722,14 @@ export default function CreateRequisition({
                                                     type="text"
                                                     placeholder={
                                                         natureRequisition === 'Achat'
-                                                            ? "Désignation de l'article…"
-                                                            : 'Description de la prestation…'
+                                                            ? __('Désignation de l\'article…')
+                                                            : __('Description de la prestation…')
                                                     }
                                                     value={ligne.activite}
                                                     onChange={(e) =>
                                                         handleUpdateLigne(
                                                             ligne.id,
-                                                            'activite',
+                                                            "activite",
                                                             e.target.value,
                                                         )
                                                     }
@@ -765,8 +740,7 @@ export default function CreateRequisition({
 
                                             <td className="py-2.5 px-3 text-center">
                                                 <span className="text-[10px] text-gray-400 italic">
-                                                    Assigné au visa MP
-                                                </span>
+                                                    {__('Assigné au visa MP')}{' '}</span>
                                             </td>
 
                                             {natureRequisition === 'Achat' ? (
@@ -778,7 +752,7 @@ export default function CreateRequisition({
                                                         onChange={(e) =>
                                                             handleUpdateLigne(
                                                                 ligne.id,
-                                                                'quantite',
+                                                                "quantite",
                                                                 Math.max(
                                                                     1,
                                                                     parseInt(e.target.value) || 0,
@@ -797,7 +771,7 @@ export default function CreateRequisition({
                                                         onChange={(e) =>
                                                             handleUpdateLigne(
                                                                 ligne.id,
-                                                                'duree',
+                                                                "duree",
                                                                 Math.max(
                                                                     1,
                                                                     parseInt(e.target.value) || 0,
@@ -814,15 +788,15 @@ export default function CreateRequisition({
                                                     type="text"
                                                     placeholder={
                                                         natureRequisition === 'Achat'
-                                                            ? 'Pce, Lot…'
-                                                            : 'Jours, Mois…'
+                                                            ? __('Pce, Lot…')
+                                                            : __('Jours, Mois…')
                                                     }
                                                     value={ligne.unite}
                                                     onChange={(e) =>
                                                         handleUpdateLigne(
                                                             ligne.id,
-                                                            'unite',
-                                                            e.target.value,
+                                                            "unite",
+                                                            e.target.value
                                                         )
                                                     }
                                                     className="w-full border border-outline-variant rounded-md px-1 py-1 text-xs focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition"
@@ -838,7 +812,7 @@ export default function CreateRequisition({
                                                     onChange={(e) =>
                                                         handleUpdateLigne(
                                                             ligne.id,
-                                                            'frais_unitaire',
+                                                            "frais_unitaire",
                                                             parseFloat(e.target.value) || 0,
                                                         )
                                                     }
@@ -847,7 +821,7 @@ export default function CreateRequisition({
                                             </td>
 
                                             <td className="py-2.5 px-3 text-right font-bold text-on-surface whitespace-nowrap">
-                                                {ligne.total_ligne.toLocaleString('fr-FR', {
+                                                {ligne.total_ligne.toLocaleString(__('fr-FR'), {
                                                     minimumFractionDigits: 2,
                                                 })}{' '}
                                                 {devise}
@@ -886,8 +860,7 @@ export default function CreateRequisition({
                                                         className="text-[10px] text-primary font-semibold hover:underline inline-flex items-center gap-0.5"
                                                     >
                                                         <Plus className="w-3 h-3" />
-                                                        Joindre devis
-                                                    </button>
+                                                        {__('Joindre devis')}{' '}</button>
                                                 </div>
                                             </td>
 
@@ -912,16 +885,16 @@ export default function CreateRequisition({
                     <div className="bg-sidebar text-white rounded-lg p-5 shadow-card flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div>
                             <span className="text-[10px] text-[#B2BED6] uppercase tracking-wider font-bold block mb-1.5">
-                                Montant Total de la Réquisition ({targetMonth})
+                                {__('Montant Total de la Réquisition (')}{' '}{targetMonth})
                             </span>
                             <span className="text-3xl font-black">
-                                {montantTotal.toLocaleString('fr-FR', {
+                                {montantTotal.toLocaleString("fr-FR", {
                                     minimumFractionDigits: 2,
                                 })}{' '}
                                 {devise}
                             </span>
                             <p className="text-xs italic text-gray-300 mt-1.5 max-w-2xl">
-                                <strong className="not-italic">En lettres :</strong>{' '}
+                                <strong className="not-italic">{__('En lettres :')}{' '}</strong>{' '}
                                 {montantEnLettres}
                             </p>
                         </div>
@@ -932,7 +905,7 @@ export default function CreateRequisition({
                             className="inline-flex items-center gap-2 bg-tertiary hover:bg-tertiary-dark disabled:opacity-50 text-white py-3 px-6 rounded-md font-bold text-xs uppercase tracking-wider shadow-md hover:shadow-lg transition-all active:scale-[0.98] self-end md:self-auto"
                         >
                             <Send className="w-4 h-4" />
-                            {isSubmitting ? 'Transmission…' : 'Soumettre la Demande'}
+                            {isSubmitting ? __('Transmission…') : __('Soumettre la Demande')}
                         </button>
                     </div>
                 </form>
@@ -943,8 +916,7 @@ export default function CreateRequisition({
                             <div className="flex items-center justify-between border-b border-outline-soft pb-2.5">
                                 <h3 className="text-xs font-bold text-on-surface uppercase flex items-center gap-2">
                                     <FileText className="w-3.5 h-3.5 text-primary" />
-                                    Joindre Facture Proforma / Devis
-                                </h3>
+                                    {__('Joindre Facture Proforma / Devis')}{' '}</h3>
                                 <button
                                     onClick={() => setActiveLigneId(null)}
                                     className="text-gray-400 hover:text-gray-600 p-1 rounded hover:bg-gray-100 transition"
@@ -957,8 +929,7 @@ export default function CreateRequisition({
                             <div className="space-y-2.5 text-xs">
                                 <div>
                                     <label className="block font-bold text-gray-700 mb-1">
-                                        Description
-                                    </label>
+                                        {__('Description')}{' '}</label>
                                     <input
                                         type="text"
                                         placeholder="ex : Proforma Fournisseur ABC"
@@ -971,8 +942,7 @@ export default function CreateRequisition({
                                 <div className="grid grid-cols-2 gap-2">
                                     <div>
                                         <label className="block font-bold text-gray-700 mb-1">
-                                            Date
-                                        </label>
+                                            {__('Date')}{' '}</label>
                                         <input
                                             type="date"
                                             value={justifDate}
@@ -982,8 +952,7 @@ export default function CreateRequisition({
                                     </div>
                                     <div>
                                         <label className="block font-bold text-gray-700 mb-1">
-                                            Montant estimé
-                                        </label>
+                                            {__('Montant estimé')}{' '}</label>
                                         <input
                                             type="number"
                                             placeholder="0.00"
@@ -995,8 +964,7 @@ export default function CreateRequisition({
                                 </div>
                                 <div>
                                     <label className="block font-bold text-gray-700 mb-1">
-                                        Fichier (PDF, Image)
-                                    </label>
+                                        {__('Fichier (PDF, Image)')}{' '}</label>
                                     <input
                                         type="file"
                                         onChange={(e) =>
@@ -1013,15 +981,13 @@ export default function CreateRequisition({
                                     onClick={() => setActiveLigneId(null)}
                                     className="px-3 py-2 border border-outline-variant rounded-md text-xs text-gray-600 hover:bg-gray-50 transition"
                                 >
-                                    Annuler
-                                </button>
+                                    {__('Annuler')}{' '}</button>
                                 <button
                                     type="button"
                                     onClick={() => handleAttachJustificatif(activeLigneId)}
                                     className="px-3 py-2 bg-primary text-white rounded-md text-xs font-semibold hover:bg-primary-light transition"
                                 >
-                                    Attacher
-                                </button>
+                                    {__('Attacher')}{' '}</button>
                             </div>
                         </div>
                     </div>

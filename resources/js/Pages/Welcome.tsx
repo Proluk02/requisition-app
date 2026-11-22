@@ -2,8 +2,10 @@ import { useEffect } from 'react';
 import { PageProps } from '@/types';
 import { Head, router } from '@inertiajs/react';
 import { Loader2, ShieldCheck } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 export default function Welcome({ auth }: PageProps) {
+    const { __ } = useTranslation();
     // Redirection automatique dès le chargement de la page
     useEffect(() => {
         // On définit la destination (Dashboard si connecté, sinon Login)
@@ -19,7 +21,7 @@ export default function Welcome({ auth }: PageProps) {
 
     return (
         <>
-            <Head title="Bon Pasteur Kolwezi — Portail Sécurisé" />
+            <Head title={__('Bon Pasteur Kolwezi — Portail Sécurisé')} />
 
             {/* Conteneur principal avec image de fond */}
             <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#0B192C]">
@@ -42,7 +44,7 @@ export default function Welcome({ auth }: PageProps) {
                         <div className="mx-auto flex h-32 w-32 items-center justify-center rounded-full border-4 border-white/90 bg-white/95 p-4 shadow-2xl backdrop-blur-sm">
                             <img
                                 src="/assets/images/logo.png"
-                                alt="Logo Bon Pasteur Kolwezi"
+                                alt={__('Logo Bon Pasteur Kolwezi')}
                                 className="h-full w-full object-contain"
                             />
                         </div>
@@ -50,30 +52,26 @@ export default function Welcome({ auth }: PageProps) {
 
                     {/* Titres officiels */}
                     <h1 className="mb-2 text-3xl font-black uppercase tracking-widest text-white drop-shadow-lg">
-                        Bon Pasteur Kolwezi
-                    </h1>
+                        {__('Bon Pasteur Kolwezi')}{' '}</h1>
                     <h2 className="mb-8 text-sm font-bold tracking-[0.3em] text-[#F58F20] drop-shadow-md">
-                        SYSTÈME CENTRALISÉ DE GESTION DES REQUISITIONS
-                    </h2>
+                        {__('SYSTÈME CENTRALISÉ DE GESTION DES REQUISITIONS')}{' '}</h2>
 
                     {/* Zone de chargement et de sécurité */}
                     <div className="mx-auto flex w-fit items-center gap-3 rounded-full border border-white/20 bg-white/10 py-2.5 pl-4 pr-5 shadow-lg backdrop-blur-md">
                         <Loader2 className="h-5 w-5 animate-spin text-[#F58F20]" />
                         <span className="text-sm font-semibold text-white">
-                            Connexion au portail sécurisé...
-                        </span>
+                            {__('Connexion au portail sécurisé...')}{' '}</span>
                     </div>
 
                     <div className="mt-8 flex items-center justify-center gap-1.5 text-[11px] font-medium text-white/70">
                         <ShieldCheck className="h-4 w-4 text-[#F58F20]" />
-                        <span>Environnement crypté et protégé</span>
+                        <span>{__('Environnement crypté et protégé')}{' '}</span>
                     </div>
                 </main>
 
                 {/* Pied de page absolu */}
                 <footer className="absolute bottom-6 z-10 text-center text-[10px] font-bold uppercase tracking-widest text-white/60">
-                    © {new Date().getFullYear()} Bon Pasteur Asbl. Tous droits réservés.
-                </footer>
+                    © {new Date().getFullYear()} {__('Bon Pasteur Asbl. Tous droits réservés.')}{' '}</footer>
             </div>
         </>
     );

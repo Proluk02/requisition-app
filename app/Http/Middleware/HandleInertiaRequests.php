@@ -48,9 +48,14 @@ class HandleInertiaRequests extends Middleware
                 ->all();
         }
 
-        // Langue de session ou de cookie ou par défaut 'fr'
         $locale = $request->session()->get('locale', $request->cookie('locale', 'fr'));
+        $locale = in_array($locale, ['fr', 'en'], true) ? $locale : 'fr';
         app()->setLocale($locale);
+
+        $translationPath = lang_path("{$locale}.json");
+        $translations = is_file($translationPath)
+            ? json_decode(file_get_contents($translationPath), true, 512, JSON_THROW_ON_ERROR)
+            : [];
 
         return [
             ...parent::share($request),
@@ -59,6 +64,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'notifications' => $userNotifications,
             'locale' => $locale,
+            'translations' => $translations,
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),

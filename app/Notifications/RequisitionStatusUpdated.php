@@ -17,7 +17,9 @@ class RequisitionStatusUpdated extends Notification
         public string $action,
         public string $etape,
         public ?string $commentaire = null
-    ) {}
+    ) {
+        $this->locale = app()->getLocale();
+    }
 
     public function via(object $notifiable): array
     {
@@ -29,20 +31,33 @@ class RequisitionStatusUpdated extends Notification
         $initiateur = $this->requisition->user;
 
         $mail = (new MailMessage)
-            ->subject("Mise à jour Réquisition {$this->requisition->numero_requisition} - {$this->action}")
-            ->greeting("Bonjour {$notifiable->name},")
-            ->line("La réquisition **{$this->requisition->numero_requisition}** (Nature : **{$this->requisition->nature_requisition}**, Projet : **{$this->requisition->projet}**) initiée par **" . ($initiateur->name ?? 'Inconnu') . "** a été **{$this->action}** à l'étape : **{$this->etape}**.")
-            ->line("Montant : **" . number_format($this->requisition->montant_total, 2, ',', ' ') . " {$this->requisition->devise}**");
+            ->subject(__('Mise à jour Réquisition :numero - :action', [
+                'numero' => $this->requisition->numero_requisition,
+                'action' => $this->action,
+            ]))
+            ->greeting(__('Bonjour :name,', ['name' => $notifiable->name]))
+            ->line(__("La réquisition :numero (Nature : :nature, Projet : :projet) initiée par :initiateur a été :action à l'étape :etape.", [
+                'numero' => $this->requisition->numero_requisition,
+                'nature' => $this->requisition->nature_requisition,
+                'projet' => $this->requisition->projet,
+                'initiateur' => $initiateur->name ?? 'Inconnu',
+                'action' => $this->action,
+                'etape' => $this->etape,
+            ]))
+            ->line(__('Montant : :montant :devise', [
+                'montant' => number_format($this->requisition->montant_total, 2, ',', ' '),
+                'devise' => $this->requisition->devise,
+            ]));
 
         if (! empty($this->requisition->target_month)) {
-            $mail->line("Mois concerné : **{$this->requisition->target_month}**");
+            $mail->line(__('Mois concerné : :month', ['month' => $this->requisition->target_month]));
         }
 
         if (! empty($this->commentaire)) {
-            $mail->line("Commentaire / Motif : {$this->commentaire}");
+            $mail->line(__('Commentaire / Motif : :commentaire', ['commentaire' => $this->commentaire]));
         }
 
-        $mail->action('Consulter la réquisition', route('dashboard'));
+        $mail->action(__('Consulter la réquisition'), route('dashboard'));
 
         if (
             $notifiable instanceof User &&

@@ -11,6 +11,7 @@ import {
     HeartHandshake,
     UserCheck,
 } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 interface OptionItem {
     id: string;
@@ -32,6 +33,7 @@ export default function UsersCreate({
     sites = [],
     roles = [],
 }: Props) {
+    const { __ } = useTranslation();
     const getRoleName = (r: RoleItem): string => {
         if (typeof r === 'string') return r;
         return r?.name ?? '';
@@ -117,33 +119,32 @@ export default function UsersCreate({
 
     return (
         <AppLayout>
-            <Head title="Nouvel Utilisateur" />
+            <Head title={__('Nouvel Utilisateur')} />
 
             <div className="max-w-3xl mx-auto space-y-5">
                 <header className="flex items-center justify-between border-b border-slate-200 pb-4">
                     <div>
                         <nav className="text-[11px] font-medium text-slate-500 mb-1 flex items-center gap-1.5">
                             <Users className="w-3.5 h-3.5 text-primary" />
-                            <span>Administration</span>
+                            <span>{__('Administration')}{' '}</span>
                             <span>/</span>
-                            <span className="text-slate-900 font-semibold">Utilisateurs</span>
+                            <span className="text-slate-900 font-semibold">{__('Utilisateurs')}{' '}</span>
                         </nav>
-                        <h1>Création d&apos;un Compte &amp; Affectations</h1>
+                        <h1>{__('Création d\'un Compte & Affectations')}{' '}</h1>
                     </div>
-                    <Link href={route('admin.users.index')} className="erp-btn-secondary">
-                        Retour
-                    </Link>
+                    <Link href={route("admin.users.index")} className="erp-btn-secondary">
+                        {__('Retour')}{' '}</Link>
                 </header>
 
                 <form onSubmit={handleSubmit} className="erp-card p-6 space-y-5 text-xs">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label className="erp-label">Prénom *</label>
+                            <label className="erp-label">{__('Prénom *')}{' '}</label>
                             <input
                                 type="text"
                                 autoComplete="given-name"
                                 value={form.data.first_name}
-                                onChange={(e) => form.setData('first_name', e.target.value)}
+                                onChange={(e) => form.setData("first_name", e.target.value)}
                                 className="erp-input"
                                 required
                             />
@@ -151,12 +152,12 @@ export default function UsersCreate({
                         </div>
 
                         <div>
-                            <label className="erp-label">Nom *</label>
+                            <label className="erp-label">{__('Nom *')}{' '}</label>
                             <input
                                 type="text"
                                 autoComplete="family-name"
                                 value={form.data.last_name}
-                                onChange={(e) => form.setData('last_name', e.target.value)}
+                                onChange={(e) => form.setData("last_name", e.target.value)}
                                 className="erp-input"
                                 required
                             />
@@ -164,13 +165,13 @@ export default function UsersCreate({
                         </div>
 
                         <div>
-                            <label className="erp-label">Nom affiché *</label>
+                            <label className="erp-label">{__('Nom affiché *')}{' '}</label>
                             <input
                                 type="text"
-                                placeholder="Nom visible dans l’application"
+                                placeholder={__('Nom visible dans l’application')}
                                 autoComplete="name"
                                 value={form.data.name}
-                                onChange={(e) => form.setData('name', e.target.value)}
+                                onChange={(e) => form.setData("name", e.target.value)}
                                 className="erp-input"
                                 required
                             />
@@ -178,12 +179,12 @@ export default function UsersCreate({
                         </div>
 
                         <div>
-                            <label className="erp-label">Adresse Email Institutionnelle *</label>
+                            <label className="erp-label">{__('Adresse Email Institutionnelle *')}{' '}</label>
                             <input
                                 type="email"
-                                placeholder="nom@bonpasteurkolwezi.org"
+                                placeholder={__('nom@bonpasteurkolwezi.org')}
                                 value={form.data.email}
-                                onChange={(e) => form.setData('email', e.target.value)}
+                                onChange={(e) => form.setData("email", e.target.value)}
                                 className="erp-input"
                                 required
                             />
@@ -193,14 +194,14 @@ export default function UsersCreate({
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div>
-                            <label className="erp-label">Mot de Passe Initial *</label>
+                            <label className="erp-label">{__('Mot de Passe Initial *')}{' '}</label>
                             <div className="relative">
                                 <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                                 <input
                                     type="password"
-                                    placeholder="Minimum 8 caractères"
+                                    placeholder={__('Minimum 8 caractères')}
                                     value={form.data.password}
-                                    onChange={(e) => form.setData('password', e.target.value)}
+                                    onChange={(e) => form.setData("password", e.target.value)}
                                     className="erp-input pl-8"
                                     required
                                 />
@@ -209,7 +210,7 @@ export default function UsersCreate({
                         </div>
 
                         <div>
-                            <label className="erp-label">PIN par défaut *</label>
+                            <label className="erp-label">{__('PIN par défaut *')}{' '}</label>
                             <div className="relative">
                                 <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                                 <input
@@ -223,12 +224,12 @@ export default function UsersCreate({
                                     required
                                 />
                             </div>
-                            <p className="text-[10px] text-slate-500 mt-1">PIN initial : 1234 (4 à 6 chiffres).</p>
+                            <p className="text-[10px] text-slate-500 mt-1">{__('PIN initial : 1234 (4 à 6 chiffres).')}{' '}</p>
                             {form.errors.pin && <p className="text-[10.5px] text-red-600 mt-1">{form.errors.pin}</p>}
                         </div>
 
                         <div>
-                            <label className="erp-label">Rôle Système *</label>
+                            <label className="erp-label">{__('Rôle Système *')}{' '}</label>
                             <select
                                 value={form.data.role}
                                 onChange={(e) => handleRoleChange(e.target.value)}
@@ -254,53 +255,50 @@ export default function UsersCreate({
                             <div className="flex items-center gap-2">
                                 <UserCheck className="w-4 h-4 text-primary" />
                                 <span className="font-semibold text-slate-900 text-xs">
-                                    Niveau dans le poste d&apos;approbation (Délégation de signature)
-                                </span>
+                                    {__('Niveau dans le poste d\'approbation (Délégation de signature)')}{' '}</span>
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <label
                                     className={`p-3 rounded border cursor-pointer transition-colors flex items-start gap-2.5 ${
                                         form.data.position_rank === 'titulaire'
-                                            ? 'bg-white border-primary ring-1 ring-primary/20'
-                                            : 'bg-white/60 border-slate-200 hover:bg-white'
+                                            ? "bg-white border-primary ring-1 ring-primary/20"
+                                            : "bg-white/60 border-slate-200 hover:bg-white"
                                     }`}
                                 >
                                     <input
                                         type="radio"
                                         name="position_rank"
                                         value="titulaire"
-                                        checked={form.data.position_rank === 'titulaire'}
-                                        onChange={() => form.setData('position_rank', 'titulaire')}
+                                        checked={form.data.position_rank === "titulaire"}
+                                        onChange={() => form.setData("position_rank", "titulaire")}
                                         className="mt-0.5 text-primary"
                                     />
                                     <div>
-                                        <span className="font-semibold text-slate-900 block">Titulaire</span>
+                                        <span className="font-semibold text-slate-900 block">{__('Titulaire')}{' '}</span>
                                         <span className="text-[11px] text-slate-500 leading-snug block mt-0.5">
-                                            Reçoit les réquisitions par défaut et peut déléguer sa signature à un adjoint en cas d&apos;absence.
-                                        </span>
+                                            {__('Reçoit les réquisitions par défaut et peut déléguer sa signature à un adjoint en cas d\'absence.')}{' '}</span>
                                     </div>
                                 </label>
 
                                 <label
                                     className={`p-3 rounded border cursor-pointer transition-colors flex items-start gap-2.5 ${
                                         form.data.position_rank === 'adjoint'
-                                            ? 'bg-white border-primary ring-1 ring-primary/20'
-                                            : 'bg-white/60 border-slate-200 hover:bg-white'
+                                            ? "bg-white border-primary ring-1 ring-primary/20"
+                                            : "bg-white/60 border-slate-200 hover:bg-white"
                                     }`}
                                 >
                                     <input
                                         type="radio"
                                         name="position_rank"
                                         value="adjoint"
-                                        checked={form.data.position_rank === 'adjoint'}
-                                        onChange={() => form.setData('position_rank', 'adjoint')}
+                                        checked={form.data.position_rank === "adjoint"}
+                                        onChange={() => form.setData("position_rank", "adjoint")}
                                         className="mt-0.5 text-primary"
                                     />
                                     <div>
-                                        <span className="font-semibold text-slate-900 block">Adjoint / Assistant</span>
+                                        <span className="font-semibold text-slate-900 block">{__('Adjoint / Assistant')}{' '}</span>
                                         <span className="text-[11px] text-slate-500 leading-snug block mt-0.5">
-                                            N&apos;approuve les réquisitions que lorsque le Titulaire lui a activé une délégation de signature.
-                                        </span>
+                                            {__('N\'approuve les réquisitions que lorsque le Titulaire lui a activé une délégation de signature.')}{' '}</span>
                                     </div>
                                 </label>
                             </div>
@@ -315,28 +313,25 @@ export default function UsersCreate({
                                     <MapPin className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                                     <div>
                                         <h3 className="font-semibold text-slate-900 text-xs">
-                                            Affectation exclusive à un Site Opérationnel
-                                        </h3>
+                                            {__('Affectation exclusive à un Site Opérationnel')}{' '}</h3>
                                         <p className="text-[11px] text-slate-600 leading-relaxed mt-0.5">
-                                            Un coordinateur est rattaché uniquement à un site et accède aux projets associés.
-                                        </p>
+                                            {__('Un coordinateur est rattaché uniquement à un site et accède aux projets associés.')}{' '}</p>
                                     </div>
                                 </div>
 
                                 <div>
-                                    <label className="erp-label">Site Opérationnel géré par le Coordinateur *</label>
+                                    <label className="erp-label">{__('Site Opérationnel géré par le Coordinateur *')}{' '}</label>
                                     {sites.length === 0 ? (
                                         <div className="p-2.5 bg-red-50 border border-red-200 rounded text-[11px] text-red-700 font-medium">
-                                            Aucun site opérationnel enregistré.
-                                        </div>
+                                            {__('Aucun site opérationnel enregistré.')}{' '}</div>
                                     ) : (
                                         <select
                                             value={form.data.site_id}
-                                            onChange={(e) => form.setData('site_id', e.target.value)}
+                                            onChange={(e) => form.setData("site_id", e.target.value)}
                                             className="erp-input font-medium"
                                             required
                                         >
-                                            <option value="">— Sélectionner un site —</option>
+                                            <option value="">{__('— Sélectionner un site —')}{' '}</option>
                                             {sites.map((s) => (
                                                 <option key={s.id} value={s.id}>{s.name}</option>
                                             ))}
@@ -351,24 +346,22 @@ export default function UsersCreate({
                                     <HeartHandshake className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                                     <div>
                                         <h3 className="font-semibold text-slate-900 text-xs">
-                                            Affectation DSO (Assistant Social — Multi-projets)
-                                        </h3>
+                                            {__('Affectation DSO (Assistant Social — Multi-projets)')}{' '}</h3>
                                         <p className="text-[11px] text-slate-600 leading-relaxed mt-0.5">
-                                            Affecté à un projet principal, avec possibilité de soumettre des réquisitions sur d&apos;autres projets sociaux autorisés.
-                                        </p>
+                                            {__('Affecté à un projet principal, avec possibilité de soumettre des réquisitions sur d\'autres projets sociaux autorisés.')}{' '}</p>
                                     </div>
                                 </div>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
-                                        <label className="erp-label">Projet Principal d&apos;Affectation *</label>
+                                        <label className="erp-label">{__('Projet Principal d\'Affectation *')}{' '}</label>
                                         <select
                                             value={form.data.project_id}
                                             onChange={(e) => handlePrimaryDsoProjectChange(e.target.value)}
                                             className="erp-input font-medium"
                                             required
                                         >
-                                            <option value="">— Sélectionner le projet principal —</option>
+                                            <option value="">{__('— Sélectionner le projet principal —')}{' '}</option>
                                             {projects.map((p) => (
                                                 <option key={p.id} value={p.id}>{p.name}</option>
                                             ))}
@@ -377,13 +370,13 @@ export default function UsersCreate({
                                     </div>
 
                                     <div>
-                                        <label className="erp-label">Site de Rattachement (Optionnel)</label>
+                                        <label className="erp-label">{__('Site de Rattachement (Optionnel)')}{' '}</label>
                                         <select
                                             value={form.data.site_id}
-                                            onChange={(e) => form.setData('site_id', e.target.value)}
+                                            onChange={(e) => form.setData("site_id", e.target.value)}
                                             className="erp-input"
                                         >
-                                            <option value="">Aucun site spécifique</option>
+                                            <option value="">{__('Aucun site spécifique')}{' '}</option>
                                             {sites.map((s) => (
                                                 <option key={s.id} value={s.id}>{s.name}</option>
                                             ))}
@@ -392,7 +385,7 @@ export default function UsersCreate({
                                 </div>
 
                                 <div>
-                                    <label className="erp-label">Projets autorisés pour ses réquisitions sociales</label>
+                                    <label className="erp-label">{__('Projets autorisés pour ses réquisitions sociales')}{' '}</label>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                         {projects.map((proj) => {
                                             const isPrimary = proj.id === form.data.project_id;
@@ -401,7 +394,7 @@ export default function UsersCreate({
                                                 <label
                                                     key={proj.id}
                                                     className={`flex items-center justify-between p-2 rounded border cursor-pointer transition-colors ${
-                                                        checked ? 'bg-white border-primary text-primary font-medium' : 'bg-white/60 border-slate-200 text-slate-700'
+                                                        checked ? "bg-white border-primary text-primary font-medium" : "bg-white/60 border-slate-200 text-slate-700"
                                                     }`}
                                                 >
                                                     <span className="flex items-center gap-2 truncate">
@@ -416,8 +409,7 @@ export default function UsersCreate({
                                                     </span>
                                                     {isPrimary && (
                                                         <span className="text-[9.5px] bg-primary-soft text-primary px-1.5 py-0.5 rounded font-medium">
-                                                            Principal
-                                                        </span>
+                                                            {__('Principal')}{' '}</span>
                                                     )}
                                                 </label>
                                             );
@@ -431,23 +423,21 @@ export default function UsersCreate({
                                     <FolderKanban className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                                     <div>
                                         <h3 className="font-semibold text-slate-900 text-xs">
-                                            Affectation à un Projet Institutionnel
-                                        </h3>
+                                            {__('Affectation à un Projet Institutionnel')}{' '}</h3>
                                         <p className="text-[11px] text-slate-600 leading-relaxed mt-0.5">
-                                            Le Manager de Projet (Titulaire ou Adjoint) supervise les réquisitions de son projet.
-                                        </p>
+                                            {__('Le Manager de Projet (Titulaire ou Adjoint) supervise les réquisitions de son projet.')}{' '}</p>
                                     </div>
                                 </div>
 
                                 <div>
-                                    <label className="erp-label">Projet de Rattachement *</label>
+                                    <label className="erp-label">{__('Projet de Rattachement *')}{' '}</label>
                                     <select
                                         value={form.data.project_id}
-                                        onChange={(e) => form.setData('project_id', e.target.value)}
+                                        onChange={(e) => form.setData("project_id", e.target.value)}
                                         className="erp-input font-medium"
                                         required
                                     >
-                                        <option value="">— Sélectionner un projet —</option>
+                                        <option value="">{__('— Sélectionner un projet —')}{' '}</option>
                                         {projects.map((p) => (
                                             <option key={p.id} value={p.id}>{p.name}</option>
                                         ))}
@@ -458,13 +448,13 @@ export default function UsersCreate({
                         ) : (
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
-                                    <label className="erp-label">Projet de Rattachement</label>
+                                    <label className="erp-label">{__('Projet de Rattachement')}{' '}</label>
                                     <select
                                         value={form.data.project_id}
-                                        onChange={(e) => form.setData('project_id', e.target.value)}
+                                        onChange={(e) => form.setData("project_id", e.target.value)}
                                         className="erp-input"
                                     >
-                                        <option value="">Aucun projet spécifique</option>
+                                        <option value="">{__('Aucun projet spécifique')}{' '}</option>
                                         {projects.map((p) => (
                                             <option key={p.id} value={p.id}>{p.name}</option>
                                         ))}
@@ -472,13 +462,13 @@ export default function UsersCreate({
                                 </div>
 
                                 <div>
-                                    <label className="erp-label">Site Opérationnel</label>
+                                    <label className="erp-label">{__('Site Opérationnel')}{' '}</label>
                                     <select
                                         value={form.data.site_id}
-                                        onChange={(e) => form.setData('site_id', e.target.value)}
+                                        onChange={(e) => form.setData("site_id", e.target.value)}
                                         className="erp-input"
                                     >
-                                        <option value="">Aucun site spécifique</option>
+                                        <option value="">{__('Aucun site spécifique')}{' '}</option>
                                         {sites.map((s) => (
                                             <option key={s.id} value={s.id}>{s.name}</option>
                                         ))}
@@ -488,7 +478,7 @@ export default function UsersCreate({
                         )}
                     </div>
 
-                    {form.data.role === 'admin_manager' && (
+                    {form.data.role === __('admin_manager') && (
                         <div className="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded space-y-1.5">
                             <label className="flex items-center gap-2 cursor-pointer">
                                 <input
@@ -499,19 +489,17 @@ export default function UsersCreate({
                                 />
                                 <span className="font-semibold text-emerald-950 text-xs flex items-center gap-1.5">
                                     <ShieldCheck className="w-4 h-4 text-emerald-700" />
-                                    Habiliter comme Intérimaire permanent de la Direction Générale (P.O.)
-                                </span>
+                                    {__('Habiliter comme Intérimaire permanent de la Direction Générale (P.O.)')}{' '}</span>
                             </label>
                         </div>
                     )}
 
                     <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
-                        <Link href={route('admin.users.index')} className="erp-btn-secondary">
-                            Annuler
-                        </Link>
+                        <Link href={route("admin.users.index")} className="erp-btn-secondary">
+                            {__('Annuler')}{' '}</Link>
                         <button type="submit" disabled={form.processing} className="erp-btn-primary">
                             <UserPlus className="w-4 h-4" />
-                            <span>Créer l&apos;Utilisateur</span>
+                            <span>{__('Créer l\'Utilisateur')}{' '}</span>
                         </button>
                     </div>
                 </form>

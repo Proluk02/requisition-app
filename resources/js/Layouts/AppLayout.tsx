@@ -28,6 +28,8 @@ import {
     Check,
     CheckCheck,
     AlertTriangle,
+    AlertCircle,
+    CheckCircle2,
     Coins,
     UserCheck,
     ShoppingCart,
@@ -47,8 +49,11 @@ interface AppLayoutProps extends PropsWithChildren {
 }
 
 export default function AppLayout({ header, children }: AppLayoutProps) {
-    const { auth, notifications: sharedNotifications } = usePage<
-        PageProps & { notifications?: NotificationItem[] }
+    const { auth, notifications: sharedNotifications, flash } = usePage<
+        PageProps & {
+            notifications?: NotificationItem[];
+            flash?: { success?: string; error?: string };
+        }
     >().props;
     const { __, locale, switchLocale } = useTranslation();
 
@@ -79,7 +84,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
     const canAccessDirector = isDirector || isDirectorInterim;
 
     const projetAffecte =
-        user.project?.name || (user.site ? `Site ${user.site.name}` : '');
+        user.project?.name || (user.site ? `${__('Site')} ${user.site.name}` : '');
 
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [showNotifications, setShowNotifications] = useState(false);
@@ -91,6 +96,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
         (sharedNotifications ?? []).filter((n) => !n.lu)
     );
     const [liveToast, setLiveToast] = useState<NotificationItem | null>(null);
+    const [flashToast, setFlashToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
     const [notifSearch, setNotifSearch] = useState('');
     const [notifTab, setNotifTab] = useState<'all' | 'urgent'>('all');
 
@@ -98,22 +104,54 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
     const profileRef = useRef<HTMLDivElement>(null);
     const seenIdsRef = useRef<Set<string>>(new Set((sharedNotifications ?? []).map((n) => n.id)));
     const isInitializedRef = useRef(false);
+    const lastFlashRef = useRef<string | null>(null);
 
     useEffect(() => {
         const unread = (sharedNotifications ?? []).filter((n) => !n.lu);
+        const newNotification = isInitializedRef.current
+            ? unread.find((n) => !seenIdsRef.current.has(n.id))
+            : null;
+        if (newNotification) setLiveToast(newNotification);
         setNotifications(unread);
         unread.forEach((n) => seenIdsRef.current.add(n.id));
         isInitializedRef.current = true;
     }, [sharedNotifications]);
 
-    // Polling dynamique silencieux toutes les 12 secondes (sans recharger la page)
+    useEffect(() => {
+        const message = flash?.success || flash?.error;
+        if (!message) {
+            lastFlashRef.current = null;
+            return;
+        }
+
+        const type = flash?.success ? 'success' : 'error';
+        const key = `${type}:${message}`;
+        if (lastFlashRef.current === key) return;
+
+        lastFlashRef.current = key;
+        setFlashToast({ type, message });
+    }, [flash?.success, flash?.error]);
+
+    useEffect(() => {
+        if (!flashToast) return;
+        const timer = window.setTimeout(() => setFlashToast(null), 5000);
+        return () => window.clearTimeout(timer);
+    }, [flashToast]);
+
+    // Poll unread notifications without reloading the current page.
     useEffect(() => {
         let active = true;
+        let isFetching = false;
 
         const fetchUnread = async () => {
-            if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+            if (
+                isFetching
+                || (typeof document !== 'undefined' && document.visibilityState !== 'visible')
+            ) {
                 return;
             }
+
+            isFetching = true;
             try {
                 const res = await fetch(route('notifications.unread'), {
                     headers: {
@@ -121,7 +159,8 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                         'X-Requested-With': 'XMLHttpRequest',
                     },
                 });
-                if (!res.ok || !active) return;
+                if (!res.ok) throw new Error(`Notification polling failed (${res.status})`);
+                if (!active) return;
 
                 const data = await res.json();
                 const incoming: NotificationItem[] = Array.isArray(data.notifications) ? data.notifications : [];
@@ -136,14 +175,15 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                 incoming.forEach((item) => seenIdsRef.current.add(item.id));
                 isInitializedRef.current = true;
                 setNotifications(incoming);
-            } catch {
-                // Ignore les erreurs réseau passagères
+            } catch (error) {
+                if (active) console.error('Unable to refresh notifications.', error);
+            } finally {
+                isFetching = false;
             }
         };
 
-        const intervalId = window.setInterval(() => {
-            void fetchUnread();
-        }, 12000);
+        void fetchUnread();
+        const intervalId = window.setInterval(() => void fetchUnread(), 5000);
 
         const handleFocusOrVisibility = () => {
             if (document.visibilityState === 'visible') {
@@ -285,7 +325,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                             type="button"
                             onClick={() => setMobileMenuOpen(false)}
                             className="lg:hidden text-slate-400 hover:text-white"
-                            aria-label="Fermer le menu"
+                            aria-label={__('Fermer le menu')}
                         >
                             <X className="w-5 h-5" />
                         </button>
@@ -311,7 +351,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     )}
                                     {isDirectorInterim && (
                                         <span className="inline-block px-1.5 py-0.5 bg-emerald-600 text-white rounded text-[9px] font-medium uppercase">
-                                            Intérim DG
+                                            {__('Intérim DG')}
                                         </span>
                                     )}
                                 </div>
@@ -343,7 +383,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     }`}
                                 >
                                     {isPurchaser ? <ShoppingCart className="w-4 h-4 text-amber-400" /> : <LayoutDashboard className="w-4 h-4" />}
-                                    <span>{isPurchaser ? 'Achats & Payment Requests' : __('Dashboard')}</span>
+                                    <span>{isPurchaser ? __('Achats & Payment Requests') : __('Dashboard')}</span>
                                 </Link>
                             </div>
                         )}
@@ -359,7 +399,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     }`}
                                 >
                                     <FileCheck2 className="w-4 h-4 text-amber-400" />
-                                    <span>Suivi Payment Requests</span>
+                                    <span>{__('Suivi Payment Requests')}</span>
                                 </Link>
                             </div>
                         )}
@@ -368,7 +408,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                             <div className="space-y-1">
                                 <div className="flex items-center justify-between px-3 mb-1">
                                     <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
-                                        Direction Générale
+                                        {__('Direction Générale')}
                                     </span>
                                     {isDirectorInterim && (
                                         <span className="text-[9px] font-semibold uppercase bg-emerald-500/20 text-emerald-300 px-1.5 rounded border border-emerald-500/30">
@@ -386,7 +426,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     }`}
                                 >
                                     <FileCheck2 className="w-4 h-4 text-emerald-400" />
-                                    <span>Approbations Finales</span>
+                                    <span>{__('Approbations Finales')}</span>
                                 </Link>
 
                                 <Link
@@ -398,7 +438,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     }`}
                                 >
                                     <FolderKanban className="w-4 h-4 text-blue-300" />
-                                    <span>Synthèse des Projets</span>
+                                    <span>{__('Synthèse des Projets')}</span>
                                 </Link>
 
                                 <Link
@@ -410,7 +450,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     }`}
                                 >
                                     <AlertOctagon className="w-4 h-4 text-red-400" />
-                                    <span>Dérogations Urgentes</span>
+                                    <span>{__('Dérogations Urgentes')}</span>
                                 </Link>
                             </div>
                         )}
@@ -474,7 +514,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                         {isFinance && (
                             <div className="space-y-1">
                                 <span className="px-3 text-[10px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">
-                                    Direction Financière
+                                    {__('Direction Financière')}
                                 </span>
 
                                 <Link
@@ -486,7 +526,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     }`}
                                 >
                                     <ShieldCheck className="w-4 h-4 text-blue-300" />
-                                    <span>Contrôle &amp; Visas Réquisitions</span>
+                                    <span>{__('Contrôle & Visas Réquisitions')}</span>
                                 </Link>
 
                                 <Link
@@ -498,7 +538,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     }`}
                                 >
                                     <PieChart className="w-4 h-4 text-emerald-400" />
-                                    <span>Budgets &amp; Donateurs</span>
+                                    <span>{__('Budgets & Donateurs')}</span>
                                 </Link>
 
                                 <Link
@@ -510,7 +550,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     }`}
                                 >
                                     <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
-                                    <span>Importer lignes budgétaires</span>
+                                    <span>{__('Importer lignes budgétaires')}</span>
                                 </Link>
 
                                 <Link
@@ -522,7 +562,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     }`}
                                 >
                                     <Coins className="w-4 h-4 text-emerald-400" />
-                                    <span>Taux de Change Journaliers</span>
+                                    <span>{__('Taux de Change Journaliers')}</span>
                                 </Link>
 
                                 <Link
@@ -534,7 +574,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     }`}
                                 >
                                     <Building2 className="w-4 h-4 text-amber-400" />
-                                    <span>Fournisseurs &amp; Contrats</span>
+                                    <span>{__('Fournisseurs & Contrats')}</span>
                                 </Link>
 
                                 <Link
@@ -546,7 +586,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     }`}
                                 >
                                     <Wallet className="w-4 h-4 text-blue-300" />
-                                    <span>Comptes Bancaires</span>
+                                    <span>{__('Comptes Bancaires')}</span>
                                 </Link>
 
                                 <Link
@@ -558,7 +598,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     }`}
                                 >
                                     <FolderKanban className="w-4 h-4 text-amber-300" />
-                                    <span>Caisses (Sans Solde)</span>
+                                    <span>{__('Caisses (Sans Solde)')}</span>
                                 </Link>
 
                                 <Link
@@ -570,7 +610,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     }`}
                                 >
                                     <UserCheck className="w-4 h-4 text-slate-300" />
-                                    <span>Staff &amp; Matricules</span>
+                                    <span>{__('Staff & Matricules')}</span>
                                 </Link>
                             </div>
                         )}
@@ -578,7 +618,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                         {isAdmin && (
                             <div className="space-y-1">
                                 <span className="px-3 text-[10px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">
-                                    Administration
+                                    {__('Administration')}
                                 </span>
 
                                 <Link
@@ -602,7 +642,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     }`}
                                 >
                                     <FolderKanban className="w-4 h-4 text-blue-300" />
-                                    <span>Projets Institutionnels</span>
+                                    <span>{__('Projets Institutionnels')}</span>
                                 </Link>
 
                                 <Link
@@ -614,7 +654,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     }`}
                                 >
                                     <MapPin className="w-4 h-4 text-emerald-300" />
-                                    <span>Sites Opérationnels</span>
+                                    <span>{__('Sites Opérationnels')}</span>
                                 </Link>
                             </div>
                         )}
@@ -636,7 +676,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                             <div className="truncate">
                                 <p className="text-xs font-semibold text-white truncate">{user.name}</p>
                                 <p className="text-[10.5px] text-slate-400 capitalize truncate">
-                                    {roleLabel} {isDirectorInterim && '(Intérim DG)'}
+                                    {roleLabel} {isDirectorInterim && `(${__('Intérim DG')})`}
                                 </p>
                             </div>
                         </div>
@@ -668,7 +708,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                             type="button"
                             onClick={() => setMobileMenuOpen(true)}
                             className="lg:hidden p-1.5 text-slate-600 hover:text-slate-900 rounded"
-                            aria-label="Ouvrir le menu"
+                            aria-label={__('Ouvrir le menu')}
                         >
                             <Menu className="w-5 h-5" />
                         </button>
@@ -683,6 +723,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                     </div>
 
                     <div className="flex items-center gap-3">
+                        {/* Sélecteur langue instantané */}
                         <div className="flex border border-slate-300 rounded overflow-hidden text-[10.5px] font-semibold">
                             <button
                                 type="button"
@@ -722,7 +763,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                 type="button"
                                 onClick={() => setShowNotifications(!showNotifications)}
                                 className="relative p-1.5 text-slate-500 hover:text-primary hover:bg-slate-100 rounded-full transition-colors"
-                                aria-label="Notifications"
+                                aria-label={__('Notifications')}
                             >
                                 <Bell className="w-5 h-5" />
                                 {unreadCount > 0 && (
@@ -751,7 +792,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                                 className="inline-flex items-center gap-1 text-[10.5px] text-amber-400 hover:underline font-medium"
                                             >
                                                 <CheckCheck className="w-3.5 h-3.5" />
-                                                <span>Tout marquer comme lu</span>
+                                                <span>{__('Tout marquer comme lu')}</span>
                                             </button>
                                         )}
                                     </div>
@@ -761,7 +802,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                                             <input
                                                 type="text"
-                                                placeholder="Filtrer les alertes..."
+                                                placeholder={__('Filtrer les alertes...')}
                                                 value={notifSearch}
                                                 onChange={(e) => setNotifSearch(e.target.value)}
                                                 className="erp-input pl-8 pr-7 py-1 text-[11px]"
@@ -787,7 +828,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                                         : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
                                                 }`}
                                             >
-                                                Toutes ({notifications.length})
+                                                {__('Toutes')} ({notifications.length})
                                             </button>
                                             <button
                                                 type="button"
@@ -799,7 +840,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                                 }`}
                                             >
                                                 <AlertTriangle className="w-3 h-3" />
-                                                <span>Urgentes ({urgentCount})</span>
+                                                <span>{__('Urgentes')} ({urgentCount})</span>
                                             </button>
                                         </div>
                                     </div>
@@ -810,8 +851,8 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                                 <Bell className="w-6 h-6 mx-auto text-slate-300 mb-1" />
                                                 <p className="text-[11px]">
                                                     {notifications.length === 0
-                                                        ? 'Aucune notification en attente.'
-                                                        : 'Aucune notification ne correspond à ce filtre.'}
+                                                        ? __('Aucune notification en attente.')
+                                                        : __('Aucune notification ne correspond à ce filtre.')}
                                                 </p>
                                             </div>
                                         ) : (
@@ -848,7 +889,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                                         type="button"
                                                         onClick={(e) => handleMarkSingleAsRead(n.id, e)}
                                                         className="p-1 rounded text-slate-300 hover:text-emerald-700 hover:bg-emerald-50 transition-colors shrink-0"
-                                                        title="Marquer comme lu"
+                                                        title={__('Marquer comme lu')}
                                                     >
                                                         <Check className="w-3.5 h-3.5" />
                                                     </button>
@@ -880,7 +921,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                 <div className="hidden md:block">
                                     <p className="text-xs font-semibold text-slate-900 leading-tight">{user.name}</p>
                                     <p className="text-[10.5px] text-slate-500 capitalize">
-                                        {roleLabel} {isDirectorInterim && '(Intérim)'}
+                                        {roleLabel} {isDirectorInterim && `(${__('Intérim')})`}
                                     </p>
                                 </div>
                                 <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
@@ -917,6 +958,33 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                     {children}
                 </main>
             </div>
+
+            {flashToast && (
+                <div
+                    role={flashToast.type === 'error' ? 'alert' : 'status'}
+                    aria-live={flashToast.type === 'error' ? 'assertive' : 'polite'}
+                    className={`fixed top-20 right-5 z-[95] max-w-sm w-full rounded-md border bg-white p-3.5 shadow-dropdown flex items-start gap-2.5 text-xs ${
+                        flashToast.type === 'error'
+                            ? 'border-red-200 text-red-900'
+                            : 'border-emerald-200 text-emerald-900'
+                    }`}
+                >
+                    {flashToast.type === 'error' ? (
+                        <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                    ) : (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    )}
+                    <span className="flex-1 font-semibold">{flashToast.message}</span>
+                    <button
+                        type="button"
+                        onClick={() => setFlashToast(null)}
+                        className="text-slate-400 hover:text-slate-600"
+                        aria-label={__('Fermer le message')}
+                    >
+                        <X className="w-3.5 h-3.5" />
+                    </button>
+                </div>
+            )}
 
             {/* Toast discret de notification temps réel */}
             {liveToast && (
@@ -957,20 +1025,22 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                 type="button"
                                 onClick={() => setSelectedNotif(null)}
                                 className="text-slate-400 hover:text-slate-600"
-                                aria-label="Fermer"
+                                aria-label={__('Fermer')}
                             >
                                 <X className="w-4 h-4" />
                             </button>
                         </div>
                         <p className="text-xs text-slate-700 leading-relaxed">{selectedNotif.message}</p>
-                        <p className="text-[10.5px] text-slate-400 tabular-nums">Reçue le : {selectedNotif.date}</p>
+                        <p className="text-[10.5px] text-slate-400 tabular-nums">
+                            {__('Reçue le :')} {selectedNotif.date}
+                        </p>
                         <div className="flex justify-end pt-2 border-t border-slate-200">
                             <button
                                 type="button"
                                 onClick={() => setSelectedNotif(null)}
                                 className="erp-btn-primary"
                             >
-                                Fermer
+                                {__('Fermer')}
                             </button>
                         </div>
                     </div>
@@ -989,7 +1059,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                 type="button"
                                 onClick={() => setShowHelpModal(false)}
                                 className="text-slate-400 hover:text-slate-600"
-                                aria-label="Fermer"
+                                aria-label={__('Fermer')}
                             >
                                 <X className="w-4 h-4" />
                             </button>
@@ -998,28 +1068,28 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                         <div className="space-y-3 text-xs text-slate-700">
                             <div className="p-3 bg-slate-50 border border-slate-200 rounded">
                                 <strong className="text-primary block mb-1">
-                                    1. Fenêtre de Soumission (du 20 au 25)
+                                    {__('1. Fenêtre de Soumission (du 20 au 25)')}
                                 </strong>
                                 <p className="text-[11px] text-slate-600">
-                                    Les demandes sont soumises entre le 20 et le 25 de chaque mois. En dehors de cette période, le Manager de Projet doit solliciter l&apos;ouverture d&apos;une session spéciale.
+                                    {__('Les demandes sont soumises entre le 20 et le 25 de chaque mois. En dehors de cette période, le Manager de Projet doit solliciter l’ouverture d’une session spéciale.')}
                                 </p>
                             </div>
 
                             <div className="p-3 bg-slate-50 border border-slate-200 rounded">
                                 <strong className="text-slate-900 block mb-1">
-                                    2. Ordre de validation &amp; Délégation
+                                    {__('2. Ordre de validation & Délégation')}
                                 </strong>
                                 <p className="text-[11px] text-slate-600">
-                                    Initiateur &rarr; Manager de Projet &rarr; Manager Finances &rarr; PAM &rarr; Direction Générale. Chaque Titulaire peut déléguer son pouvoir à son Adjoint en cas d&apos;absence.
+                                    {__('Initiateur → Manager de Projet → Manager Finances → PAM → Direction Générale. Chaque Titulaire peut déléguer son pouvoir à son Adjoint en cas d’absence.')}
                                 </p>
                             </div>
 
                             <div className="p-3 bg-slate-50 border border-slate-200 rounded">
                                 <strong className="text-slate-900 block mb-1">
-                                    3. Payment Request Physique
+                                    {__('3. Payment Request Physique')}
                                 </strong>
                                 <p className="text-[11px] text-slate-600">
-                                    Après approbation finale de la Directrice, le Payment Request est généré par le Manager de Projet (Services) ou le Responsable des Achats (Achats) pour signature physique.
+                                    {__('Après approbation finale de la Directrice, le Payment Request est généré par le Manager de Projet (Services) ou le Responsable des Achats (Achats) pour signature physique.')}
                                 </p>
                             </div>
                         </div>

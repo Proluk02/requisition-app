@@ -13,7 +13,9 @@ class RequisitionDelayed extends Notification
 
     public function __construct(
         public Requisition $requisition
-    ) {}
+    ) {
+        $this->locale = app()->getLocale();
+    }
 
     public function via(object $notifiable): array
     {
@@ -23,20 +25,28 @@ class RequisitionDelayed extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject("URGENT - Retard de traitement : Réquisition {$this->requisition->numero_requisition}")
+            ->subject(__('URGENT - Retard de traitement : Réquisition :numero', ['numero' => $this->requisition->numero_requisition]))
             ->error()
-            ->greeting("Bonjour {$notifiable->name},")
-            ->line("La réquisition **{$this->requisition->numero_requisition}** de {$this->requisition->user->name} est en attente de votre validation depuis plus de 48 heures.")
-            ->line("Montant : **" . number_format($this->requisition->montant_total, 2, ',', ' ') . " {$this->requisition->devise}**")
-            ->line("Merci de bien vouloir traiter ce dossier dans les plus brefs délais afin de ne pas bloquer les opérations.")
-            ->action('Traiter la réquisition', route('dashboard'));
+            ->greeting(__('Bonjour :name,', ['name' => $notifiable->name]))
+            ->line(__('La réquisition :numero de :name attend votre validation depuis plus de 48 heures.', [
+                'numero' => $this->requisition->numero_requisition,
+                'name' => $this->requisition->user->name,
+            ]))
+            ->line(__('Montant : :montant :devise', [
+                'montant' => number_format($this->requisition->montant_total, 2, ',', ' '),
+                'devise' => $this->requisition->devise,
+            ]))
+            ->line(__('Merci de traiter ce dossier rapidement afin de ne pas bloquer les opérations.'))
+            ->action(__('Traiter la réquisition'), route('dashboard'));
     }
 
     public function toArray(object $notifiable): array
     {
         return [
-            'titre' => 'Retard d\'approbation (> 48h)',
-            'message' => "La réquisition {$this->requisition->numero_requisition} est en attente de traitement depuis plus de 48 heures.",
+            'titre' => __('Retard d\'approbation (> 48h)'),
+            'message' => __('La réquisition :numero est en attente de traitement depuis plus de 48 heures.', [
+                'numero' => $this->requisition->numero_requisition,
+            ]),
             'urgent' => true,
         ];
     }

@@ -24,6 +24,7 @@ import {
     ChevronLeft,
     ChevronRight,
 } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 interface ActiveRate {
     id: string;
@@ -68,6 +69,7 @@ interface Props extends PageProps {
 /* Graphique compact — hauteur 160, padding réduit, tooltip interne   */
 /* ------------------------------------------------------------------ */
 function RateEvolutionChart({ data }: { data: ChartPoint[] }) {
+    const { __ } = useTranslation();
     const svgRef = useRef<SVGSVGElement>(null);
     const [hoverIdx, setHoverIdx] = useState<number | null>(null);
     const [width, setWidth] = useState(720);
@@ -90,8 +92,8 @@ function RateEvolutionChart({ data }: { data: ChartPoint[] }) {
         return (
             <div className="flex flex-col items-center justify-center py-8 text-center text-gray-400 text-xs">
                 <BarChart3 className="w-7 h-7 mb-1.5 opacity-40" />
-                <p className="font-semibold">Pas assez de données pour tracer une courbe</p>
-                <p className="text-[10.5px] mt-0.5">Enregistrez au moins 2 taux pour visualiser l'évolution.</p>
+                <p className="font-semibold">{__('Pas assez de données pour tracer une courbe')}{' '}</p>
+                <p className="text-[10.5px] mt-0.5">{__('Enregistrez au moins 2 taux pour visualiser l\'évolution.')}{' '}</p>
             </div>
         );
     }
@@ -192,7 +194,7 @@ function RateEvolutionChart({ data }: { data: ChartPoint[] }) {
                             className="fill-[#F58F20] font-mono"
                             fontSize={8.5}
                         >
-                            {v.toLocaleString('fr-FR', { maximumFractionDigits: 0 })}
+                            {v.toLocaleString("fr-FR", { maximumFractionDigits: 0 })}
                         </text>
                     );
                 })}
@@ -247,7 +249,7 @@ function RateEvolutionChart({ data }: { data: ChartPoint[] }) {
                             88
                         )}%`,
                         top: 4,
-                        transform: 'translateX(-50%)',
+                        transform: __('translateX(-50%)'),
                     }}
                 >
                     <div className="font-mono font-bold text-[9.5px] text-[#B2BED6]">{hovered.date}</div>
@@ -255,7 +257,7 @@ function RateEvolutionChart({ data }: { data: ChartPoint[] }) {
                         <span className="text-[#7EB8FF]">$</span> {hovered.usd.toFixed(4)}
                     </div>
                     <div className="font-mono">
-                        <span className="text-[#F58F20]">FC</span> {hovered.cdf.toLocaleString('fr-FR')}
+                        <span className="text-[#F58F20]">FC</span> {hovered.cdf.toLocaleString(__('fr-FR'))}
                     </div>
                 </div>
             )}
@@ -271,6 +273,7 @@ export default function ExchangeRatesIndex({
     ratesHistory,
     chartData = [],
 }: Props) {
+    const { __ } = useTranslation();
     const todayStr = new Date().toISOString().split('T')[0];
 
     const [dateTaux, setDateTaux] = useState(todayStr);
@@ -434,15 +437,14 @@ export default function ExchangeRatesIndex({
         if (!pct || Math.abs(pct) < 0.0001) {
             return showLabel ? (
                 <span className="inline-flex items-center gap-0.5 text-[10px] text-gray-400">
-                    <Minus className="w-3 h-3" /> stable
-                </span>
+                    <Minus className="w-3 h-3" /> {__('stable')}{' '}</span>
             ) : null;
         }
         const isUp = pct > 0;
         return (
             <span
                 className={`inline-flex items-center gap-0.5 text-[10px] font-bold ${
-                    isUp ? 'text-emerald-700' : 'text-red-700'
+                    isUp ? "text-emerald-700" : "text-red-700"
                 }`}
             >
                 {isUp ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
@@ -465,7 +467,7 @@ export default function ExchangeRatesIndex({
 
     return (
         <AppLayout>
-            <Head title="Gestion des Taux de Change Journaliers" />
+            <Head title={__('Gestion des Taux de Change Journaliers')} />
 
             {isLoading && (
                 <div className="fixed top-0 left-0 right-0 h-0.5 bg-[#04326D] z-[100] animate-pulse" />
@@ -476,16 +478,14 @@ export default function ExchangeRatesIndex({
                     <div>
                         <nav className="text-[10px] font-bold uppercase tracking-widest text-[#B2BED6] mb-1 flex items-center gap-1.5">
                             <Coins className="w-3.5 h-3.5 text-[#04326D]" />
-                            <span>Direction Financière</span>
+                            <span>{__('Direction Financière')}{' '}</span>
                             <span className="mx-1">/</span>
-                            <span className="text-[#04326D]">Taux de Change Journaliers (SFP)</span>
+                            <span className="text-[#04326D]">{__('Taux de Change Journaliers (SFP)')}{' '}</span>
                         </nav>
                         <h1 className="text-xl font-bold text-[#0B192C]">
-                            Définition & Historique des Taux de Change
-                        </h1>
+                            {__('Définition & Historique des Taux de Change')}{' '}</h1>
                         <p className="text-xs text-gray-500 mt-1">
-                            Les consommations sur les lignes budgétaires en Euro (€) sont calculées automatiquement sur base de ces taux lors des décaissements.
-                        </p>
+                            {__('Les consommations sur les lignes budgétaires en Euro (€) sont calculées automatiquement sur base de ces taux lors des décaissements.')}{' '}</p>
                     </div>
                 </header>
 
@@ -493,8 +493,8 @@ export default function ExchangeRatesIndex({
                     <div
                         className={`p-3.5 rounded text-xs font-semibold flex justify-between items-center gap-3 border shadow-sm ${
                             toast.type === 'success'
-                                ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
-                                : 'bg-red-50 text-red-900 border-red-300'
+                                ? "bg-emerald-50 text-emerald-900 border-emerald-300"
+                                : "bg-red-50 text-red-900 border-red-300"
                         }`}
                     >
                         <div className="flex items-center gap-2">
@@ -522,19 +522,16 @@ export default function ExchangeRatesIndex({
                         <div className="flex items-center gap-2">
                             <Activity className="w-4 h-4 text-[#04326D]" />
                             <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#0B192C]">
-                                Taux de Référence en Vigueur
-                            </h2>
+                                {__('Taux de Référence en Vigueur')}{' '}</h2>
                         </div>
                         {activeRate?.is_today ? (
                             <span className="inline-flex items-center gap-1.5 text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full text-[10.5px] font-bold border border-emerald-200">
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                Taux du jour configuré
-                            </span>
+                                {__('Taux du jour configuré')}{' '}</span>
                         ) : (
                             <span className="inline-flex items-center gap-1.5 text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full text-[10.5px] font-bold border border-amber-200">
                                 <AlertCircle className="w-3 h-3" />
-                                Taux hérité du dernier arrêté
-                            </span>
+                                {__('Taux hérité du dernier arrêté')}{' '}</span>
                         )}
                     </div>
 
@@ -542,8 +539,7 @@ export default function ExchangeRatesIndex({
                         <div className="p-5">
                             <div className="flex items-center justify-between mb-1">
                                 <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
-                                    EUR → USD
-                                </span>
+                                    {__('EUR → USD')}{' '}</span>
                                 <span className="text-[10px] font-mono text-gray-400">$</span>
                             </div>
                             <div className="flex items-baseline gap-1.5">
@@ -555,37 +551,34 @@ export default function ExchangeRatesIndex({
                             </div>
                             <div className="mt-2 flex items-center gap-1.5 text-[10.5px] text-gray-500">
                                 <Calendar className="w-3 h-3" />
-                                <span>Réf. {activeRate ? activeRate.date_taux : 'défaut'}</span>
+                                <span>{__('Réf.')}{' '}{activeRate ? activeRate.date_taux : __('défaut')}</span>
                             </div>
                         </div>
 
                         <div className="p-5">
                             <div className="flex items-center justify-between mb-1">
                                 <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
-                                    EUR → CDF
-                                </span>
+                                    {__('EUR → CDF')}{' '}</span>
                                 <span className="text-[10px] font-mono text-gray-400">FC</span>
                             </div>
                             <div className="flex items-baseline gap-1.5">
                                 <span className="text-[11px] text-gray-400">1 € =</span>
                                 <span className="text-3xl font-black font-mono text-[#F58F20] leading-none">
-                                    {activeRate ? activeRate.taux_eur_cdf.toLocaleString('fr-FR') : '3 050'}
+                                    {activeRate ? activeRate.taux_eur_cdf.toLocaleString("fr-FR") : '3 050'}
                                 </span>
                                 <span className="text-sm text-[#F58F20]/70 font-semibold">FC</span>
                             </div>
                             <div className="mt-2 flex items-center gap-1.5 text-[10.5px] text-gray-500">
                                 <Calendar className="w-3 h-3" />
-                                <span>Réf. {activeRate ? activeRate.date_taux : 'défaut'}</span>
+                                <span>{__('Réf.')}{' '}{activeRate ? activeRate.date_taux : __('défaut')}</span>
                             </div>
                         </div>
 
                         <div className="p-5">
                             <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 block mb-1">
-                                Règle d'application
-                            </span>
+                                {__('Règle d\'application')}{' '}</span>
                             <p className="text-[11.5px] text-gray-700 leading-snug">
-                                Le taux le plus récent est appliqué automatiquement.
-                                <span className="text-gray-500"> Saisissez un nouveau taux pour actualiser.</span>
+                                {__('Le taux le plus récent est appliqué automatiquement.')}{' '}<span className="text-gray-500"> {__('Saisissez un nouveau taux pour actualiser.')}{' '}</span>
                             </p>
                         </div>
                     </div>
@@ -597,22 +590,21 @@ export default function ExchangeRatesIndex({
                         <div className="flex items-center gap-2">
                             <TrendingUp className="w-4 h-4 text-[#04326D]" />
                             <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#0B192C]">
-                                Évolution des Taux
-                            </h2>
+                                {__('Évolution des Taux')}{' '}</h2>
                             {chartStats && (
                                 <span className="text-[10px] text-gray-500 font-mono">
-                                    · {chartStats.points} point{chartStats.points > 1 ? 's' : ''}
+                                    · {chartStats.points} {__('point')}{' '}{chartStats.points > 1 ? __('s') : ''}
                                 </span>
                             )}
                         </div>
                         <div className="flex items-center gap-3 text-[10.5px]">
                             <span className="inline-flex items-center gap-1.5">
                                 <span className="w-2.5 h-2.5 rounded-full bg-[#04326D]" />
-                                <span className="font-semibold text-gray-600">EUR / USD</span>
+                                <span className="font-semibold text-gray-600">{__('EUR / USD')}{' '}</span>
                             </span>
                             <span className="inline-flex items-center gap-1.5">
                                 <span className="w-2.5 h-2.5 rounded-full bg-[#F58F20]" />
-                                <span className="font-semibold text-gray-600">EUR / CDF</span>
+                                <span className="font-semibold text-gray-600">{__('EUR / CDF')}{' '}</span>
                             </span>
                         </div>
                     </div>
@@ -627,28 +619,26 @@ export default function ExchangeRatesIndex({
                         <div className="flex items-center justify-between border-b pb-3">
                             <h2 className="text-xs font-bold uppercase tracking-wider text-[#0B192C] flex items-center gap-2">
                                 <TrendingUp className="w-4 h-4 text-[#04326D]" />
-                                Enregistrer ou Actualiser le Taux Journalier
-                            </h2>
+                                {__('Enregistrer ou Actualiser le Taux Journalier')}{' '}</h2>
                         </div>
 
                         {confirmOverwrite && existingForDate && (
                             <div className="p-3.5 bg-amber-50 border-2 border-amber-400 rounded text-xs space-y-1.5">
                                 <div className="flex items-center gap-1.5 font-bold text-amber-900">
                                     <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
-                                    <span>Un taux existe déjà pour le {dateTaux}</span>
+                                    <span>{__('Un taux existe déjà pour le')}{' '}{dateTaux}</span>
                                 </div>
                                 <p className="text-[11px] leading-snug text-amber-900">
-                                    Valeurs actuelles : <strong>{existingForDate.taux_eur_usd.toFixed(4)} $</strong> et{' '}
-                                    <strong>{existingForDate.taux_eur_cdf.toLocaleString('fr-FR')} FC</strong>.
+                                    {__('Valeurs actuelles :')}{' '}<strong>{existingForDate.taux_eur_usd.toFixed(4)} $</strong> {__('et')}{' '}{' '}
+                                    <strong>{existingForDate.taux_eur_cdf.toLocaleString("fr-FR")} FC</strong>.
                                     <br />
-                                    En confirmant, ces valeurs seront <strong>écrasées</strong>. Cliquez à nouveau sur le bouton pour confirmer.
-                                </p>
+                                    {__('En confirmant, ces valeurs seront')}{' '}<strong>{__('écrasées')}{' '}</strong>{__('. Cliquez à nouveau sur le bouton pour confirmer.')}{' '}</p>
                             </div>
                         )}
 
                         <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs items-end">
                             <div>
-                                <label className="block font-bold text-gray-700 mb-1.5">Date du Taux *</label>
+                                <label className="block font-bold text-gray-700 mb-1.5">{__('Date du Taux *')}{' '}</label>
                                 <div className="relative">
                                     <Calendar className="w-4 h-4 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                                     <input
@@ -666,20 +656,18 @@ export default function ExchangeRatesIndex({
                                 {dateTaux !== todayStr && (
                                     <p className="text-[10px] text-amber-700 font-semibold mt-1 flex items-center gap-1">
                                         <CalendarDays className="w-3 h-3" />
-                                        Saisie pour une date antérieure
-                                    </p>
+                                        {__('Saisie pour une date antérieure')}{' '}</p>
                                 )}
                             </div>
 
                             <div>
                                 <label className="block font-bold text-gray-700 mb-1.5">
-                                    Taux EUR / USD (1 € = X $) *
-                                </label>
+                                    {__('Taux EUR / USD (1 € = X $) *')}{' '}</label>
                                 <input
                                     type="number"
                                     step="0.0001"
                                     min="0.0001"
-                                    placeholder="ex : 1.0850"
+                                    placeholder={__('ex : 1.0850')}
                                     value={tauxUsd}
                                     onChange={(e) => {
                                         setTauxUsd(e.target.value);
@@ -695,13 +683,12 @@ export default function ExchangeRatesIndex({
 
                             <div>
                                 <label className="block font-bold text-gray-700 mb-1.5">
-                                    Taux EUR / CDF (1 € = X FC) *
-                                </label>
+                                    {__('Taux EUR / CDF (1 € = X FC) *')}{' '}</label>
                                 <input
                                     type="number"
                                     step="0.01"
                                     min="1"
-                                    placeholder="ex : 3050"
+                                    placeholder={__('ex : 3050')}
                                     value={tauxCdf}
                                     onChange={(e) => {
                                         setTauxCdf(e.target.value);
@@ -721,19 +708,19 @@ export default function ExchangeRatesIndex({
                                     disabled={processing}
                                     className={`w-full py-2.5 px-4 text-white font-bold rounded shadow transition flex items-center justify-center gap-2 disabled:opacity-50 ${
                                         confirmOverwrite
-                                            ? 'bg-amber-600 hover:bg-amber-700'
-                                            : 'bg-[#04326D] hover:bg-[#06428f]'
+                                            ? "bg-amber-600 hover:bg-amber-700"
+                                            : "bg-[#04326D] hover:bg-[#06428f]"
                                     }`}
                                 >
                                     <Save className="w-4 h-4" />
                                     <span>
                                         {processing
-                                            ? 'Enregistrement…'
+                                            ? __('Enregistrement…')
                                             : confirmOverwrite
-                                            ? 'Confirmer l’écrasement'
+                                            ? __('Confirmer l’écrasement')
                                             : existingForDate
-                                            ? 'Mettre à jour ce taux'
-                                            : 'Valider ce Taux'}
+                                            ? __('Mettre à jour ce taux')
+                                            : __('Valider ce Taux')}
                                     </span>
                                 </button>
                             </div>
@@ -743,14 +730,12 @@ export default function ExchangeRatesIndex({
                     <div className="bg-blue-50/60 border border-blue-200 rounded-lg p-4 text-xs text-blue-900 space-y-2">
                         <div className="flex items-center gap-1.5 font-bold">
                             <Info className="w-3.5 h-3.5" />
-                            <span>Comment fonctionne le taux actif ?</span>
+                            <span>{__('Comment fonctionne le taux actif ?')}{' '}</span>
                         </div>
                         <p className="leading-relaxed text-[11.5px]">
-                            Le système applique toujours le <strong>taux le plus récent</strong> à la date du jour. Si vous enregistrez un taux pour une date future ou passée, il sera appliqué à partir de cette date.
-                        </p>
+                            {__('Le système applique toujours le')}{' '}<strong>{__('taux le plus récent')}{' '}</strong> {__('à la date du jour. Si vous enregistrez un taux pour une date future ou passée, il sera appliqué à partir de cette date.')}{' '}</p>
                         <p className="leading-relaxed text-[11.5px] text-blue-800/80">
-                            Les anciens taux restent archivés dans l'historique ci-dessous et sont utilisés pour recalculer les écritures déjà passées.
-                        </p>
+                            {__('Les anciens taux restent archivés dans l\'historique ci-dessous et sont utilisés pour recalculer les écritures déjà passées.')}{' '}</p>
                     </div>
                 </div>
 
@@ -759,31 +744,28 @@ export default function ExchangeRatesIndex({
                     <div className="p-4 border-b bg-gray-50 flex items-center justify-between">
                         <h2 className="text-xs font-bold uppercase tracking-wider text-[#0B192C] flex items-center gap-1.5">
                             <History className="w-4 h-4 text-gray-500" />
-                            Historique des Variations de Taux
-                        </h2>
+                            {__('Historique des Variations de Taux')}{' '}</h2>
                         <span className="text-[11px] font-mono font-bold text-gray-500">
-                            {ratesHistory.total ?? ratesHistory.data.length} enregistrement(s)
-                        </span>
+                            {ratesHistory.total ?? ratesHistory.data.length} {__('enregistrement(s)')}{' '}</span>
                     </div>
 
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs border-collapse">
                             <thead>
                                 <tr className="bg-[#0B192C] text-white uppercase text-[10px] font-bold tracking-wider">
-                                    <th className="px-4 py-3">Date d'Application</th>
-                                    <th className="px-4 py-3 text-right">Taux 1 EUR = USD ($)</th>
-                                    <th className="px-4 py-3 text-right">Taux 1 EUR = CDF (FC)</th>
-                                    <th className="px-4 py-3">Saisi par</th>
-                                    <th className="px-4 py-3 text-right">Enregistré le</th>
-                                    <th className="px-4 py-3 text-right w-24">Actions</th>
+                                    <th className="px-4 py-3">{__('Date d\'Application')}{' '}</th>
+                                    <th className="px-4 py-3 text-right">{__('Taux 1 EUR = USD ($)')}{' '}</th>
+                                    <th className="px-4 py-3 text-right">{__('Taux 1 EUR = CDF (FC)')}{' '}</th>
+                                    <th className="px-4 py-3">{__('Saisi par')}{' '}</th>
+                                    <th className="px-4 py-3 text-right">{__('Enregistré le')}{' '}</th>
+                                    <th className="px-4 py-3 text-right w-24">{__('Actions')}{' '}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-[#E2E8F0] text-gray-700">
                                 {ratesHistory.data.length === 0 ? (
                                     <tr>
                                         <td colSpan={6} className="py-8 text-center text-gray-400 italic">
-                                            Aucun taux enregistré dans l'historique pour le moment.
-                                        </td>
+                                            {__('Aucun taux enregistré dans l\'historique pour le moment.')}{' '}</td>
                                     </tr>
                                 ) : (
                                     ratesHistory.data.map((item, idx) => {
@@ -831,8 +813,7 @@ export default function ExchangeRatesIndex({
                                                         />
                                                     </td>
                                                     <td colSpan={2} className="px-4 py-2 text-gray-500 italic">
-                                                        modification en cours…
-                                                    </td>
+                                                        {__('modification en cours…')}{' '}</td>
                                                     <td className="px-4 py-2 text-right">
                                                         <div className="inline-flex items-center gap-1">
                                                             <button
@@ -866,9 +847,7 @@ export default function ExchangeRatesIndex({
                                                 <tr key={item.id} className="bg-red-50">
                                                     <td colSpan={4} className="px-4 py-2">
                                                         <span className="text-[11px] font-semibold text-red-900">
-                                                            Supprimer le taux du <strong>{item.date_taux}</strong> ?
-                                                            Cette action est irréversible.
-                                                        </span>
+                                                            {__('Supprimer le taux du')}{' '}<strong>{item.date_taux}</strong> {__('? Cette action est irréversible.')}{' '}</span>
                                                     </td>
                                                     <td colSpan={2} className="px-4 py-2 text-right">
                                                         <div className="inline-flex items-center gap-1">
@@ -878,7 +857,7 @@ export default function ExchangeRatesIndex({
                                                                 disabled={deletingProcessing}
                                                                 className="px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold disabled:opacity-50"
                                                             >
-                                                                {deletingProcessing ? '…' : 'Supprimer'}
+                                                                {deletingProcessing ? '…' : __('Supprimer')}
                                                             </button>
                                                             <button
                                                                 type="button"
@@ -886,8 +865,7 @@ export default function ExchangeRatesIndex({
                                                                 disabled={deletingProcessing}
                                                                 className="px-2.5 py-1 rounded bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-[11px] font-bold disabled:opacity-50"
                                                             >
-                                                                Annuler
-                                                            </button>
+                                                                {__('Annuler')}{' '}</button>
                                                         </div>
                                                     </td>
                                                 </tr>
@@ -901,8 +879,7 @@ export default function ExchangeRatesIndex({
                                                         {item.date_taux}
                                                         {isActiveRow && (
                                                             <span className="text-[9px] font-bold uppercase bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">
-                                                                Actif
-                                                            </span>
+                                                                {__('Actif')}{' '}</span>
                                                         )}
                                                     </div>
                                                 </td>
@@ -911,7 +888,7 @@ export default function ExchangeRatesIndex({
                                                     {prev && <div>{renderVariation(varUsd, false)}</div>}
                                                 </td>
                                                 <td className="px-4 py-3 text-right font-mono font-bold text-[#F58F20]">
-                                                    <div>{item.taux_eur_cdf.toLocaleString('fr-FR')} FC</div>
+                                                    <div>{item.taux_eur_cdf.toLocaleString("fr-FR")} FC</div>
                                                     {prev && <div>{renderVariation(varCdf, false)}</div>}
                                                 </td>
                                                 <td className="px-4 py-3 font-semibold text-gray-600">
@@ -954,11 +931,11 @@ export default function ExchangeRatesIndex({
                     {ratesHistory.links && ratesHistory.links.length > 3 && (
                         <div className="p-3 border-t bg-gray-50 flex items-center justify-between text-xs">
                             <span className="text-gray-500">
-                                Page {ratesHistory.current_page ?? 1} / {ratesHistory.last_page ?? 1}
+                                {__('Page')}{' '}{ratesHistory.current_page ?? 1} / {ratesHistory.last_page ?? 1}
                             </span>
                             <div className="flex items-center gap-1">
                                 {ratesHistory.links.map((link, i) => {
-                                    if (!link.url && link.label.includes('Previous')) {
+                                    if (!link.url && link.label.includes(__('Previous'))) {
                                         return (
                                             <span
                                                 key={i}
@@ -968,7 +945,7 @@ export default function ExchangeRatesIndex({
                                             </span>
                                         );
                                     }
-                                    if (!link.url && link.label.includes('Next')) {
+                                    if (!link.url && link.label.includes(__('Next'))) {
                                         return (
                                             <span
                                                 key={i}
@@ -996,8 +973,8 @@ export default function ExchangeRatesIndex({
                                             }
                                             className={`px-2 py-1 rounded font-mono text-[11px] transition ${
                                                 link.active
-                                                    ? 'bg-[#04326D] text-white font-bold'
-                                                    : 'bg-white border border-[#B2BED6] hover:bg-gray-50 text-gray-700'
+                                                    ? __('bg-[#04326D] text-white font-bold')
+                                                    : __('bg-white border border-[#B2BED6] hover:bg-gray-50 text-gray-700')
                                             }`}
                                             dangerouslySetInnerHTML={{ __html: link.label }}
                                         />

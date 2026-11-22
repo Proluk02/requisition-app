@@ -14,7 +14,9 @@ class RequisitionDisbursed extends Notification
 
     public function __construct(
         public Requisition $requisition
-    ) {}
+    ) {
+        $this->locale = app()->getLocale();
+    }
 
     public function via(object $notifiable): array
     {
@@ -37,14 +39,17 @@ class RequisitionDisbursed extends Notification
         $fileName = 'Requisition_' . str_replace('/', '-', $this->requisition->numero_requisition) . '_PAYE.pdf';
 
         return (new MailMessage)
-            ->subject("Fonds décaissés : Réquisition {$this->requisition->numero_requisition}")
-            ->greeting("Bonjour {$notifiable->name},")
-            ->line("Nous vous informons que les fonds pour votre réquisition **{$this->requisition->numero_requisition}** ont été décaissés avec succès.")
-            ->line("Montant : **" . number_format($this->requisition->montant_total, 2, ',', ' ') . " {$this->requisition->devise}**")
-            ->line("Référence de paiement : **{$this->requisition->reference_paiement}**")
-            ->line("Guichet : **{$this->requisition->caisse_decaissement}**")
-            ->line("Vous trouverez en pièce jointe le document PDF final estampillé « PAYÉ ».")
-            ->action('Voir dans l\'application', route('dashboard'))
+            ->subject(__('Fonds décaissés : Réquisition :numero', ['numero' => $this->requisition->numero_requisition]))
+            ->greeting(__('Bonjour :name,', ['name' => $notifiable->name]))
+            ->line(__('Les fonds pour la réquisition :numero ont été décaissés avec succès.', ['numero' => $this->requisition->numero_requisition]))
+            ->line(__('Montant : :montant :devise', [
+                'montant' => number_format($this->requisition->montant_total, 2, ',', ' '),
+                'devise' => $this->requisition->devise,
+            ]))
+            ->line(__('Référence de paiement : :reference', ['reference' => $this->requisition->reference_paiement]))
+            ->line(__('Guichet : :caisse', ['caisse' => $this->requisition->caisse_decaissement]))
+            ->line(__('Vous trouverez en pièce jointe le document PDF final estampillé PAYÉ.'))
+            ->action(__('Voir dans l\'application'), route('dashboard'))
             ->attachData($pdf->output(), $fileName, [
                 'mime' => 'application/pdf',
             ]);

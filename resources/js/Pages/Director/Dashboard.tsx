@@ -13,6 +13,7 @@ import type { RequisitionSuivi } from '@/types/requisitionsList';
 import { numberToWordsFR } from '@/lib/numberToWords';
 import { openPrintPreview } from '@/lib/printPreview';
 import { Calendar, Eye, Printer, Download, ShieldCheck, PieChart, BarChart3, Activity, AlertTriangle } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 interface WorkflowLevel {
     step: number;
@@ -110,6 +111,7 @@ export default function DirectorDashboard({
     submissionWindow,
     specialSessions,
 }: Props) {
+    const { __ } = useTranslation();
     const { auth } = usePage<PageProps>().props;
     const user = auth.user;
 
@@ -345,7 +347,7 @@ export default function DirectorDashboard({
 
     return (
         <AppLayout>
-            <Head title="Direction Générale — Supervision" />
+            <Head title={__('Direction Générale — Supervision')} />
             <style>{`
                 #bon-pasteur-print-zone { display: none; }
                 @media print {
@@ -374,33 +376,30 @@ export default function DirectorDashboard({
                         <div className="flex items-center gap-2.5">
                             <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
                             <span>
-                                <strong>Mandat d&apos;intérim Direction Générale actif :</strong> Vous êtes connecté en tant que Manager Administratif (PAM). Vos visas apposés porteront la mention légale <strong>« Pour ordre / Intérim »</strong>.
+                                <strong>{__('Mandat d\'intérim Direction Générale actif :')}{' '}</strong> {__('Vous êtes connecté en tant que Manager Administratif (PAM). Vos visas apposés porteront la mention légale')}{' '}<strong>{__('« Pour ordre / Intérim »')}{' '}</strong>.
                             </span>
                         </div>
                         <span className="text-[10px] font-mono uppercase bg-emerald-200/70 text-emerald-800 px-2 py-0.5 rounded font-bold">
-                            Intérim Officiel
-                        </span>
+                            {__('Intérim Officiel')}{' '}</span>
                     </div>
                 )}
 
                 <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-[#E2E8F0]">
                     <div>
                         <nav className="text-[10px] font-bold uppercase tracking-widest text-[#B2BED6] mb-1.5">
-                            <span>Direction Générale</span>
+                            <span>{__('Direction Générale')}{' '}</span>
                             <span className="mx-1.5">/</span>
-                            <span className="text-[#04326D]">Étape 5 : Approbation Finale</span>
+                            <span className="text-[#04326D]">{__('Étape 5 : Approbation Finale')}{' '}</span>
                         </nav>
                         <h1 className="text-xl font-bold text-[#0B192C]">
-                            Supervision des réquisitions
-                        </h1>
+                            {__('Supervision des réquisitions')}{' '}</h1>
                         <p className="text-[12px] text-gray-500 mt-1">
-                            Connecté en tant que <strong className="text-[#0B192C]">{user.name}</strong>. Contrôle consolidé des projets et sources de financement.
-                        </p>
+                            {__('Connecté en tant que')}{' '}<strong className="text-[#0B192C]">{user.name}</strong>{__('. Contrôle consolidé des projets et sources de financement.')}{' '}</p>
                     </div>
 
                     <div className="flex items-center gap-2 bg-white border border-[#04326D] rounded px-3 py-2">
                         <Calendar className="w-4 h-4 text-[#04326D]" />
-                        <label className="text-[11px] font-bold uppercase tracking-widest text-gray-600">Période</label>
+                        <label className="text-[11px] font-bold uppercase tracking-widest text-gray-600">{__('Période')}{' '}</label>
                         <input
                             type="month"
                             value={period}
@@ -412,31 +411,31 @@ export default function DirectorDashboard({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                     <KpiCard
-                        label="Réquisitions du mois"
+                        label={__('Réquisitions du mois')}
                         value={requisitions.length}
-                        hint={`Sur ${projectsStats.length} projet${projectsStats.length > 1 ? 's' : ''}`}
+                        hint={`Sur ${projectsStats.length} projet${projectsStats.length > 1 ? "s" : ''}`}
                     />
                     <KpiCard
-                        label="Approuvées / PR"
+                        label={__('Approuvées / PR')}
                         value={decaisseesCount}
                         hint="Prêtes ou PR validé"
                         tone="emerald"
                     />
                     <KpiCard
-                        label="En cours"
+                        label={__('En cours')}
                         value={nonDecaisseesCount}
                         hint="En cours d'approbation"
                         tone="amber"
                     />
                     <KpiCard
-                        label="Volume Global (USD)"
-                        value={`$${volumeUSD.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                        label={__('Volume Global (USD)')}
+                        value={`$${volumeUSD.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                         hint="Engagements en dollars"
                         tone="dark"
                     />
                     <KpiCard
-                        label="Volume Global (CDF)"
-                        value={`${volumeCDF.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} FC`}
+                        label={__('Volume Global (CDF)')}
+                        value={`${volumeCDF.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} FC`}
                         hint="Engagements en Francs"
                         tone="dark"
                     />
@@ -453,18 +452,17 @@ export default function DirectorDashboard({
                         <div className="flex items-center justify-between border-b pb-2.5">
                             <h3 className="text-xs font-bold uppercase tracking-wider text-[#0B192C] flex items-center gap-1.5">
                                 <PieChart className="w-4 h-4 text-[#04326D]" />
-                                <span>Statut des Opérations</span>
+                                <span>{__('Statut des Opérations')}{' '}</span>
                             </h3>
                             <span className="text-[10px] font-mono text-gray-500 font-bold">
-                                {donutData.total} Total
-                            </span>
+                                {donutData.total} {__('Total')}{' '}</span>
                         </div>
 
                         <div className="flex items-center justify-center gap-6 pt-2">
                             <div className="relative w-28 h-28 shrink-0 flex items-center justify-center">
                                 <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
                                     <path
-                                        className={donutData.isEmpty ? 'text-gray-200' : 'text-[#F58F20]'}
+                                        className={donutData.isEmpty ? "text-gray-200" : "text-[#F58F20]"}
                                         strokeWidth="4"
                                         stroke="currentColor"
                                         fill="none"
@@ -487,26 +485,23 @@ export default function DirectorDashboard({
                                         {donutData.isEmpty ? '-' : `${donutData.pctDecaisse}%`}
                                     </span>
                                     <span className="text-[8px] font-bold uppercase text-gray-400 block -mt-0.5">
-                                        Approuvé
-                                    </span>
+                                        {__('Approuvé')}{' '}</span>
                                 </div>
                             </div>
 
                             <div className="space-y-1.5 text-[11px] flex-1">
                                 <div className="flex items-center justify-between">
                                     <span className="flex items-center gap-1.5 text-gray-600">
-                                        <span className={`w-2.5 h-2.5 rounded-full ${donutData.isEmpty ? 'bg-gray-300' : 'bg-emerald-500'}`} />
-                                        Approuvées :
-                                    </span>
+                                        <span className={`w-2.5 h-2.5 rounded-full ${donutData.isEmpty ? "bg-gray-300" : "bg-emerald-500"}`} />
+                                        {__('Approuvées :')}{' '}</span>
                                     <strong className="font-mono text-emerald-800">
                                         {donutData.decaisseesCount}
                                     </strong>
                                 </div>
                                 <div className="flex items-center justify-between pt-1 border-t border-gray-100">
                                     <span className="flex items-center gap-1.5 text-gray-600">
-                                        <span className={`w-2.5 h-2.5 rounded-full ${donutData.isEmpty ? 'bg-gray-300' : 'bg-[#F58F20]'}`} />
-                                        En cours :
-                                    </span>
+                                        <span className={`w-2.5 h-2.5 rounded-full ${donutData.isEmpty ? "bg-gray-300" : "bg-[#F58F20]"}`} />
+                                        {__('En cours :')}{' '}</span>
                                     <strong className="font-mono text-[#F58F20]">
                                         {donutData.nonDecaisseesCount}
                                     </strong>
@@ -519,14 +514,14 @@ export default function DirectorDashboard({
                         <div className="flex items-center justify-between border-b pb-2.5">
                             <h3 className="text-xs font-bold uppercase tracking-wider text-[#0B192C] flex items-center gap-1.5">
                                 <BarChart3 className="w-4 h-4 text-emerald-700" />
-                                <span>Exécution Financière (USD)</span>
+                                <span>{__('Exécution Financière (USD)')}{' '}</span>
                             </h3>
-                            <span className="text-[10px] font-mono text-gray-500 font-bold">Période</span>
+                            <span className="text-[10px] font-mono text-gray-500 font-bold">{__('Période')}{' '}</span>
                         </div>
 
                         <div className="space-y-2 pt-1 text-xs">
                             <div className="flex justify-between items-center text-[11px]">
-                                <span className="text-gray-600">Taux d&apos;approbation finale :</span>
+                                <span className="text-gray-600">{__('Taux d\'approbation finale :')}{' '}</span>
                                 <strong className="font-mono text-sm text-[#04326D]">
                                     {gaugeData.pctDecaisse}%
                                 </strong>
@@ -534,12 +529,12 @@ export default function DirectorDashboard({
 
                             <div className="w-full bg-gray-100 h-3 rounded-full overflow-hidden flex relative">
                                 <div
-                                    className={`${gaugeData.isEmpty ? 'bg-gray-300' : 'bg-emerald-500'} transition-all duration-700`}
+                                    className={`${gaugeData.isEmpty ? "bg-gray-300" : "bg-emerald-500"} transition-all duration-700`}
                                     style={{ width: `${gaugeData.pctDecaisse}%` }}
                                     title={`Approuvés: ${gaugeData.pctDecaisse}%`}
                                 />
                                 <div
-                                    className={`${gaugeData.isEmpty ? 'bg-gray-200' : 'bg-[#F58F20]'} transition-all duration-700`}
+                                    className={`${gaugeData.isEmpty ? "bg-gray-200" : "bg-[#F58F20]"} transition-all duration-700`}
                                     style={{ width: `${gaugeData.pctRestant}%` }}
                                     title={`En attente: ${gaugeData.pctRestant}%`}
                                 />
@@ -547,12 +542,12 @@ export default function DirectorDashboard({
 
                             <div className="p-2.5 bg-gray-50 rounded border border-gray-100 space-y-1 text-[11px]">
                                 <div className="flex justify-between">
-                                    <span className="text-gray-500">Volume total engagé :</span>
-                                    <strong className="font-mono text-[#04326D]">${gaugeData.totalUSD.toLocaleString('fr-FR')}</strong>
+                                    <span className="text-gray-500">{__('Volume total engagé :')}{' '}</span>
+                                    <strong className="font-mono text-[#04326D]">${gaugeData.totalUSD.toLocaleString("fr-FR")}</strong>
                                 </div>
                                 <div className="flex justify-between">
-                                    <span className="text-gray-500">Volume approuvé (PR) :</span>
-                                    <strong className="font-mono text-emerald-700">${gaugeData.decaisseUSD.toLocaleString('fr-FR')}</strong>
+                                    <span className="text-gray-500">{__('Volume approuvé (PR) :')}{' '}</span>
+                                    <strong className="font-mono text-emerald-700">${gaugeData.decaisseUSD.toLocaleString("fr-FR")}</strong>
                                 </div>
                             </div>
                         </div>
@@ -562,10 +557,10 @@ export default function DirectorDashboard({
                         <div className="flex items-center justify-between border-b pb-2.5">
                             <h3 className="text-xs font-bold uppercase tracking-wider text-[#0B192C] flex items-center gap-1.5">
                                 <Activity className="w-4 h-4 text-[#04326D]" />
-                                <span>Flux (10 Dernières)</span>
+                                <span>{__('Flux (10 Dernières)')}{' '}</span>
                             </h3>
                             <span className="text-[10px] font-mono text-gray-500 font-bold">
-                                Max: ${maxTimelineAmount.toLocaleString('fr-FR')}
+                                {__('Max: $')}{' '}{maxTimelineAmount.toLocaleString("fr-FR")}
                             </span>
                         </div>
 
@@ -576,16 +571,15 @@ export default function DirectorDashboard({
 
                             {timelineReqs.length === 0 ? (
                                 <div className="w-full h-full flex items-center justify-center text-gray-400 text-xs italic pb-5">
-                                    Aucune donnée disponible.
-                                </div>
+                                    {__('Aucune donnée disponible.')}{' '}</div>
                             ) : (
                                 timelineReqs.map((req) => {
                                     const heightPct = Math.max((req.montantTotal / maxTimelineAmount) * 100, 2);
 
-                                    let barColor = 'bg-gray-400';
-                                    if (req.statusCode === 'completed' || req.statusCode === 'decaisse') barColor = 'bg-emerald-500';
-                                    else if (req.statusCode === 'ready_for_payment_request' || req.statusCode === 'pr_draft') barColor = 'bg-[#04326D]';
-                                    else if (req.statusCode === 'visa_admin') barColor = 'bg-[#F58F20]';
+                                    let barColor = __('bg-gray-400');
+                                    if (req.statusCode === __('completed') || req.statusCode === __('decaisse')) barColor = __('bg-emerald-500');
+                                    else if (req.statusCode === __('ready_for_payment_request') || req.statusCode === __('pr_draft')) barColor = __('bg-[#04326D]');
+                                    else if (req.statusCode === __('visa_admin')) barColor = __('bg-[#F58F20]');
 
                                     return (
                                         <div key={req.id} className="relative group flex-1 flex flex-col items-center justify-end h-full">
@@ -618,15 +612,13 @@ export default function DirectorDashboard({
                     <section className="lg:col-span-7 bg-white border border-[#B2BED6] rounded">
                         <header className="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between">
                             <h2 className="text-[11px] font-bold uppercase tracking-widest text-[#0B192C]">
-                                Volume Financier par Projet
-                            </h2>
-                            <span className="text-[10.5px] text-gray-400 font-bold uppercase">Période {period}</span>
+                                {__('Volume Financier par Projet')}{' '}</h2>
+                            <span className="text-[10.5px] text-gray-400 font-bold uppercase">{__('Période')}{' '}{period}</span>
                         </header>
                         <div className="p-3 space-y-3">
                             {projectsStats.length === 0 ? (
                                 <p className="col-span-full text-[12px] text-gray-400 italic py-3 text-center">
-                                    Aucune donnée pour cette période.
-                                </p>
+                                    {__('Aucune donnée pour cette période.')}{' '}</p>
                             ) : (
                                 projectsStats.map((p) => {
                                     const widthPct = Math.max((p.total_usd / maxProjectVolume) * 100, 1);
@@ -636,14 +628,14 @@ export default function DirectorDashboard({
                                                 <strong className="text-[#04326D] truncate max-w-[50%]">{p.name}</strong>
                                                 <div className="text-right">
                                                     <span className="font-mono font-bold text-[#0B192C] mr-2">
-                                                        ${p.total_usd.toLocaleString('fr-FR')}
+                                                        ${p.total_usd.toLocaleString("fr-FR")}
                                                     </span>
                                                     {p.total_fc > 0 && (
                                                         <span className="font-mono font-bold text-[#F58F20] mr-2">
-                                                            {p.total_fc.toLocaleString('fr-FR')} FC
+                                                            {p.total_fc.toLocaleString(__('fr-FR'))} FC
                                                         </span>
                                                     )}
-                                                    <span className="text-gray-400">({p.count} doss.)</span>
+                                                    <span className="text-gray-400">({p.count} {__('doss.)')}{' '}</span>
                                                 </div>
                                             </div>
                                             <div className="w-full bg-gray-100 h-1.5 rounded-full overflow-hidden">
@@ -662,14 +654,12 @@ export default function DirectorDashboard({
                     <section className="lg:col-span-5 bg-white border border-[#B2BED6] rounded">
                         <header className="px-4 py-3 border-b border-[#E2E8F0]">
                             <h2 className="text-[11px] font-bold uppercase tracking-widest text-[#0B192C]">
-                                Situation par Caisse / Source
-                            </h2>
+                                {__('Situation par Caisse / Source')}{' '}</h2>
                         </header>
                         <div className="p-3 space-y-2">
                             {caissesStats.length === 0 ? (
                                 <p className="text-[12px] text-gray-400 italic py-3 text-center">
-                                    Aucune donnée.
-                                </p>
+                                    {__('Aucune donnée.')}{' '}</p>
                             ) : (
                                 caissesStats.map((c, idx) => {
                                     const total = c.total_usd || 1;
@@ -685,15 +675,14 @@ export default function DirectorDashboard({
                                                 <div className="min-w-0">
                                                     <p className="text-[12px] font-bold text-[#0B192C] truncate">{c.caisse}</p>
                                                     <p className="text-[10.5px] text-gray-500 mt-0.5">
-                                                        {c.count} dossier{c.count > 1 ? 's' : ''} engagé(s)
-                                                    </p>
+                                                        {c.count} {__('dossier')}{' '}{c.count > 1 ? __('s') : ''} {__('engagé(s)')}{' '}</p>
                                                 </div>
                                                 <div className="text-right font-mono tabular-nums">
                                                     <p className="text-[12.5px] font-bold text-[#04326D]">
-                                                        ${c.total_usd.toLocaleString('fr-FR')}
+                                                        ${c.total_usd.toLocaleString(__('fr-FR'))}
                                                     </p>
                                                     <p className="text-[10px] text-emerald-700 font-bold">
-                                                        Approuvé : ${c.decaisse_usd.toLocaleString('fr-FR')}
+                                                        {__('Approuvé : $')}{' '}{c.decaisse_usd.toLocaleString(__('fr-FR'))}
                                                     </p>
                                                 </div>
                                             </div>
@@ -715,23 +704,21 @@ export default function DirectorDashboard({
                     <header className="px-4 py-3 border-b border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                             <h2 className="text-[13px] font-bold text-[#0B192C]">
-                                Niveau d&apos;avancement des réquisitions
-                            </h2>
+                                {__('Niveau d\'avancement des réquisitions')}{' '}</h2>
                             <p className="text-[11px] text-gray-500 mt-0.5">
-                                Cliquez sur une ligne pour consulter le circuit complet et l&apos;historique des visas.
-                            </p>
+                                {__('Cliquez sur une ligne pour consulter le circuit complet et l\'historique des visas.')}{' '}</p>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                            <FilterSelect value={selectedProject} onChange={setSelectedProject} label="Projet">
-                                <option value="all">Tous les projets</option>
+                            <FilterSelect value={selectedProject} onChange={setSelectedProject} label={__('Projet')}>
+                                <option value="all">{__('Tous les projets')}{' '}</option>
                                 {projectsStats.map((p) => (
                                     <option key={p.id} value={p.name}>{p.name}</option>
                                 ))}
                             </FilterSelect>
 
-                            <FilterSelect value={selectedCaisse} onChange={setSelectedCaisse} label="Caisse">
-                                <option value="all">Toutes les caisses</option>
+                            <FilterSelect value={selectedCaisse} onChange={setSelectedCaisse} label={__('Caisse')}>
+                                <option value="all">{__('Toutes les caisses')}{' '}</option>
                                 {caissesStats.map((c, i) => (
                                     <option key={i} value={c.caisse}>{c.caisse}</option>
                                 ))}
@@ -740,11 +727,11 @@ export default function DirectorDashboard({
                             <FilterSelect
                                 value={decaissementFilter}
                                 onChange={(v) => setDecaissementFilter(v as 'all' | 'decaissees' | 'non_decaissees')}
-                                label="Statut"
+                                label={__('Statut')}
                             >
-                                <option value="all">Toutes</option>
-                                <option value="decaissees">Approuvées / PR</option>
-                                <option value="non_decaissees">En cours</option>
+                                <option value="all">{__('Toutes')}{' '}</option>
+                                <option value="decaissees">{__('Approuvées / PR')}{' '}</option>
+                                <option value="non_decaissees">{__('En cours')}{' '}</option>
                             </FilterSelect>
                         </div>
                     </header>
@@ -759,20 +746,20 @@ export default function DirectorDashboard({
                             <table className="w-full text-left text-[12.5px] border-collapse">
                                 <thead>
                                     <tr className="bg-[#0B192C] text-white text-[10px] uppercase tracking-widest font-bold">
-                                        <th className="py-2.5 px-4">Numéro</th>
-                                        <th className="py-2.5 px-4">Projet / Caisse</th>
-                                        <th className="py-2.5 px-4">Demandeur</th>
-                                        <th className="py-2.5 px-4 text-right">Montant</th>
-                                        <th className="py-2.5 px-4 text-center">Workflow</th>
-                                        <th className="py-2.5 px-4 text-center">Décision DG</th>
-                                        <th className="py-2.5 px-4 text-right">Actions</th>
+                                        <th className="py-2.5 px-4">{__('Numéro')}{' '}</th>
+                                        <th className="py-2.5 px-4">{__('Projet / Caisse')}{' '}</th>
+                                        <th className="py-2.5 px-4">{__('Demandeur')}{' '}</th>
+                                        <th className="py-2.5 px-4 text-right">{__('Montant')}{' '}</th>
+                                        <th className="py-2.5 px-4 text-center">{__('Workflow')}{' '}</th>
+                                        <th className="py-2.5 px-4 text-center">{__('Décision DG')}{' '}</th>
+                                        <th className="py-2.5 px-4 text-right">{__('Actions')}{' '}</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-[#E2E8F0]">
                                     {filteredList.map((req) => (
                                         <tr
                                             key={req.id}
-                                            className={`cursor-pointer transition ${req.is_delayed ? 'bg-red-50 hover:bg-red-100' : 'hover:bg-[#F9F9FF]'}`}
+                                            className={`cursor-pointer transition ${req.is_delayed ? "bg-red-50 hover:bg-red-100" : "hover:bg-[#F9F9FF]"}`}
                                             onClick={() => setDetailReq(req)}
                                         >
                                             <td className="py-3 px-4 whitespace-nowrap">
@@ -780,14 +767,13 @@ export default function DirectorDashboard({
                                                     {req.is_delayed && (
                                                         <AlertTriangle className="w-4 h-4 text-red-600 animate-pulse" aria-label="En attente de traitement depuis plus de 48h" />
                                                     )}
-                                                    <span className={`font-mono font-bold ${req.is_delayed ? 'text-red-700' : 'text-[#04326D]'}`}>
+                                                    <span className={`font-mono font-bold ${req.is_delayed ? "text-red-700" : "text-[#04326D]"}`}>
                                                         {req.numero}
                                                     </span>
                                                 </div>
                                                 {req.is_urgent && (
                                                     <span className="mt-1 inline-block text-[9px] font-bold text-red-700 bg-red-50 border border-red-200 px-1.5 py-0.5 rounded uppercase tracking-wider">
-                                                        Urgent
-                                                    </span>
+                                                        {__('Urgent')}{' '}</span>
                                                 )}
                                             </td>
                                             <td className="py-3 px-4">
@@ -807,12 +793,10 @@ export default function DirectorDashboard({
                                             <td className="py-3 px-4 text-center whitespace-nowrap">
                                                 {req.is_decaissee ? (
                                                     <span className="inline-flex items-center text-[10px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded uppercase tracking-wide">
-                                                        Approuvée / PR
-                                                    </span>
+                                                        {__('Approuvée / PR')}{' '}</span>
                                                 ) : (
                                                     <span className="inline-flex items-center text-[10px] font-bold text-gray-500 bg-gray-100 border border-gray-200 px-2 py-0.5 rounded uppercase tracking-wide">
-                                                        En attente
-                                                    </span>
+                                                        {__('En attente')}{' '}</span>
                                                 )}
                                             </td>
                                             <td className="py-3 px-4 text-right whitespace-nowrap">
@@ -820,15 +804,14 @@ export default function DirectorDashboard({
                                                     className="inline-flex items-center gap-1"
                                                     onClick={(e) => e.stopPropagation()}
                                                 >
-                                                    {req.statusCode === 'visa_admin' && (
+                                                    {req.statusCode === __('visa_admin') && (
                                                         <>
                                                             <button
                                                                 type="button"
                                                                 onClick={() => handleOpenSignature(req)}
                                                                 className="px-2.5 py-1 bg-[#10B981] hover:bg-[#059669] text-white rounded text-[11px] font-bold transition"
                                                             >
-                                                                Approuver
-                                                            </button>
+                                                                {__('Approuver')}{' '}</button>
                                                             <button
                                                                 type="button"
                                                                 onClick={() => {
@@ -837,8 +820,7 @@ export default function DirectorDashboard({
                                                                 }}
                                                                 className="px-2.5 py-1 bg-red-700 hover:bg-red-800 text-white rounded text-[11px] font-bold transition"
                                                             >
-                                                                Rejeter
-                                                            </button>
+                                                                {__('Rejeter')}{' '}</button>
                                                         </>
                                                     )}
                                                     <IconButton
@@ -881,10 +863,9 @@ export default function DirectorDashboard({
                         <div className="text-center border-b pb-3">
                             <ShieldCheck className="w-8 h-8 text-emerald-600 mx-auto mb-1" />
                             <h3 className="text-sm font-bold uppercase text-[#0B192C]">
-                                Approbation Finale Direction
-                            </h3>
+                                {__('Approbation Finale Direction')}{' '}</h3>
                             <p className="text-[11px] text-gray-500">
-                                Réquisition N° <strong className="font-mono text-[#04326D]">{signReq.numero}</strong> • {money(signReq.montantTotal, signReq.devise)}
+                                {__('Réquisition N°')}{' '}<strong className="font-mono text-[#04326D]">{signReq.numero}</strong> • {money(signReq.montantTotal, signReq.devise)}
                             </p>
                         </div>
 
@@ -897,8 +878,7 @@ export default function DirectorDashboard({
                         <form onSubmit={(e) => { e.preventDefault(); handleSubmitSignature((e.target as any).pin.value); }} className="space-y-3 text-xs">
                             <div>
                                 <label className="block font-bold text-gray-700 mb-1">
-                                    Observation de la Direction (Optionnel) :
-                                </label>
+                                    {__('Observation de la Direction (Optionnel) :')}{' '}</label>
                                 <textarea
                                     rows={2}
                                     value={observationDirection}
@@ -910,8 +890,7 @@ export default function DirectorDashboard({
 
                             <div>
                                 <label className="block font-bold text-gray-700 mb-1">
-                                    Code PIN de la Direction *
-                                </label>
+                                    {__('Code PIN de la Direction *')}{' '}</label>
                                 <input
                                     name="pin"
                                     type="password"
@@ -923,7 +902,7 @@ export default function DirectorDashboard({
                             </div>
 
                             <p className="text-[10px] text-gray-400 leading-tight">
-                                Cette validation autorise la création du Payment Request officiel ({signReq.nature === 'Service' ? 'transmis au Manager de Projet' : 'transmis au Responsable des Achats'}).
+                                {__('Cette validation autorise la création du Payment Request officiel (')}{' '}{signReq.nature === 'Service' ? __('transmis au Manager de Projet') : __('transmis au Responsable des Achats')}).
                             </p>
 
                             <div className="flex justify-end gap-2 pt-2 border-t">
@@ -932,14 +911,13 @@ export default function DirectorDashboard({
                                     onClick={() => setSignReq(null)}
                                     className="px-3 py-1.5 border rounded text-xs text-gray-600 hover:bg-gray-50"
                                 >
-                                    Annuler
-                                </button>
+                                    {__('Annuler')}{' '}</button>
                                 <button
                                     type="submit"
                                     disabled={signing}
                                     className="px-4 py-1.5 bg-[#10B981] hover:bg-[#059669] text-white rounded text-xs font-bold shadow disabled:opacity-50"
                                 >
-                                    {signing ? 'Validation...' : 'Signer & Approuver'}
+                                    {signing ? __('Validation...') : __('Signer & Approuver')}
                                 </button>
                             </div>
                         </form>
@@ -952,14 +930,12 @@ export default function DirectorDashboard({
                 <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-4">
                     <form onSubmit={handleReject} className="w-full max-w-lg space-y-4 rounded bg-white p-6 shadow-xl">
                         <h2 className="font-bold text-gray-900 text-base">
-                            Rejeter la réquisition {rejectReq.numero}
+                            {__('Rejeter la réquisition')}{' '}{rejectReq.numero}
                         </h2>
                         <p className="text-xs text-gray-600">
-                            Le dossier sera retourné au <strong>Chef de Projet (Project Manager)</strong> pour arbitrage et correction.
-                        </p>
+                            {__('Le dossier sera retourné au')}{' '}<strong>{__('Chef de Projet (Project Manager)')}{' '}</strong> {__('pour arbitrage et correction.')}{' '}</p>
                         <label className="block text-xs font-semibold text-gray-700">
-                            Motif du rejet (Obligatoire) * :
-                            <textarea
+                            {__('Motif du rejet (Obligatoire) * :')}{' '}<textarea
                                 required
                                 autoFocus
                                 rows={4}
@@ -976,14 +952,13 @@ export default function DirectorDashboard({
                                 onClick={() => setRejectReq(null)}
                                 className="rounded border px-3.5 py-1.5 text-xs text-gray-700 font-semibold hover:bg-gray-50"
                             >
-                                Annuler
-                            </button>
+                                {__('Annuler')}{' '}</button>
                             <button
                                 type="submit"
                                 disabled={rejecting || !rejectionReason.trim()}
                                 className="rounded bg-red-700 px-4 py-1.5 text-xs font-bold text-white hover:bg-red-800 disabled:opacity-60 transition"
                             >
-                                {rejecting ? 'Envoi en cours…' : 'Rejeter et renvoyer au Chef de Projet'}
+                                {rejecting ? __('Envoi en cours…') : __('Rejeter et renvoyer au Chef de Projet')}
                             </button>
                         </div>
                     </form>
@@ -1041,6 +1016,7 @@ function IconButton({ title, onClick, icon }: { title: string; onClick: () => vo
 }
 
 function WorkflowBadge({ level }: { level: { step: number; label: string; color: string } }) {
+    const { __ } = useTranslation();
     const map: Record<string, string> = {
         emerald: 'bg-emerald-100 text-emerald-800 border-emerald-200',
         green: 'bg-green-100 text-green-900 border-green-200',
@@ -1053,7 +1029,7 @@ function WorkflowBadge({ level }: { level: { step: number; label: string; color:
     const cls = map[level.color] ?? 'bg-gray-100 text-gray-700 border-gray-200';
     return (
         <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border uppercase tracking-wide ${cls}`}>
-            <span>Étape {level.step}</span>
+            <span>{__('Étape')}{' '}{level.step}</span>
             <span className="opacity-50">·</span>
             <span>{level.label}</span>
         </span>

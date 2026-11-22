@@ -11,6 +11,7 @@ import {
     HeartHandshake,
     UserCheck,
 } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 interface OptionItem {
     id: string;
@@ -49,6 +50,7 @@ export default function UsersEdit({
     sites = [],
     roles = [],
 }: Props) {
+    const { __ } = useTranslation();
     const currentUser = propUser || propTargetUser;
 
     const form = useForm<{
@@ -79,8 +81,7 @@ export default function UsersEdit({
         return (
             <AppLayout>
                 <div className="max-w-3xl mx-auto p-6 erp-card text-center text-xs text-slate-500">
-                    Chargement des données de l&apos;utilisateur...
-                </div>
+                    {__('Chargement des données de l\'utilisateur...')}{' '}</div>
             </AppLayout>
         );
     }
@@ -144,25 +145,24 @@ export default function UsersEdit({
                     <div>
                         <nav className="text-[11px] font-medium text-slate-500 mb-1 flex items-center gap-1.5">
                             <Users className="w-3.5 h-3.5 text-primary" />
-                            <span>Administration</span>
+                            <span>{__('Administration')}{' '}</span>
                             <span>/</span>
-                            <span className="text-slate-900 font-semibold">Modifier Utilisateur</span>
+                            <span className="text-slate-900 font-semibold">{__('Modifier Utilisateur')}{' '}</span>
                         </nav>
-                        <h1>Compte : {currentUser.name}</h1>
+                        <h1>{__('Compte :')}{' '}{currentUser.name}</h1>
                     </div>
-                    <Link href={route('admin.users.index')} className="erp-btn-secondary">
-                        Retour
-                    </Link>
+                    <Link href={route("admin.users.index")} className="erp-btn-secondary">
+                        {__('Retour')}{' '}</Link>
                 </header>
 
                 <form onSubmit={handleSubmit} className="erp-card p-6 space-y-5 text-xs">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label className="erp-label">Nom Complet *</label>
+                            <label className="erp-label">{__('Nom Complet *')}{' '}</label>
                             <input
                                 type="text"
                                 value={form.data.name}
-                                onChange={(e) => form.setData('name', e.target.value)}
+                                onChange={(e) => form.setData("name", e.target.value)}
                                 className="erp-input"
                                 required
                             />
@@ -170,11 +170,11 @@ export default function UsersEdit({
                         </div>
 
                         <div>
-                            <label className="erp-label">Adresse Email *</label>
+                            <label className="erp-label">{__('Adresse Email *')}{' '}</label>
                             <input
                                 type="email"
                                 value={form.data.email}
-                                onChange={(e) => form.setData('email', e.target.value)}
+                                onChange={(e) => form.setData("email", e.target.value)}
                                 className="erp-input"
                                 required
                             />
@@ -184,14 +184,14 @@ export default function UsersEdit({
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div>
-                            <label className="erp-label">Nouveau Mot de Passe</label>
+                            <label className="erp-label">{__('Nouveau Mot de Passe')}{' '}</label>
                             <div className="relative">
                                 <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                                 <input
                                     type="password"
-                                    placeholder="Laisser vide pour conserver"
+                                    placeholder={__('Laisser vide pour conserver')}
                                     value={form.data.password}
-                                    onChange={(e) => form.setData('password', e.target.value)}
+                                    onChange={(e) => form.setData("password", e.target.value)}
                                     className="erp-input pl-8"
                                 />
                             </div>
@@ -199,7 +199,7 @@ export default function UsersEdit({
                         </div>
 
                         <div>
-                            <label className="erp-label">Rôle Système *</label>
+                            <label className="erp-label">{__('Rôle Système *')}{' '}</label>
                             <select
                                 value={form.data.role}
                                 onChange={(e) => handleRoleChange(e.target.value)}
@@ -219,14 +219,14 @@ export default function UsersEdit({
                         </div>
 
                         <div>
-                            <label className="erp-label">Statut du Compte *</label>
+                            <label className="erp-label">{__('Statut du Compte *')}{' '}</label>
                             <select
                                 value={form.data.status}
-                                onChange={(e) => form.setData('status', e.target.value as 'active' | 'inactive')}
+                                onChange={(e) => form.setData("status", e.target.value as "active" | "inactive")}
                                 className="erp-input font-semibold"
                             >
-                                <option value="active">Actif</option>
-                                <option value="inactive">Désactivé (Bloqué)</option>
+                                <option value="active">{__('Actif')}{' '}</option>
+                                <option value="inactive">{__('Désactivé (Bloqué)')}{' '}</option>
                             </select>
                         </div>
                     </div>
@@ -236,53 +236,50 @@ export default function UsersEdit({
                             <div className="flex items-center gap-2">
                                 <UserCheck className="w-4 h-4 text-primary" />
                                 <span className="font-semibold text-slate-900 text-xs">
-                                    Niveau dans le poste d&apos;approbation (Délégation de signature)
-                                </span>
+                                    {__('Niveau dans le poste d\'approbation (Délégation de signature)')}{' '}</span>
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <label
                                     className={`p-3 rounded border cursor-pointer transition-colors flex items-start gap-2.5 ${
                                         form.data.position_rank === 'titulaire'
-                                            ? 'bg-white border-primary ring-1 ring-primary/20'
-                                            : 'bg-white/60 border-slate-200 hover:bg-white'
+                                            ? "bg-white border-primary ring-1 ring-primary/20"
+                                            : "bg-white/60 border-slate-200 hover:bg-white"
                                     }`}
                                 >
                                     <input
                                         type="radio"
                                         name="position_rank"
                                         value="titulaire"
-                                        checked={form.data.position_rank === 'titulaire'}
-                                        onChange={() => form.setData('position_rank', 'titulaire')}
+                                        checked={form.data.position_rank === "titulaire"}
+                                        onChange={() => form.setData("position_rank", "titulaire")}
                                         className="mt-0.5 text-primary"
                                     />
                                     <div>
-                                        <span className="font-semibold text-slate-900 block">Titulaire</span>
+                                        <span className="font-semibold text-slate-900 block">{__('Titulaire')}{' '}</span>
                                         <span className="text-[11px] text-slate-500 leading-snug block mt-0.5">
-                                            Reçoit les réquisitions par défaut et peut déléguer sa signature à un adjoint.
-                                        </span>
+                                            {__('Reçoit les réquisitions par défaut et peut déléguer sa signature à un adjoint.')}{' '}</span>
                                     </div>
                                 </label>
 
                                 <label
                                     className={`p-3 rounded border cursor-pointer transition-colors flex items-start gap-2.5 ${
                                         form.data.position_rank === 'adjoint'
-                                            ? 'bg-white border-primary ring-1 ring-primary/20'
-                                            : 'bg-white/60 border-slate-200 hover:bg-white'
+                                            ? "bg-white border-primary ring-1 ring-primary/20"
+                                            : "bg-white/60 border-slate-200 hover:bg-white"
                                     }`}
                                 >
                                     <input
                                         type="radio"
                                         name="position_rank"
                                         value="adjoint"
-                                        checked={form.data.position_rank === 'adjoint'}
-                                        onChange={() => form.setData('position_rank', 'adjoint')}
+                                        checked={form.data.position_rank === "adjoint"}
+                                        onChange={() => form.setData("position_rank", "adjoint")}
                                         className="mt-0.5 text-primary"
                                     />
                                     <div>
-                                        <span className="font-semibold text-slate-900 block">Adjoint / Assistant</span>
+                                        <span className="font-semibold text-slate-900 block">{__('Adjoint / Assistant')}{' '}</span>
                                         <span className="text-[11px] text-slate-500 leading-snug block mt-0.5">
-                                            N&apos;approuve les réquisitions que sur délégation active du Titulaire.
-                                        </span>
+                                            {__('N\'approuve les réquisitions que sur délégation active du Titulaire.')}{' '}</span>
                                     </div>
                                 </label>
                             </div>
@@ -296,23 +293,21 @@ export default function UsersEdit({
                                     <MapPin className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                                     <div>
                                         <h3 className="font-semibold text-slate-900 text-xs">
-                                            Affectation exclusive à un Site Opérationnel
-                                        </h3>
+                                            {__('Affectation exclusive à un Site Opérationnel')}{' '}</h3>
                                         <p className="text-[11px] text-slate-600 leading-relaxed mt-0.5">
-                                            Un coordinateur est rattaché uniquement à un site et accède aux projets associés.
-                                        </p>
+                                            {__('Un coordinateur est rattaché uniquement à un site et accède aux projets associés.')}{' '}</p>
                                     </div>
                                 </div>
 
                                 <div>
-                                    <label className="erp-label">Site Opérationnel géré par le Coordinateur *</label>
+                                    <label className="erp-label">{__('Site Opérationnel géré par le Coordinateur *')}{' '}</label>
                                     <select
                                         value={form.data.site_id}
-                                        onChange={(e) => form.setData('site_id', e.target.value)}
+                                        onChange={(e) => form.setData("site_id", e.target.value)}
                                         className="erp-input font-medium"
                                         required
                                     >
-                                        <option value="">— Sélectionner un site —</option>
+                                        <option value="">{__('— Sélectionner un site —')}{' '}</option>
                                         {sites.map((s) => (
                                             <option key={s.id} value={s.id}>{s.name}</option>
                                         ))}
@@ -326,21 +321,20 @@ export default function UsersEdit({
                                     <HeartHandshake className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                                     <div>
                                         <h3 className="font-semibold text-slate-900 text-xs">
-                                            Affectation DSO (Assistant Social — Multi-projets)
-                                        </h3>
+                                            {__('Affectation DSO (Assistant Social — Multi-projets)')}{' '}</h3>
                                     </div>
                                 </div>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
-                                        <label className="erp-label">Projet Principal d&apos;Affectation *</label>
+                                        <label className="erp-label">{__('Projet Principal d\'Affectation *')}{' '}</label>
                                         <select
                                             value={form.data.project_id}
                                             onChange={(e) => handlePrimaryDsoProjectChange(e.target.value)}
                                             className="erp-input font-medium"
                                             required
                                         >
-                                            <option value="">— Sélectionner le projet principal —</option>
+                                            <option value="">{__('— Sélectionner le projet principal —')}{' '}</option>
                                             {projects.map((p) => (
                                                 <option key={p.id} value={p.id}>{p.name}</option>
                                             ))}
@@ -349,13 +343,13 @@ export default function UsersEdit({
                                     </div>
 
                                     <div>
-                                        <label className="erp-label">Site de Rattachement (Optionnel)</label>
+                                        <label className="erp-label">{__('Site de Rattachement (Optionnel)')}{' '}</label>
                                         <select
                                             value={form.data.site_id}
-                                            onChange={(e) => form.setData('site_id', e.target.value)}
+                                            onChange={(e) => form.setData("site_id", e.target.value)}
                                             className="erp-input"
                                         >
-                                            <option value="">Aucun site spécifique</option>
+                                            <option value="">{__('Aucun site spécifique')}{' '}</option>
                                             {sites.map((s) => (
                                                 <option key={s.id} value={s.id}>{s.name}</option>
                                             ))}
@@ -364,7 +358,7 @@ export default function UsersEdit({
                                 </div>
 
                                 <div>
-                                    <label className="erp-label">Projets autorisés pour ses réquisitions sociales</label>
+                                    <label className="erp-label">{__('Projets autorisés pour ses réquisitions sociales')}{' '}</label>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                         {projects.map((proj) => {
                                             const isPrimary = proj.id === form.data.project_id;
@@ -373,7 +367,7 @@ export default function UsersEdit({
                                                 <label
                                                     key={proj.id}
                                                     className={`flex items-center justify-between p-2 rounded border cursor-pointer transition-colors ${
-                                                        checked ? 'bg-white border-primary text-primary font-medium' : 'bg-white/60 border-slate-200 text-slate-700'
+                                                        checked ? "bg-white border-primary text-primary font-medium" : "bg-white/60 border-slate-200 text-slate-700"
                                                     }`}
                                                 >
                                                     <span className="flex items-center gap-2 truncate">
@@ -388,8 +382,7 @@ export default function UsersEdit({
                                                     </span>
                                                     {isPrimary && (
                                                         <span className="text-[9.5px] bg-primary-soft text-primary px-1.5 py-0.5 rounded font-medium">
-                                                            Principal
-                                                        </span>
+                                                            {__('Principal')}{' '}</span>
                                                     )}
                                                 </label>
                                             );
@@ -403,20 +396,19 @@ export default function UsersEdit({
                                     <FolderKanban className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                                     <div>
                                         <h3 className="font-semibold text-slate-900 text-xs">
-                                            Affectation à un Projet Institutionnel
-                                        </h3>
+                                            {__('Affectation à un Projet Institutionnel')}{' '}</h3>
                                     </div>
                                 </div>
 
                                 <div>
-                                    <label className="erp-label">Projet de Rattachement *</label>
+                                    <label className="erp-label">{__('Projet de Rattachement *')}{' '}</label>
                                     <select
                                         value={form.data.project_id}
-                                        onChange={(e) => form.setData('project_id', e.target.value)}
+                                        onChange={(e) => form.setData("project_id", e.target.value)}
                                         className="erp-input font-medium"
                                         required
                                     >
-                                        <option value="">— Sélectionner un projet —</option>
+                                        <option value="">{__('— Sélectionner un projet —')}{' '}</option>
                                         {projects.map((p) => (
                                             <option key={p.id} value={p.id}>{p.name}</option>
                                         ))}
@@ -427,13 +419,13 @@ export default function UsersEdit({
                         ) : (
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
-                                    <label className="erp-label">Projet de Rattachement</label>
+                                    <label className="erp-label">{__('Projet de Rattachement')}{' '}</label>
                                     <select
                                         value={form.data.project_id}
-                                        onChange={(e) => form.setData('project_id', e.target.value)}
+                                        onChange={(e) => form.setData("project_id", e.target.value)}
                                         className="erp-input"
                                     >
-                                        <option value="">Aucun projet spécifique</option>
+                                        <option value="">{__('Aucun projet spécifique')}{' '}</option>
                                         {projects.map((p) => (
                                             <option key={p.id} value={p.id}>{p.name}</option>
                                         ))}
@@ -441,13 +433,13 @@ export default function UsersEdit({
                                 </div>
 
                                 <div>
-                                    <label className="erp-label">Site Opérationnel</label>
+                                    <label className="erp-label">{__('Site Opérationnel')}{' '}</label>
                                     <select
                                         value={form.data.site_id}
-                                        onChange={(e) => form.setData('site_id', e.target.value)}
+                                        onChange={(e) => form.setData("site_id", e.target.value)}
                                         className="erp-input"
                                     >
-                                        <option value="">Aucun site spécifique</option>
+                                        <option value="">{__('Aucun site spécifique')}{' '}</option>
                                         {sites.map((s) => (
                                             <option key={s.id} value={s.id}>{s.name}</option>
                                         ))}
@@ -457,30 +449,28 @@ export default function UsersEdit({
                         )}
                     </div>
 
-                    {form.data.role === 'admin_manager' && (
+                    {form.data.role === __('admin_manager') && (
                         <div className="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded space-y-1.5">
                             <label className="flex items-center gap-2 cursor-pointer">
                                 <input
                                     type="checkbox"
                                     checked={form.data.is_director_interim}
-                                    onChange={(e) => form.setData('is_director_interim', e.target.checked)}
+                                    onChange={(e) => form.setData("is_director_interim", e.target.checked)}
                                     className="rounded border-emerald-600 text-emerald-700 w-4 h-4"
                                 />
                                 <span className="font-semibold text-emerald-950 text-xs flex items-center gap-1.5">
                                     <ShieldCheck className="w-4 h-4 text-emerald-700" />
-                                    Habiliter comme Intérimaire permanent de la Direction Générale (P.O.)
-                                </span>
+                                    {__('Habiliter comme Intérimaire permanent de la Direction Générale (P.O.)')}{' '}</span>
                             </label>
                         </div>
                     )}
 
                     <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
-                        <Link href={route('admin.users.index')} className="erp-btn-secondary">
-                            Annuler
-                        </Link>
+                        <Link href={route("admin.users.index")} className="erp-btn-secondary">
+                            {__('Annuler')}{' '}</Link>
                         <button type="submit" disabled={form.processing} className="erp-btn-primary">
                             <Save className="w-4 h-4" />
-                            <span>Enregistrer les Modifications</span>
+                            <span>{__('Enregistrer les Modifications')}{' '}</span>
                         </button>
                     </div>
                 </form>

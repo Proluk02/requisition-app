@@ -17,7 +17,9 @@ class DailyWorkflowReportNotification extends Notification
         public array $approvedUpdates,
         public array $paymentRequestsSummary,
         public string $reportDate
-    ) {}
+    ) {
+        $this->locale = app()->getLocale();
+    }
 
     public function via(object $notifiable): array
     {

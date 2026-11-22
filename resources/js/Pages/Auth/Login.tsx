@@ -3,6 +3,7 @@ import InputError from '@/Components/InputError';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { FormEventHandler, useState } from 'react';
 import { Eye, EyeOff, ArrowRight, Loader2, ShieldCheck } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 export default function Login({
     status,
@@ -11,6 +12,7 @@ export default function Login({
     status?: string;
     canResetPassword: boolean;
 }) {
+    const { __ } = useTranslation();
     const [showPassword, setShowPassword] = useState(false);
 
     const { data, setData, post, processing, errors, reset } = useForm({
@@ -28,7 +30,7 @@ export default function Login({
 
     return (
         <>
-            <Head title="Connexion — Bon Pasteur Kolwezi" />
+            <Head title={__('Connexion — Bon Pasteur Kolwezi')} />
 
             <div className="flex min-h-screen bg-white antialiased dark:bg-sidebar">
 
@@ -45,25 +47,22 @@ export default function Login({
                         <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-white shadow-lg overflow-hidden">
                             <img
                                 src="/assets/images/logo.png"
-                                alt="Bon Pasteur Kolwezi"
+                                alt={__('Bon Pasteur Kolwezi')}
                                 className="h-10 w-10 object-contain p-0.5"
                             />
                         </div>
                         <div className="flex flex-col leading-tight">
                             <span className="text-sm font-bold text-white">
-                                Bon Pasteur Kolwezi
-                            </span>
+                                {__('Bon Pasteur Kolwezi')}{' '}</span>
                             <span className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-[#B2BED6]">
-                                Système de Gestion des Réquisitions
-                            </span>
+                                {__('Système de Gestion des Réquisitions')}{' '}</span>
                         </div>
                     </div>
 
                     {/* Mention bas */}
                     <div className="absolute bottom-10 left-10 right-10 z-10">
                         <p className="text-[12.5px] font-medium text-white/70">
-                            © {new Date().getFullYear()} Bon Pasteur Kolwezi — Tous droits réservés.
-                        </p>
+                            © {new Date().getFullYear()} {__('Bon Pasteur Kolwezi — Tous droits réservés.')}{' '}</p>
                     </div>
                 </aside>
 
@@ -77,7 +76,7 @@ export default function Login({
                             <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-lg border border-outline-soft bg-white shadow-sm dark:border-white/10 lg:hidden overflow-hidden">
                                 <img
                                     src="/assets/images/logo.png"
-                                    alt="Bon Pasteur Kolwezi"
+                                    alt={__('Bon Pasteur Kolwezi')}
                                     className="h-10 w-10 object-contain p-0.5"
                                 />
                             </div>
@@ -85,18 +84,15 @@ export default function Login({
                             <div className="mb-5 hidden h-16 w-16 items-center justify-center rounded-lg border border-outline-soft bg-white shadow-sm dark:border-white/10 lg:flex overflow-hidden">
                                 <img
                                     src="/assets/images/logo.png"
-                                    alt="Bon Pasteur Kolwezi"
+                                    alt={__('Bon Pasteur Kolwezi')}
                                     className="h-12 w-12 object-contain p-0.5"
                                 />
                             </div>
 
                             <h1 className="text-[22px] font-extrabold tracking-tight text-on-surface dark:text-white sm:text-2xl">
-                                Connectez-vous à votre compte
-                            </h1>
+                                {__('Connectez-vous à votre compte')}{' '}</h1>
                             <p className="mt-2 max-w-xs text-[13.5px] leading-relaxed text-slate-600 dark:text-slate-400">
-                                Entrez votre e-mail et votre mot de passe ci-dessous pour vous
-                                connecter.
-                            </p>
+                                {__('Entrez votre e-mail et votre mot de passe ci-dessous pour vous connecter.')}{' '}</p>
                         </div>
 
                         {/* Statut */}
@@ -114,8 +110,7 @@ export default function Login({
                                     htmlFor="email"
                                     className="mb-1.5 block text-[13px] font-semibold text-on-surface dark:text-slate-200"
                                 >
-                                    Adresse e-mail
-                                </label>
+                                    {__('Adresse e-mail')}{' '}</label>
                                 <input
                                     id="email"
                                     type="email"
@@ -123,8 +118,8 @@ export default function Login({
                                     value={data.email}
                                     autoComplete="username"
                                     autoFocus
-                                    onChange={(e) => setData('email', e.target.value)}
-                                    placeholder="exemple@bonpasteur-kolwezi.org"
+                                    onChange={(e) => setData("email", e.target.value)}
+                                    placeholder={__('exemple@bonpasteur-kolwezi.org')}
                                     className="block w-full rounded-md border border-outline-variant bg-white px-3.5 py-2.5 text-sm text-on-surface placeholder-slate-400 shadow-sm transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25 dark:border-white/15 dark:bg-white/[0.04] dark:text-white dark:placeholder-slate-500 dark:focus:border-tertiary dark:focus:ring-tertiary/25"
                                 />
                                 <InputError message={errors.email} className="mt-1.5 text-[12.5px]" />
@@ -137,26 +132,24 @@ export default function Login({
                                         htmlFor="password"
                                         className="block text-[13px] font-semibold text-on-surface dark:text-slate-200"
                                     >
-                                        Mot de passe
-                                    </label>
+                                        {__('Mot de passe')}{' '}</label>
                                     {canResetPassword && (
                                         <Link
-                                            href={route('password.request')}
+                                            href={route("password.request")}
                                             className="text-[12.5px] font-medium text-primary underline-offset-2 hover:underline focus:outline-none focus-visible:underline dark:text-[#FFB86B]"
                                         >
-                                            Mot de passe oublié ?
-                                        </Link>
+                                            {__('Mot de passe oublié ?')}{' '}</Link>
                                     )}
                                 </div>
 
                                 <div className="relative">
                                     <input
                                         id="password"
-                                        type={showPassword ? 'text' : 'password'}
+                                        type={showPassword ? "text" : "password"}
                                         name="password"
                                         value={data.password}
                                         autoComplete="current-password"
-                                        onChange={(e) => setData('password', e.target.value)}
+                                        onChange={(e) => setData("password", e.target.value)}
                                         placeholder="••••••••"
                                         className="block w-full rounded-md border border-outline-variant bg-white px-3.5 py-2.5 pr-11 text-sm text-on-surface placeholder-slate-400 shadow-sm transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25 dark:border-white/15 dark:bg-white/[0.04] dark:text-white dark:placeholder-slate-500 dark:focus:border-tertiary dark:focus:ring-tertiary/25"
                                     />
@@ -165,8 +158,8 @@ export default function Login({
                                         onClick={() => setShowPassword((v) => !v)}
                                         aria-label={
                                             showPassword
-                                                ? 'Masquer le mot de passe'
-                                                : 'Afficher le mot de passe'
+                                                ? __('Masquer le mot de passe')
+                                                : __('Afficher le mot de passe')
                                         }
                                         tabIndex={-1}
                                         className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-slate-500 transition-colors hover:text-primary focus:outline-none dark:text-slate-400 dark:hover:text-tertiary"
@@ -189,11 +182,10 @@ export default function Login({
                                 <Checkbox
                                     name="remember"
                                     checked={data.remember}
-                                    onChange={(e) => setData('remember', e.target.checked)}
+                                    onChange={(e) => setData("remember", e.target.checked)}
                                 />
                                 <span className="text-[13px] text-slate-600 dark:text-slate-300">
-                                    Se souvenir de moi
-                                </span>
+                                    {__('Se souvenir de moi')}{' '}</span>
                             </label>
 
                             {/* Submit */}
@@ -205,12 +197,10 @@ export default function Login({
                                 {processing ? (
                                     <>
                                         <Loader2 className="h-4 w-4 animate-spin" />
-                                        Connexion…
-                                    </>
+                                        {__('Connexion…')}{' '}</>
                                 ) : (
                                     <>
-                                        Se connecter
-                                        <ArrowRight className="h-4 w-4" />
+                                        {__('Se connecter')}{' '}<ArrowRight className="h-4 w-4" />
                                     </>
                                 )}
                             </button>
@@ -223,13 +213,12 @@ export default function Login({
                             </div>
                             <div className="relative flex justify-center text-[11px] font-semibold uppercase tracking-[0.1em]">
                                 <span className="bg-white px-3 text-slate-500 dark:bg-sidebar dark:text-slate-400">
-                                    ou
-                                </span>
+                                    {__('ou')}{' '}</span>
                             </div>
                         </div>
 
                         <a
-                            href={route('google.login')}
+                            href={route("google.login")}
                             className="flex w-full items-center justify-center gap-3 rounded-md border border-outline-variant bg-white px-4 py-2.5 text-sm font-semibold text-on-surface shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 dark:border-white/15 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.08] dark:focus-visible:ring-white/40"
                         >
                             <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
@@ -250,14 +239,11 @@ export default function Login({
                                     d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
                                 />
                             </svg>
-                            Continuer avec Google
-                        </a>
+                            {__('Continuer avec Google')}{' '}</a>
 
                         {/* Note de bas de page */}
                         <p className="mt-8 text-center text-[12px] leading-relaxed text-slate-500 dark:text-slate-400">
-                            Accès réservé aux comptes autorisés par l'administration de Bon
-                            Pasteur Kolwezi.
-                        </p>
+                            {__('Accès réservé aux comptes autorisés par l\'administration de Bon Pasteur Kolwezi.')}{' '}</p>
                     </div>
                 </main>
             </div>

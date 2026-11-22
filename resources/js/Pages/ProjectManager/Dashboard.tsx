@@ -22,7 +22,9 @@ import {
     Layers,
     Trash2,
     MapPin,
+    Download,
 } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 interface Signature {
     role: string;
@@ -157,6 +159,7 @@ export default function ProjectManagerDashboard({
     canProjectSubmitNow?: boolean;
     specialSessions?: SpecialSessionItem[];
 }) {
+    const { __ } = useTranslation();
     const { auth } = usePage<PageProps>().props;
     const user = auth.user;
 
@@ -472,10 +475,10 @@ export default function ProjectManagerDashboard({
 
     return (
         <AppLayout>
-            <Head title="Validation Manager de Projet" />
+            <Head title={__('Validation Manager de Projet')} />
 
             {toast && (
-                <div className={`fixed bottom-6 right-6 z-[90] p-4 rounded-lg shadow-modal border flex items-center gap-3 text-xs font-semibold ${toast.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>
+                <div className={`fixed bottom-6 right-6 z-[90] p-4 rounded-lg shadow-modal border flex items-center gap-3 text-xs font-semibold ${toast.type === 'success' ? "bg-emerald-600 text-white" : "bg-red-600 text-white"}`}>
                     {toast.type === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
                     <p>{toast.message}</p>
                     <button onClick={() => setToast(null)} className="ml-2 p-0.5 rounded hover:bg-white/20 transition">
@@ -488,21 +491,20 @@ export default function ProjectManagerDashboard({
                 <div>
                     <h1 className="text-xl font-bold text-[#0B192C] flex items-center gap-2">
                         <ShieldCheck className="w-5 h-5 text-[#04326D]" />
-                        Validation des Réquisitions —{' '}
-                        <span className="text-[#04326D]">{user.project?.name || 'Projet'}</span>
+                        {__('Validation des Réquisitions —')}{' '}{' '}
+                        <span className="text-[#04326D]">{user.project?.name || "Projet"}</span>
                     </h1>
                     <p className="text-xs text-gray-500 mt-1">
-                        Manager de Projet : <strong className="text-[#0B192C]">{user.name}</strong>{' '}
-                        • Contrôle analytique, correction, imputation budgétaire et Payment Requests (Services).
-                    </p>
+                        {__('Manager de Projet :')}{' '}<strong className="text-[#0B192C]">{user.name}</strong>{' '}
+                        {__('• Contrôle analytique, correction, imputation budgétaire et Payment Requests (Services).')}{' '}</p>
                 </div>
 
                 <Link
-                    href={route('requisitions.create')}
+                    href={route("requisitions.create")}
                     className="inline-flex items-center gap-2 bg-[#04326D] hover:bg-[#06428f] text-white px-4 py-2.5 rounded text-xs font-bold shadow-sm transition"
                 >
                     <Plus className="w-4 h-4" strokeWidth={2.5} />
-                    <span>Initier Réquisition</span>
+                    <span>{__('Initier Réquisition')}{' '}</span>
                 </Link>
             </div>
 
@@ -520,19 +522,19 @@ export default function ProjectManagerDashboard({
                     <div className="flex-1">
                         <h3 className="text-xs font-bold uppercase tracking-wider text-[#0B192C] flex items-center gap-1.5 border-b pb-2 mb-3">
                             <PieChart className="w-4 h-4 text-[#04326D]" />
-                            <span>Statut des Opérations</span>
+                            <span>{__('Statut des Opérations')}{' '}</span>
                         </h3>
                         <div className="space-y-2 text-[11px]">
                             <div className="flex justify-between items-center">
-                                <span className="flex items-center gap-1.5 text-gray-600"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" />En attente (Arbitrage) :</span>
+                                <span className="flex items-center gap-1.5 text-gray-600"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" />{__('En attente (Arbitrage) :')}{' '}</span>
                                 <strong className="font-mono text-amber-800">{pmStats.req_en_attente}</strong>
                             </div>
                             <div className="flex justify-between items-center">
-                                <span className="flex items-center gap-1.5 text-gray-600"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />Validées :</span>
+                                <span className="flex items-center gap-1.5 text-gray-600"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />{__('Validées :')}{' '}</span>
                                 <strong className="font-mono text-emerald-800">{pmStats.req_validees}</strong>
                             </div>
                             <div className="flex justify-between items-center">
-                                <span className="flex items-center gap-1.5 text-gray-600"><span className="w-2.5 h-2.5 rounded-full bg-red-500" />À Arbitrer / Corriger :</span>
+                                <span className="flex items-center gap-1.5 text-gray-600"><span className="w-2.5 h-2.5 rounded-full bg-red-500" />{__('À Arbitrer / Corriger :')}{' '}</span>
                                 <strong className="font-mono text-red-800">{pmStats.req_a_corriger}</strong>
                             </div>
                         </div>
@@ -540,14 +542,14 @@ export default function ProjectManagerDashboard({
 
                     <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
                         <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
-                            <path className={donutData.isEmpty ? 'text-gray-200' : 'text-amber-500'} strokeWidth="4" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                            <path className={donutData.isEmpty ? "text-gray-200" : "text-amber-500"} strokeWidth="4" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
                             {!donutData.isEmpty && (
                                 <path className="text-emerald-500 transition-all duration-700 ease-out" strokeDasharray={`${donutData.pctValidees}, 100`} strokeWidth="4" strokeLinecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
                             )}
                         </svg>
                         <div className="absolute text-center">
                             <span className="text-xs font-black font-mono text-[#0B192C] block">{donutData.isEmpty ? '-' : `${donutData.pctValidees}%`}</span>
-                            <span className="text-[7px] font-bold uppercase text-gray-400 block -mt-0.5">Validées</span>
+                            <span className="text-[7px] font-bold uppercase text-gray-400 block -mt-0.5">{__('Validées')}{' '}</span>
                         </div>
                     </div>
                 </div>
@@ -556,7 +558,7 @@ export default function ProjectManagerDashboard({
                     <div className="flex items-center justify-between border-b pb-2.5">
                         <h3 className="text-xs font-bold uppercase tracking-wider text-[#0B192C] flex items-center gap-1.5">
                             <BarChart3 className="w-4 h-4 text-emerald-700" />
-                            <span>Exécution Budgétaire (USD)</span>
+                            <span>{__('Exécution Budgétaire (USD)')}{' '}</span>
                         </h3>
                         <span className="text-[10px] font-bold text-gray-400 bg-gray-100 px-2 py-0.5 rounded">
                             {pmStats.budget_total_fc.toLocaleString()} FC
@@ -564,26 +566,26 @@ export default function ProjectManagerDashboard({
                     </div>
                     <div className="space-y-3 pt-1 text-xs">
                         <div className="flex justify-between items-center text-[11px]">
-                            <span className="text-gray-600">Taux de consommation :</span>
+                            <span className="text-gray-600">{__('Taux de consommation :')}{' '}</span>
                             <strong className="font-mono text-sm text-[#04326D]">{gaugeData.pctConsomme}%</strong>
                         </div>
 
                         <div className="w-full bg-gray-100 h-3 rounded-full overflow-hidden flex relative">
-                            <div className={`${gaugeData.isEmpty ? 'bg-gray-300' : 'bg-emerald-500'} transition-all duration-700`} style={{ width: `${gaugeData.pctConsomme}%` }} title={`Consommé: ${gaugeData.pctConsomme}%`} />
-                            <div className={`${gaugeData.isEmpty ? 'bg-gray-200' : 'bg-[#04326D]'} transition-all duration-700`} style={{ width: `${gaugeData.pctRestant}%` }} title={`Reste: ${gaugeData.pctRestant}%`} />
+                            <div className={`${gaugeData.isEmpty ? "bg-gray-300" : "bg-emerald-500"} transition-all duration-700`} style={{ width: `${gaugeData.pctConsomme}%` }} title={`Consommé: ${gaugeData.pctConsomme}%`} />
+                            <div className={`${gaugeData.isEmpty ? "bg-gray-200" : "bg-[#04326D]"} transition-all duration-700`} style={{ width: `${gaugeData.pctRestant}%` }} title={`Reste: ${gaugeData.pctRestant}%`} />
                         </div>
 
                         <div className="flex items-center gap-3 text-[10px]">
                             <div className="flex-1 p-2 bg-gray-50 border border-gray-100 rounded text-center">
-                                <span className="block text-gray-500 mb-0.5">Budget Initial</span>
+                                <span className="block text-gray-500 mb-0.5">{__('Budget Initial')}{' '}</span>
                                 <strong className="font-mono text-[#04326D]">${pmStats.budget_total_usd.toLocaleString()}</strong>
                             </div>
                             <div className="flex-1 p-2 bg-emerald-50 border border-emerald-100 rounded text-center">
-                                <span className="block text-emerald-700 mb-0.5">Engagé / Consommé</span>
+                                <span className="block text-emerald-700 mb-0.5">{__('Engagé / Consommé')}{' '}</span>
                                 <strong className="font-mono text-emerald-900">${pmStats.budget_consomme_usd.toLocaleString()}</strong>
                             </div>
                             <div className="flex-1 p-2 bg-blue-50 border border-blue-100 rounded text-center">
-                                <span className="block text-[#04326D] mb-0.5">Solde Dispo.</span>
+                                <span className="block text-[#04326D] mb-0.5">{__('Solde Dispo.')}{' '}</span>
                                 <strong className="font-mono text-[#04326D]">${pmStats.budget_solde_usd.toLocaleString()}</strong>
                             </div>
                         </div>
@@ -593,11 +595,11 @@ export default function ProjectManagerDashboard({
                 <div className="bg-white border border-[#B2BED6] rounded p-5 shadow-sm space-y-3 flex flex-col">
                     <h3 className="text-xs font-bold uppercase tracking-wider text-[#0B192C] flex items-center gap-1.5 border-b pb-2 mb-1 shrink-0">
                         <MapPin className="w-4 h-4 text-[#F58F20]" />
-                        <span>Dynamique des Sites</span>
+                        <span>{__('Dynamique des Sites')}{' '}</span>
                     </h3>
                     <div className="flex-1 overflow-y-auto pr-1 space-y-2 max-h-[110px]">
                         {siteStats.length === 0 ? (
-                            <p className="text-[11px] text-gray-400 italic text-center py-4">Aucune donnée par site.</p>
+                            <p className="text-[11px] text-gray-400 italic text-center py-4">{__('Aucune donnée par site.')}{' '}</p>
                         ) : (
                             siteStats.map((st, i) => (
                                 <div key={i} className="flex items-center justify-between p-2 rounded border border-gray-100 bg-gray-50 text-[11px]">
@@ -605,11 +607,10 @@ export default function ProjectManagerDashboard({
                                         {st.name}
                                     </span>
                                     <div className="flex items-center gap-3">
-                                        <span className="text-gray-500 font-mono">{st.count} req.</span>
+                                        <span className="text-gray-500 font-mono">{st.count} {__('req.')}{' '}</span>
                                         {st.pending > 0 && (
                                             <span className="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold font-mono">
-                                                {st.pending} à viser
-                                            </span>
+                                                {st.pending} {__('à viser')}{' '}</span>
                                         )}
                                     </div>
                                 </div>
@@ -622,8 +623,7 @@ export default function ProjectManagerDashboard({
             <div className="bg-white border border-[#B2BED6] rounded shadow-sm overflow-hidden">
                 <div className="p-4 border-b border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gray-50/50">
                     <h2 className="text-xs font-bold text-[#0B192C] uppercase tracking-wider">
-                        Liste des Réquisitions
-                    </h2>
+                        {__('Liste des Réquisitions')}{' '}</h2>
 
                     <div className="flex flex-wrap items-center gap-3 text-xs">
                         <div className="flex items-center gap-1.5">
@@ -633,11 +633,11 @@ export default function ProjectManagerDashboard({
                                 onChange={(e) => setFilterStatut(e.target.value)}
                                 className="border border-[#B2BED6] rounded px-2.5 py-1 text-xs bg-white text-[#0B192C] font-semibold focus:outline-none"
                             >
-                                <option value="all">Toutes</option>
-                                <option value="en_attente_mp">À arbitrer (Visa MP)</option>
-                                <option value="valide_mp">Validées (Transmises)</option>
-                                <option value="a_corriger">À arbitrer / corriger</option>
-                                <option value="archive">Archivées (Mois expiré)</option>
+                                <option value="all">{__('Toutes')}{' '}</option>
+                                <option value="en_attente_mp">{__('À arbitrer (Visa MP)')}{' '}</option>
+                                <option value="valide_mp">{__('Validées (Transmises)')}{' '}</option>
+                                <option value="a_corriger">{__('À arbitrer / corriger')}{' '}</option>
+                                <option value="archive">{__('Archivées (Mois expiré)')}{' '}</option>
                             </select>
                         </div>
 
@@ -648,7 +648,7 @@ export default function ProjectManagerDashboard({
                                 onChange={(e) => setFilterSite(e.target.value)}
                                 className="border border-[#B2BED6] rounded px-2.5 py-1 text-xs bg-white text-[#0B192C] font-semibold focus:outline-none"
                             >
-                                <option value="all">Tous les sites</option>
+                                <option value="all">{__('Tous les sites')}{' '}</option>
                                 {siteStats.map((st, i) => (
                                     <option key={i} value={st.name}>
                                         {st.name}
@@ -665,7 +665,7 @@ export default function ProjectManagerDashboard({
                                     onChange={(e) => setFilterUserId(e.target.value)}
                                     className="border border-[#B2BED6] rounded px-2.5 py-1 text-xs bg-white text-[#0B192C] font-semibold focus:outline-none"
                                 >
-                                    <option value="all">Tous les collaborateurs</option>
+                                    <option value="all">{__('Tous les collaborateurs')}{' '}</option>
                                     {projectUsers.map((u) => (
                                         <option key={u.id} value={u.id}>
                                             {u.name}
@@ -681,42 +681,41 @@ export default function ProjectManagerDashboard({
                     <table className="w-full text-left text-xs border-collapse">
                         <thead>
                             <tr className="bg-[#0B192C] text-white uppercase text-[10px] font-bold tracking-wider">
-                                <th className="py-3 px-4">Numéro</th>
-                                <th className="py-3 px-4">Date</th>
-                                <th className="py-3 px-4">Initiateur &amp; Site</th>
-                                <th className="py-3 px-4">Nature</th>
-                                <th className="py-3 px-4">Observation</th>
-                                <th className="py-3 px-4 text-right">Montant Total</th>
-                                <th className="py-3 px-4 text-center">Urgence</th>
-                                <th className="py-3 px-4 text-center">Statut</th>
-                                <th className="py-3 px-4 text-right">Action</th>
+                                <th className="py-3 px-4">{__('Numéro')}{' '}</th>
+                                <th className="py-3 px-4">{__('Date')}{' '}</th>
+                                <th className="py-3 px-4">{__('Initiateur & Site')}{' '}</th>
+                                <th className="py-3 px-4">{__('Nature')}{' '}</th>
+                                <th className="py-3 px-4">{__('Observation')}{' '}</th>
+                                <th className="py-3 px-4 text-right">{__('Montant Total')}{' '}</th>
+                                <th className="py-3 px-4 text-center">{__('Urgence')}{' '}</th>
+                                <th className="py-3 px-4 text-center">{__('Statut')}{' '}</th>
+                                <th className="py-3 px-4 text-right">{__('Action')}{' '}</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-[#E2E8F0] text-gray-700">
                             {demandesFiltrees.length === 0 ? (
                                 <tr>
                                     <td colSpan={9} className="py-12 text-center text-gray-400 italic">
-                                        Aucune réquisition trouvée pour ces filtres.
-                                    </td>
+                                        {__('Aucune réquisition trouvée pour ces filtres.')}{' '}</td>
                                 </tr>
                             ) : (
                                 demandesFiltrees.map((req) => {
-                                    const isDecidable = req.canDecide || req.statut === 'en_attente_mp';
+                                    const isDecidable = req.canDecide || req.statut === __('en_attente_mp');
 
                                     return (
-                                        <tr key={req.id} className={`transition ${req.is_delayed ? 'bg-red-50 hover:bg-red-100' : 'hover:bg-[#F9F9FF]'}`}>
+                                        <tr key={req.id} className={`transition ${req.is_delayed ? "bg-red-50 hover:bg-red-100" : "hover:bg-[#F9F9FF]"}`}>
                                             <td className="py-3.5 px-4 whitespace-nowrap">
                                                 <div className="flex items-center gap-1.5">
                                                     {req.is_delayed && (
                                                         <AlertTriangle className="w-4 h-4 text-red-600 animate-pulse" aria-label="Délai de traitement dépassé (> 48h)" />
                                                     )}
-                                                    <span className={`font-mono font-bold ${req.is_delayed ? 'text-red-700' : 'text-[#04326D]'}`}>
+                                                    <span className={`font-mono font-bold ${req.is_delayed ? "text-red-700" : "text-[#04326D]"}`}>
                                                         {req.numero}
                                                     </span>
                                                 </div>
                                                 {req.payment_request_voucher && (
                                                     <span className="text-[10px] font-mono text-emerald-700 font-bold block mt-0.5">
-                                                        PR: {req.payment_request_voucher}
+                                                        {__('PR:')}{' '}{req.payment_request_voucher}
                                                     </span>
                                                 )}
                                             </td>
@@ -727,7 +726,7 @@ export default function ProjectManagerDashboard({
                                                 <p className="font-bold text-[#0B192C]">{req.initiateurNom}</p>
                                                 <div className="flex items-center gap-1 text-[10px] text-gray-500 mt-0.5">
                                                     <MapPin className="w-2.5 h-2.5 shrink-0" />
-                                                    <span className="truncate">{req.initiateurSite || 'Général'}</span>
+                                                    <span className="truncate">{req.initiateurSite || __('Général')}</span>
                                                 </div>
                                             </td>
                                             <td className="py-3.5 px-4 whitespace-nowrap font-semibold">
@@ -742,52 +741,56 @@ export default function ProjectManagerDashboard({
                                             <td className="py-3.5 px-4 text-center whitespace-nowrap">
                                                 {req.is_urgent ? (
                                                     <span className="bg-red-100 text-red-800 px-2 py-0.5 rounded font-black text-[9px] uppercase">
-                                                        URGENT
-                                                    </span>
+                                                        {__('URGENT')}{' '}</span>
                                                 ) : (
-                                                    <span className="text-gray-400 text-[10px]">Normal</span>
+                                                    <span className="text-gray-400 text-[10px]">{__('Normal')}{' '}</span>
                                                 )}
                                             </td>
                                             <td className="py-3.5 px-4 text-center whitespace-nowrap">
                                                 <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                                                     req.canCorrect
-                                                        ? 'bg-red-100 text-red-800'
+                                                        ? "bg-red-100 text-red-800"
                                                         : req.statut === 'en_attente_mp'
-                                                          ? 'bg-amber-100 text-amber-800'
+                                                          ? "bg-amber-100 text-amber-800"
                                                           : req.statut === 'archive'
-                                                            ? 'bg-gray-200 text-gray-700'
+                                                            ? "bg-gray-200 text-gray-700"
                                                             : ['ready_for_payment_request', 'pr_draft', 'completed', 'decaisse', 'cloture'].includes(req.statusCode)
-                                                              ? 'bg-emerald-100 text-emerald-800'
-                                                              : 'bg-blue-100 text-[#04326D]'
+                                                              ? "bg-emerald-100 text-emerald-800"
+                                                              : "bg-blue-100 text-[#04326D]"
                                                 }`}>
                                                     {req.statusLabel}
                                                 </span>
                                             </td>
                                             <td className="py-3.5 px-4 text-right whitespace-nowrap">
                                                 <div className="flex items-center justify-end gap-1.5">
-                                                    {req.nature === 'Service' && req.statusCode === 'ready_for_payment_request' && (
+                                                    {req.nature === __('Service') && req.statusCode === __('ready_for_payment_request') && (
                                                         <Link
-                                                            href={route('payment-requests.create-from-requisition', req.id)}
+                                                            href={route("payment-requests.create-from-requisition", req.id)}
                                                             className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F58F20] hover:bg-[#d97c18] text-white rounded font-bold text-xs transition"
                                                         >
-                                                            Créer PR
-                                                        </Link>
+                                                            {__('Créer PR')}{' '}</Link>
                                                     )}
-                                                    {req.nature === 'Service' && req.statusCode === 'pr_draft' && (
+                                                    {req.nature === __('Service') && req.statusCode === __('pr_draft') && (
                                                         <Link
-                                                            href={route('payment-requests.create-from-requisition', req.id)}
+                                                            href={route("payment-requests.create-from-requisition", req.id)}
                                                             className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded font-bold text-xs transition"
                                                         >
-                                                            Brouillon PR
-                                                        </Link>
+                                                            {__('Brouillon PR')}{' '}</Link>
                                                     )}
-                                                    {req.nature === 'Service' && req.statusCode === 'completed' && req.payment_request_id && (
-                                                        <Link
-                                                            href={route('payment-requests.show', req.payment_request_id)}
-                                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded font-bold text-xs transition"
-                                                        >
-                                                            Voir PR
-                                                        </Link>
+                                                    {req.nature === __('Service') && req.statusCode === __('completed') && req.payment_request_id && (
+                                                        <>
+                                                            <Link
+                                                                href={route("payment-requests.show", req.payment_request_id)}
+                                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded font-bold text-xs transition"
+                                                            >
+                                                                {__('Voir PR')}{' '}</Link>
+                                                            <a
+                                                                href={route("payment-requests.pdf", req.payment_request_id)}
+                                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#04326D] hover:bg-[#06428f] text-white rounded font-bold text-xs transition"
+                                                            >
+                                                                <Download className="w-3.5 h-3.5" />
+                                                                {__('Télécharger dossier complet')}{' '}</a>
+                                                        </>
                                                     )}
 
                                                     <button
@@ -797,7 +800,7 @@ export default function ProjectManagerDashboard({
                                                         title="Aperçu des signatures"
                                                     >
                                                         <LayoutTemplate className="w-3.5 h-3.5 text-[#04326D]" />
-                                                        <span className="hidden xl:inline">Détails</span>
+                                                        <span className="hidden xl:inline">{__('Détails')}{' '}</span>
                                                     </button>
 
                                                     {req.canCorrect && (
@@ -806,26 +809,25 @@ export default function ProjectManagerDashboard({
                                                             onClick={() => openEditModal(req)}
                                                             className="px-2.5 py-1.5 border border-red-600 bg-red-50 text-red-700 rounded font-bold text-xs hover:bg-red-100 transition"
                                                         >
-                                                            Corriger
-                                                        </button>
+                                                            {__('Corriger')}{' '}</button>
                                                     )}
 
                                                     <button
                                                         type="button"
                                                         onClick={() => handleOuvrirArbitrage(req)}
                                                         className={`inline-flex items-center gap-1 px-3 py-1.5 rounded font-bold text-xs text-white transition ${
-                                                            isDecidable ? 'bg-[#04326D] hover:bg-[#06428f]' : 'bg-gray-700 hover:bg-gray-800'
+                                                            isDecidable ? __('bg-[#04326D] hover:bg-[#06428f]') : __('bg-gray-700 hover:bg-gray-800')
                                                         }`}
                                                     >
                                                         {isDecidable ? (
                                                             <>
                                                                 <ShieldCheck className="w-3.5 h-3.5" />
-                                                                <span>Arbitrer &amp; Viser</span>
+                                                                <span>{__('Arbitrer & Viser')}{' '}</span>
                                                             </>
                                                         ) : (
                                                             <>
                                                                 <Eye className="w-3.5 h-3.5" />
-                                                                <span>Lignes</span>
+                                                                <span>{__('Lignes')}{' '}</span>
                                                             </>
                                                         )}
                                                     </button>
@@ -846,18 +848,16 @@ export default function ProjectManagerDashboard({
                         <header className="flex items-start justify-between border-b pb-3">
                             <div>
                                 <span className="text-[10px] bg-blue-100 text-[#04326D] font-bold uppercase px-2 py-0.5 rounded">
-                                    Aperçu des Visas &amp; Historique
-                                </span>
+                                    {__('Aperçu des Visas & Historique')}{' '}</span>
                                 <h2 className="text-base font-bold text-[#0B192C] mt-1 flex items-center gap-2">
-                                    Réquisition {directorPreviewReq.numero} ({directorPreviewReq.nature})
+                                    {__('Réquisition')}{' '}{directorPreviewReq.numero} ({directorPreviewReq.nature})
                                     {directorPreviewReq.is_urgent && (
                                         <span className="bg-red-100 text-red-800 text-[9px] px-1.5 py-0.5 rounded font-black uppercase">
-                                            URGENT
-                                        </span>
+                                            {__('URGENT')}{' '}</span>
                                     )}
                                 </h2>
                                 <p className="text-xs text-gray-500">
-                                    Projet : <strong>{directorPreviewReq.projet}</strong> • Site : <strong>{directorPreviewReq.initiateurSite || 'Général'}</strong> • Caisse : <strong>{directorPreviewReq.caisseAttribuee || directorPreviewReq.caisseSouhaitee}</strong>
+                                    {__('Projet :')}{' '}<strong>{directorPreviewReq.projet}</strong> {__('• Site :')}{' '}<strong>{directorPreviewReq.initiateurSite || "Général"}</strong> {__('• Caisse :')}{' '}<strong>{directorPreviewReq.caisseAttribuee || directorPreviewReq.caisseSouhaitee}</strong>
                                 </p>
                             </div>
                             <button onClick={() => setDirectorPreviewReq(null)} className="text-gray-400 hover:text-gray-600">
@@ -867,10 +867,9 @@ export default function ProjectManagerDashboard({
 
                         <div className="space-y-2">
                             <h3 className="text-xs font-bold uppercase tracking-wider text-gray-700">
-                                Chaîne des Visas &amp; Signatures Numériques
-                            </h3>
+                                {__('Chaîne des Visas & Signatures Numériques')}{' '}</h3>
                             {directorPreviewReq.signatures && directorPreviewReq.signatures.length === 0 ? (
-                                <p className="text-xs text-gray-400 italic">Aucune signature enregistrée pour le moment.</p>
+                                <p className="text-xs text-gray-400 italic">{__('Aucune signature enregistrée pour le moment.')}{' '}</p>
                             ) : (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                                     {directorPreviewReq.signatures?.map((sig, idx) => (
@@ -896,15 +895,15 @@ export default function ProjectManagerDashboard({
 
                         <div>
                             <h3 className="text-xs font-bold uppercase tracking-wider text-gray-700 mb-2 mt-4">
-                                Lignes de Dépenses ({directorPreviewReq.lignes.length})
+                                {__('Lignes de Dépenses (')}{' '}{directorPreviewReq.lignes.length})
                             </h3>
                             <table className="w-full text-left text-xs border border-gray-200">
                                 <thead className="bg-[#0B192C] text-white">
                                     <tr>
-                                        <th className="p-2">Désignation</th>
-                                        <th className="p-2">Code Imputation</th>
-                                        <th className="p-2 text-right">P.U.</th>
-                                        <th className="p-2 text-right">Total</th>
+                                        <th className="p-2">{__('Désignation')}{' '}</th>
+                                        <th className="p-2">{__('Code Imputation')}{' '}</th>
+                                        <th className="p-2 text-right">{__('P.U.')}{' '}</th>
+                                        <th className="p-2 text-right">{__('Total')}{' '}</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y text-gray-700">
@@ -919,9 +918,9 @@ export default function ProjectManagerDashboard({
                                 </tbody>
                                 <tfoot className="bg-gray-50 font-bold border-t">
                                     <tr>
-                                        <td colSpan={3} className="p-2 text-right">Total Général :</td>
+                                        <td colSpan={3} className="p-2 text-right">{__('Total Général :')}{' '}</td>
                                         <td className="p-2 text-right text-sm font-mono text-[#04326D]">
-                                            {directorPreviewReq.montantTotal.toLocaleString('fr-FR', { minimumFractionDigits: 2 })} {directorPreviewReq.devise}
+                                            {directorPreviewReq.montantTotal.toLocaleString(__('fr-FR'), { minimumFractionDigits: 2 })} {directorPreviewReq.devise}
                                         </td>
                                     </tr>
                                 </tfoot>
@@ -934,8 +933,7 @@ export default function ProjectManagerDashboard({
                                 onClick={() => setDirectorPreviewReq(null)}
                                 className="px-4 py-2 bg-gray-800 hover:bg-black text-white rounded text-xs font-semibold transition"
                             >
-                                Fermer l&apos;aperçu
-                            </button>
+                                {__('Fermer l\'aperçu')}{' '}</button>
                         </div>
                     </div>
                 </div>
@@ -953,14 +951,13 @@ export default function ProjectManagerDashboard({
                         <header className="flex items-start justify-between border-b pb-3 shrink-0">
                             <div>
                                 <span className="text-[10px] text-amber-700 font-bold uppercase tracking-wider">
-                                    Étape 1 : Contrôle Opérationnel &amp; Attribution Budgétaire
-                                </span>
+                                    {__('Étape 1 : Contrôle Opérationnel & Attribution Budgétaire')}{' '}</span>
                                 <h2 className="text-base font-bold text-[#0B192C]">
-                                    Réquisition N° {selectedReq.numero} ({selectedReq.nature})
+                                    {__('Réquisition N°')}{' '}{selectedReq.numero} ({selectedReq.nature})
                                 </h2>
                                 <p className="text-xs text-gray-500 mt-0.5">
-                                    Initiateur : <strong>{selectedReq.initiateurNom}</strong> ({selectedReq.initiateurSite || 'Général'}) • Date : {selectedReq.dateSoumission}
-                                    {' '}• Statut : <strong>{selectedReq.statusLabel}</strong>
+                                    {__('Initiateur :')}{' '}<strong>{selectedReq.initiateurNom}</strong> ({selectedReq.initiateurSite || __('Général')}{__(') • Date :')}{' '}{selectedReq.dateSoumission}
+                                    {' '}{__('• Statut :')}{' '}<strong>{selectedReq.statusLabel}</strong>
                                 </p>
                             </div>
                             <button
@@ -978,14 +975,13 @@ export default function ProjectManagerDashboard({
                             <div className="p-3 bg-red-100 border-2 border-red-500 rounded text-xs text-red-900 font-bold flex items-center gap-2 shadow-sm animate-pulse shrink-0">
                                 <AlertTriangle className="w-5 h-5 text-red-700 shrink-0" />
                                 <span>
-                                    BLOCAGE AUTOMATIQUE : Le crédit budgétaire disponible sur au moins une des lignes est dépassé. La signature du visa est strictement interdite. Veuillez rejeter le dossier ou ajuster les imputations.
-                                </span>
+                                    {__('BLOCAGE AUTOMATIQUE : Le crédit budgétaire disponible sur au moins une des lignes est dépassé. La signature du visa est strictement interdite. Veuillez rejeter le dossier ou ajuster les imputations.')}{' '}</span>
                             </div>
                         )}
 
                         {selectedReq.motifRejet && (
                             <div className="rounded border border-red-200 bg-red-50 p-3 text-xs text-red-900 shrink-0">
-                                <strong>Motif du rejet / retour hiérarchique :</strong>
+                                <strong>{__('Motif du rejet / retour hiérarchique :')}{' '}</strong>
                                 <p className="mt-1 whitespace-pre-wrap">{selectedReq.motifRejet}</p>
                             </div>
                         )}
@@ -993,19 +989,18 @@ export default function ProjectManagerDashboard({
                         <div className="flex-1 overflow-visible min-h-0 flex flex-col">
                             <div className="flex items-center justify-between mb-2 shrink-0">
                                 <h3 className="text-xs font-bold text-gray-700 uppercase tracking-wider">
-                                    Correction Complète &amp; Découpage Budgétaire (Splitting)
-                                </h3>
+                                    {__('Correction Complète & Découpage Budgétaire (Splitting)')}{' '}</h3>
                             </div>
                             <div className="border border-[#B2BED6] rounded flex-1 overflow-visible">
                                 <table className="w-full text-left text-xs">
                                     <thead className="bg-[#0B192C] text-white font-bold">
                                         <tr>
-                                            <th className="p-2.5">Désignation</th>
-                                            <th className="p-2.5 w-24 text-center">Qté/Durée</th>
-                                            <th className="p-2.5 w-28 text-right">P.U ({selectedReq.devise})</th>
-                                            <th className="p-2.5 w-32 text-right">Total ({selectedReq.devise})</th>
-                                            <th className="p-2.5 min-w-[340px]">Imputation &amp; Ventilation (Splits)</th>
-                                            <th className="p-2.5 w-20 text-center">Faisabilité</th>
+                                            <th className="p-2.5">{__('Désignation')}{' '}</th>
+                                            <th className="p-2.5 w-24 text-center">{__('Qté/Durée')}{' '}</th>
+                                            <th className="p-2.5 w-28 text-right">{__('P.U (')}{' '}{selectedReq.devise})</th>
+                                            <th className="p-2.5 w-32 text-right">{__('Total (')}{' '}{selectedReq.devise})</th>
+                                            <th className="p-2.5 min-w-[340px]">{__('Imputation & Ventilation (Splits)')}{' '}</th>
+                                            <th className="p-2.5 w-20 text-center">{__('Faisabilité')}{' '}</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y text-gray-700">
@@ -1015,7 +1010,7 @@ export default function ProjectManagerDashboard({
                                             const soldeDispo = matchedLine ? matchedLine.solde : art.budget_solde_actuel;
                                             const depassement = soldeDispo !== null && soldeDispo !== undefined && art.total > soldeDispo;
 
-                                            const isDecidable = selectedReq.canDecide || selectedReq.statut === 'en_attente_mp';
+                                            const isDecidable = selectedReq.canDecide || selectedReq.statut === __('en_attente_mp');
 
                                             const hasSplits = art.splits && art.splits.length > 0;
                                             const sumSplits = hasSplits ? round(art.splits!.reduce((acc, s) => acc + s.montant, 0), 2) : 0;
@@ -1032,13 +1027,13 @@ export default function ProjectManagerDashboard({
                                             });
 
                                             return (
-                                                <tr key={art.id} className={depassement && !hasSplits ? 'bg-red-50/80 font-semibold' : ''}>
+                                                <tr key={art.id} className={depassement && !hasSplits ? "bg-red-50/80 font-semibold" : ''}>
                                                     <td className="p-2.5 align-top">
                                                         {isDecidable ? (
                                                             <textarea
                                                                 rows={2}
                                                                 value={art.activite}
-                                                                onChange={(e) => updateArticleField(artIdx, 'activite', e.target.value)}
+                                                                onChange={(e) => updateArticleField(artIdx, "activite", e.target.value)}
                                                                 className="w-full border border-gray-300 rounded p-1.5 text-xs font-semibold focus:border-[#04326D] resize-none focus:ring-1 focus:ring-[#04326D]"
                                                             />
                                                         ) : (
@@ -1116,7 +1111,7 @@ export default function ProjectManagerDashboard({
                                                                                                     {sug.code === currentCode && <Check className="w-3 h-3 text-[#04326D]" />}
                                                                                                 </div>
                                                                                                 <span className="font-mono text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
-                                                                                                    Solde: {sug.solde.toLocaleString()} {sug.devise}
+                                                                                                    {__('Solde:')}{' '}{sug.solde.toLocaleString()} {sug.devise}
                                                                                                 </span>
                                                                                             </div>
                                                                                             <span className="text-[11px] text-gray-700 font-medium break-words leading-tight">
@@ -1133,7 +1128,7 @@ export default function ProjectManagerDashboard({
                                                                             className="px-2 py-1 bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200 rounded text-[11px] font-bold flex items-center gap-1 shrink-0 transition"
                                                                         >
                                                                             <Layers className="w-3.5 h-3.5" />
-                                                                            <span>Ventiler (Splits)</span>
+                                                                            <span>{__('Ventiler (Splits)')}{' '}</span>
                                                                         </button>
                                                                     </div>
                                                                 ) : (
@@ -1151,10 +1146,9 @@ export default function ProjectManagerDashboard({
                                                             <div className="p-2.5 bg-purple-50/60 border border-purple-200 rounded-lg space-y-2 relative">
                                                                 <div className="flex items-center justify-between text-[11px] font-bold">
                                                                     <span className="text-purple-900 uppercase flex items-center gap-1">
-                                                                        <Layers className="w-3.5 h-3.5" /> Ventilation active ({art.splits!.length} codes)
-                                                                    </span>
-                                                                    <span className={isSplitExact ? 'text-emerald-700 font-bold' : 'text-red-700 font-bold'}>
-                                                                        {isSplitExact ? '✓ Répartition exacte' : `⚠️ Reste : ${splitDifference} ${selectedReq.devise}`}
+                                                                        <Layers className="w-3.5 h-3.5" /> {__('Ventilation active (')}{' '}{art.splits!.length} {__('codes)')}{' '}</span>
+                                                                    <span className={isSplitExact ? "text-emerald-700 font-bold" : "text-red-700 font-bold"}>
+                                                                        {isSplitExact ? __('✓ Répartition exacte') : `⚠️ Reste : ${splitDifference} ${selectedReq.devise}`}
                                                                     </span>
                                                                 </div>
 
@@ -1200,7 +1194,7 @@ export default function ProjectManagerDashboard({
                                                                                                 <div className="flex items-center justify-between mb-0.5">
                                                                                                     <span className="font-mono font-black text-purple-700 text-[12px]">{sug.code}</span>
                                                                                                     <span className="font-mono text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
-                                                                                                        Solde: {sug.solde.toLocaleString()}
+                                                                                                        {__('Solde:')}{' '}{sug.solde.toLocaleString()}
                                                                                                     </span>
                                                                                                 </div>
                                                                                                 <span className="text-[10px] text-gray-700 font-medium break-words leading-tight">
@@ -1244,15 +1238,13 @@ export default function ProjectManagerDashboard({
                                                                             onClick={() => addSplitToArticle(artIdx)}
                                                                             className="text-[10.5px] font-bold text-purple-700 hover:bg-purple-100 px-1.5 py-1 rounded flex items-center gap-1 transition"
                                                                         >
-                                                                            <Plus className="w-3 h-3" /> Ajouter un autre code
-                                                                        </button>
+                                                                            <Plus className="w-3 h-3" /> {__('Ajouter un autre code')}{' '}</button>
                                                                         <button
                                                                             type="button"
                                                                             onClick={() => updateArticleField(artIdx, 'splits', [])}
                                                                             className="text-[10.5px] font-semibold text-red-600 hover:bg-red-50 px-1.5 py-1 rounded transition"
                                                                         >
-                                                                            Annuler la ventilation
-                                                                        </button>
+                                                                            {__('Annuler la ventilation')}{' '}</button>
                                                                     </div>
                                                                 )}
                                                             </div>
@@ -1260,17 +1252,15 @@ export default function ProjectManagerDashboard({
                                                     </td>
                                                     <td className="p-2.5 align-top text-center whitespace-nowrap">
                                                         {hasSplits ? (
-                                                            <span className="text-[10px] text-gray-500">Multilignes (Backend)</span>
+                                                            <span className="text-[10px] text-gray-500">{__('Multilignes (Backend)')}{' '}</span>
                                                         ) : soldeDispo === null || soldeDispo === undefined ? (
-                                                            <span className="text-[10px] text-gray-400">À vérifier</span>
+                                                            <span className="text-[10px] text-gray-400">{__('À vérifier')}{' '}</span>
                                                         ) : depassement ? (
                                                             <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-800 text-[10px] font-bold">
-                                                                Dépassement
-                                                            </span>
+                                                                {__('Dépassement')}{' '}</span>
                                                         ) : (
                                                             <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                                                                Solde suffisant
-                                                            </span>
+                                                                {__('Solde suffisant')}{' '}</span>
                                                         )}
                                                     </td>
                                                 </tr>
@@ -1279,7 +1269,7 @@ export default function ProjectManagerDashboard({
                                     </tbody>
                                     <tfoot className="bg-gray-50 font-bold border-t border-[#E2E8F0]">
                                         <tr>
-                                            <td colSpan={3} className="p-2.5 text-right uppercase">Nouveau Total Calculé :</td>
+                                            <td colSpan={3} className="p-2.5 text-right uppercase">{__('Nouveau Total Calculé :')}{' '}</td>
                                             <td className="p-2.5 text-right font-mono text-base text-[#04326D]">
                                                 {money(totalGeneralCalcule, selectedReq.devise)}
                                             </td>
@@ -1290,14 +1280,13 @@ export default function ProjectManagerDashboard({
                             </div>
                         </div>
 
-                        {(selectedReq.canDecide || selectedReq.statut === 'en_attente_mp') && (
+                        {(selectedReq.canDecide || selectedReq.statut === __('en_attente_mp')) && (
                             <div className="border-t border-[#E2E8F0] pt-4 space-y-4 shrink-0">
                                 {!modeRejet ? (
                                     <>
                                         <div className="p-3 bg-blue-50 border border-blue-200 rounded text-xs space-y-1">
                                             <label className="block font-bold text-[#04326D] uppercase text-[11px]">
-                                                Caisse / Source de Paiement Ciblée *
-                                            </label>
+                                                {__('Caisse / Source de Paiement Ciblée *')}{' '}</label>
                                             <select
                                                 value={caisseChoisie}
                                                 onChange={(e) => setCaisseChoisie(e.target.value)}
@@ -1314,8 +1303,7 @@ export default function ProjectManagerDashboard({
 
                                         <div>
                                             <label className="block text-[11px] font-bold text-gray-700 mb-1">
-                                                Observation / Commentaire du PM (Optionnel lors de la validation) :
-                                            </label>
+                                                {__('Observation / Commentaire du PM (Optionnel lors de la validation) :')}{' '}</label>
                                             <textarea
                                                 rows={2}
                                                 value={observationPM}
@@ -1331,8 +1319,7 @@ export default function ProjectManagerDashboard({
                                                 onClick={() => setModeRejet(true)}
                                                 className="px-3 py-2 border border-red-300 text-red-600 rounded text-xs font-bold hover:bg-red-50 transition"
                                             >
-                                                Renvoyer à l’initiateur (Rejet)
-                                            </button>
+                                                {__('Renvoyer à l’initiateur (Rejet)')}{' '}</button>
 
                                             <div className="flex gap-2">
                                                 <button
@@ -1340,8 +1327,7 @@ export default function ProjectManagerDashboard({
                                                     onClick={() => setSelectedReq(null)}
                                                     className="px-3 py-2 border rounded text-xs font-semibold text-gray-600 hover:bg-gray-50"
                                                 >
-                                                    Fermer
-                                                </button>
+                                                    {__('Fermer')}{' '}</button>
 
                                                 <button
                                                     type="button"
@@ -1349,13 +1335,13 @@ export default function ProjectManagerDashboard({
                                                     disabled={!caisseChoisie || hasDepassement}
                                                     className={`inline-flex items-center gap-1.5 px-4 py-2 text-white rounded text-xs font-bold shadow transition ${
                                                         hasDepassement
-                                                            ? 'bg-gray-400 cursor-not-allowed opacity-60'
-                                                            : 'bg-[#04326D] hover:bg-[#06428f]'
+                                                            ? __('bg-gray-400 cursor-not-allowed opacity-60')
+                                                            : __('bg-[#04326D] hover:bg-[#06428f]')
                                                     }`}
-                                                    title={hasDepassement ? 'Validation bloquée : dépassement budgétaire sur une ou plusieurs lignes' : 'Valider et transmettre au PAM'}
+                                                    title={hasDepassement ? __('Validation bloquée : dépassement budgétaire sur une ou plusieurs lignes') : __('Valider et transmettre au PAM')}
                                                 >
                                                     <ShieldCheck className="w-4 h-4" />
-                                                    <span>{hasDepassement ? 'Validation Bloquée (Dépassement)' : 'Enregistrer, Ventiler & Viser au PAM'}</span>
+                                                    <span>{hasDepassement ? __('Validation Bloquée (Dépassement)') : __('Enregistrer, Ventiler & Viser au PAM')}</span>
                                                 </button>
                                             </div>
                                         </div>
@@ -1363,8 +1349,7 @@ export default function ProjectManagerDashboard({
                                 ) : (
                                     <div className="p-4 bg-red-50 border border-red-200 rounded space-y-3 text-xs">
                                         <h4 className="font-bold text-red-800 uppercase">
-                                            Motif du Rejet (Obligatoire pour l&apos;initiateur) *
-                                        </h4>
+                                            {__('Motif du Rejet (Obligatoire pour l\'initiateur) *')}{' '}</h4>
                                         <textarea
                                             rows={3}
                                             value={motifRejet}
@@ -1379,16 +1364,14 @@ export default function ProjectManagerDashboard({
                                                 onClick={() => setModeRejet(false)}
                                                 className="px-3 py-1.5 border rounded bg-white text-gray-700"
                                             >
-                                                Annuler
-                                            </button>
+                                                {__('Annuler')}{' '}</button>
                                             <button
                                                 type="button"
                                                 onClick={handleRejeter}
                                                 disabled={!motifRejet.trim()}
                                                 className="px-4 py-1.5 bg-red-600 text-white rounded font-bold shadow hover:bg-red-700 disabled:opacity-50"
                                             >
-                                                Confirmer le Renvoi à l’Initiateur
-                                            </button>
+                                                {__('Confirmer le Renvoi à l’Initiateur')}{' '}</button>
                                         </div>
                                     </div>
                                 )}
@@ -1404,10 +1387,9 @@ export default function ProjectManagerDashboard({
                         <div className="text-center border-b pb-3">
                             <ShieldCheck className="w-8 h-8 text-[#04326D] mx-auto mb-1" />
                             <h3 className="text-sm font-bold uppercase text-[#0B192C]">
-                                Signature Certifiée du Visa MP
-                            </h3>
+                                {__('Signature Certifiée du Visa MP')}{' '}</h3>
                             <p className="text-[11px] text-gray-500">
-                                Signataire : <strong>{user.name}</strong>
+                                {__('Signataire :')}{' '}<strong>{user.name}</strong>
                             </p>
                         </div>
 
@@ -1420,8 +1402,7 @@ export default function ProjectManagerDashboard({
                         <form onSubmit={handleConfirmerSignature} className="space-y-3 text-xs">
                             <div>
                                 <label className="block font-bold text-gray-700 mb-1">
-                                    Code PIN personnel (ou mot de passe) *
-                                </label>
+                                    {__('Code PIN personnel (ou mot de passe) *')}{' '}</label>
                                 <input
                                     type="password"
                                     placeholder="••••"
@@ -1434,8 +1415,7 @@ export default function ProjectManagerDashboard({
                             </div>
 
                             <p className="text-[10px] text-gray-400 leading-tight">
-                                Le visa transmettra immédiatement la réquisition aux Finances pour contrôle budgétaire.
-                            </p>
+                                {__('Le visa transmettra immédiatement la réquisition aux Finances pour contrôle budgétaire.')}{' '}</p>
 
                             <div className="flex justify-end gap-2 pt-2 border-t">
                                 <button
@@ -1443,14 +1423,13 @@ export default function ProjectManagerDashboard({
                                     onClick={() => setPasswordModalOpen(false)}
                                     className="px-3 py-1.5 border rounded text-xs text-gray-600 hover:bg-gray-50"
                                 >
-                                    Annuler
-                                </button>
+                                    {__('Annuler')}{' '}</button>
                                 <button
                                     type="submit"
                                     disabled={signingLoading || hasDepassement}
                                     className="px-4 py-1.5 bg-[#04326D] hover:bg-[#06428f] text-white rounded text-xs font-bold shadow disabled:opacity-50"
                                 >
-                                    {signingLoading ? 'Signature en cours…' : 'Signer & Transmettre aux Finances'}
+                                    {signingLoading ? __('Signature en cours…') : __('Signer & Transmettre aux Finances')}
                                 </button>
                             </div>
                         </form>
@@ -1465,7 +1444,7 @@ export default function ProjectManagerDashboard({
                     budgetLines={budgetLines}
                     onClose={() => setEditingReq(null)}
                     onSuccess={() => {
-                        showToast('success', 'Réquisition corrigée et resoumise au PAM.');
+                        showToast("success", "Réquisition corrigée et resoumise au PAM.");
                         setEditingReq(null);
                         router.reload();
                     }}

@@ -12,7 +12,9 @@ class FinanceRequisitionApproved extends Notification
     public function __construct(
         public string $requisitionId,
         public string $numero,
-    ) {}
+    ) {
+        $this->locale = app()->getLocale();
+    }
 
     public function via(object $notifiable): array
     {
@@ -22,8 +24,10 @@ class FinanceRequisitionApproved extends Notification
     public function toArray(object $notifiable): array
     {
         return [
-            'titre' => 'Réquisition validée par Finance',
-            'message' => "La réquisition {$this->numero} a été validée par Finance et transmise à l’étape suivante.",
+            'titre' => __('Réquisition validée par Finance'),
+            'message' => __('La réquisition :numero a été validée par Finance et transmise à l’étape suivante.', [
+                'numero' => $this->numero,
+            ]),
             'requisition_id' => $this->requisitionId,
             'urgent' => false,
         ];

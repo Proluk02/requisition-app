@@ -26,6 +26,7 @@ import {
     Trash2,
     FileText,
 } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 interface Signature {
     role: string;
@@ -152,6 +153,7 @@ function BudgetLineSearchPicker({
     devise: string;
     onSelectCode: (code: string) => void;
 }) {
+    const { __ } = useTranslation();
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState(currentCode);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -198,7 +200,7 @@ function BudgetLineSearchPicker({
             <div className="relative">
                 <input
                     type="text"
-                    placeholder="Tapez un code (ex: 2.2)..."
+                    placeholder={__('Tapez un code (ex: 2.2)...')}
                     value={searchTerm}
                     onFocus={() => setIsOpen(true)}
                     onChange={(e) => {
@@ -228,12 +230,12 @@ function BudgetLineSearchPicker({
             {isOpen && (
                 <div className="absolute left-0 top-full mt-1 w-[400px] bg-white border-2 border-[#04326D] rounded-lg shadow-2xl z-[9999] max-h-72 overflow-y-auto divide-y divide-gray-100 text-xs">
                     <div className="p-2 bg-gray-50 text-[10px] text-gray-500 font-bold uppercase tracking-wider flex justify-between sticky top-0 z-10 shadow-sm">
-                        <span>Lignes trouvées ({matchingLines.length})</span>
-                        <span>Solde dispo.</span>
+                        <span>{__('Lignes trouvées (')}{' '}{matchingLines.length})</span>
+                        <span>{__('Solde dispo.')}{' '}</span>
                     </div>
                     {matchingLines.length === 0 ? (
                         <div className="p-3 text-center text-gray-400 italic">
-                            Aucune ligne ne correspond à « {searchTerm} »
+                            {__('Aucune ligne ne correspond à «')}{' '}{searchTerm} »
                         </div>
                     ) : (
                         matchingLines.map((line) => {
@@ -249,7 +251,7 @@ function BudgetLineSearchPicker({
                                         setIsOpen(false);
                                     }}
                                     className={`w-full p-2.5 text-left transition flex flex-col gap-1 ${
-                                        isSelected ? 'bg-blue-50/80' : 'hover:bg-slate-50'
+                                        isSelected ? __('bg-blue-50/80') : __('hover:bg-slate-50')
                                     }`}
                                 >
                                     <div className="flex items-center justify-between">
@@ -261,7 +263,7 @@ function BudgetLineSearchPicker({
                                         </div>
                                         <span
                                             className={`font-mono text-[11px] font-bold px-2 py-0.5 rounded ${
-                                                isEnough ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
+                                                isEnough ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"
                                             }`}
                                         >
                                             {money(line.solde, line.devise || devise)}
@@ -283,8 +285,8 @@ function BudgetLineSearchPicker({
                         {activeLine.libelle}
                     </p>
                     <div className="flex items-center justify-between text-gray-600 pt-0.5 border-t border-gray-200">
-                        <span>Solde : <strong className="font-mono text-[#0B192C]">{money(activeLine.solde, devise)}</strong></span>
-                        <span className={isOverdraft ? 'text-red-700 font-bold' : 'text-emerald-700 font-bold'}>
+                        <span>{__('Solde :')}{' '}<strong className="font-mono text-[#0B192C]">{money(activeLine.solde, devise)}</strong></span>
+                        <span className={isOverdraft ? "text-red-700 font-bold" : "text-emerald-700 font-bold"}>
                             {isOverdraft
                                 ? `⚠️ Déficit : ${money(Math.abs(soldeRestant!), devise)}`
                                 : `✓ Reste : ${money(soldeRestant!, devise)}`}
@@ -293,8 +295,7 @@ function BudgetLineSearchPicker({
                 </div>
             ) : (
                 <span className="text-[10px] text-gray-400 italic block mt-1">
-                    Aucun code sélectionné
-                </span>
+                    {__('Aucun code sélectionné')}{' '}</span>
             )}
         </div>
     );
@@ -308,6 +309,7 @@ export default function FinanceDashboard({
     submissionWindow,
     specialSessions,
 }: Props) {
+    const { __ } = useTranslation();
     const { auth } = usePage<PageProps>().props;
     const user = auth.user;
 
@@ -648,32 +650,30 @@ export default function FinanceDashboard({
 
     return (
         <AppLayout>
-            <Head title="Direction Financière — Centre Financier" />
+            <Head title={__('Direction Financière — Centre Financier')} />
 
             <div className="space-y-6">
                 <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-[#E2E8F0]">
                     <div>
                         <nav className="text-[10px] font-bold uppercase tracking-widest text-[#B2BED6] mb-1.5 flex items-center gap-1.5">
                             <Wallet className="w-3.5 h-3.5 text-[#04326D]" />
-                            <span>Direction Financière</span>
+                            <span>{__('Direction Financière')}{' '}</span>
                             <span className="mx-1">/</span>
-                            <span className="text-[#04326D]">Étape 3 : Contrôle Budgétaire &amp; Visa Financier</span>
+                            <span className="text-[#04326D]">{__('Étape 3 : Contrôle Budgétaire & Visa Financier')}{' '}</span>
                         </nav>
                         <h1 className="text-xl font-bold text-[#0B192C]">
-                            Contrôle Budgétaire, Sources de Paiement &amp; Visas
-                        </h1>
+                            {__('Contrôle Budgétaire, Sources de Paiement & Visas')}{' '}</h1>
                         <p className="text-[12px] text-gray-500 mt-1">
-                            Financier : <strong className="text-[#0B192C]">{user.name}</strong> • Examen des dossiers après le visa du PM.
-                        </p>
+                            {__('Financier :')}{' '}<strong className="text-[#0B192C]">{user.name}</strong> {__('• Examen des dossiers après le visa du PM.')}{' '}</p>
                     </div>
 
                     <div className="flex items-center gap-2">
                         <Link
-                            href={route('finance.budgets.index')}
+                            href={route("finance.budgets.index")}
                             className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#04326D] hover:bg-[#06428f] text-white rounded font-bold text-xs shadow-sm transition"
                         >
                             <PieChart className="w-4 h-4 text-emerald-400" />
-                            <span>Centre Budgétaire &amp; Donateurs</span>
+                            <span>{__('Centre Budgétaire & Donateurs')}{' '}</span>
                         </Link>
                     </div>
                 </header>
@@ -682,8 +682,8 @@ export default function FinanceDashboard({
                     <div
                         className={`p-3.5 rounded text-xs font-semibold flex justify-between items-center gap-3 border ${
                             toast.type === 'success'
-                                ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
-                                : 'bg-red-50 text-red-900 border-red-300'
+                                ? "bg-emerald-50 text-emerald-900 border-emerald-300"
+                                : "bg-red-50 text-red-900 border-red-300"
                         }`}
                     >
                         <div className="flex items-center gap-2">
@@ -695,8 +695,7 @@ export default function FinanceDashboard({
                             <span>{toast.message}</span>
                         </div>
                         <button type="button" onClick={() => setToast(null)} className="underline text-[11px]">
-                            Fermer
-                        </button>
+                            {__('Fermer')}{' '}</button>
                     </div>
                 )}
 
@@ -704,28 +703,25 @@ export default function FinanceDashboard({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="bg-white p-4 rounded border border-[#B2BED6] shadow-sm flex flex-col justify-between border-l-4 border-l-[#F58F20]">
                         <span className="text-[10.5px] font-bold uppercase tracking-wider text-gray-500">
-                            En attente de Visa Finance (après PM)
-                        </span>
+                            {__('En attente de Visa Finance (après PM)')}{' '}</span>
                         <p className="text-2xl font-black text-[#F58F20] mt-2">
-                            {pendingCount} <span className="text-xs font-normal text-gray-500">dossier(s)</span>
+                            {pendingCount} <span className="text-xs font-normal text-gray-500">{__('dossier(s)')}{' '}</span>
                         </p>
                     </div>
 
                     <div className="bg-white p-4 rounded border border-[#B2BED6] shadow-sm flex flex-col justify-between border-l-4 border-l-[#04326D]">
                         <span className="text-[10.5px] font-bold uppercase tracking-wider text-gray-500">
-                            Approuvées DG (PR en attente)
-                        </span>
+                            {__('Approuvées DG (PR en attente)')}{' '}</span>
                         <p className="text-2xl font-black text-[#04326D] mt-2">
-                            {prReadyCount} <span className="text-xs font-normal text-gray-500">dossier(s)</span>
+                            {prReadyCount} <span className="text-xs font-normal text-gray-500">{__('dossier(s)')}{' '}</span>
                         </p>
                     </div>
 
                     <div className="bg-white p-4 rounded border border-[#B2BED6] shadow-sm flex flex-col justify-between border-l-4 border-l-emerald-600">
                         <span className="text-[10.5px] font-bold uppercase tracking-wider text-gray-500">
-                            Payment Requests Validés
-                        </span>
+                            {__('Payment Requests Validés')}{' '}</span>
                         <p className="text-2xl font-black text-emerald-700 mt-2">
-                            {prValidatedCount} <span className="text-xs font-normal text-gray-500">dossier(s)</span>
+                            {prValidatedCount} <span className="text-xs font-normal text-gray-500">{__('dossier(s)')}{' '}</span>
                         </p>
                     </div>
                 </div>
@@ -736,18 +732,17 @@ export default function FinanceDashboard({
                         <div className="flex items-center justify-between border-b pb-2.5">
                             <h3 className="text-xs font-bold uppercase tracking-wider text-[#0B192C] flex items-center gap-1.5">
                                 <PieChart className="w-4 h-4 text-[#04326D]" />
-                                <span>Statut Global des Dossiers</span>
+                                <span>{__('Statut Global des Dossiers')}{' '}</span>
                             </h3>
                             <span className="text-[10px] font-mono text-gray-500 font-bold">
-                                {requisitions.length} Total
-                            </span>
+                                {requisitions.length} {__('Total')}{' '}</span>
                         </div>
 
                         <div className="flex items-center justify-center gap-6 pt-2">
                             <div className="relative w-28 h-28 shrink-0 flex items-center justify-center">
                                 <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
                                     <path
-                                        className={chartData.isEmpty ? 'text-gray-200' : 'text-[#F58F20]'}
+                                        className={chartData.isEmpty ? "text-gray-200" : "text-[#F58F20]"}
                                         strokeWidth="4"
                                         stroke="currentColor"
                                         fill="none"
@@ -770,26 +765,23 @@ export default function FinanceDashboard({
                                         {chartData.isEmpty ? '-' : `${chartData.pctProcessed}%`}
                                     </span>
                                     <span className="text-[8px] font-bold uppercase text-gray-400 block -mt-0.5">
-                                        Traité
-                                    </span>
+                                        {__('Traité')}{' '}</span>
                                 </div>
                             </div>
 
                             <div className="space-y-1.5 text-[11px] flex-1">
                                 <div className="flex items-center justify-between">
                                     <span className="flex items-center gap-1.5 text-gray-600">
-                                        <span className={`w-2.5 h-2.5 rounded-full ${chartData.isEmpty ? 'bg-gray-300' : 'bg-emerald-500'}`} />
-                                        Traités :
-                                    </span>
+                                        <span className={`w-2.5 h-2.5 rounded-full ${chartData.isEmpty ? "bg-gray-300" : "bg-emerald-500"}`} />
+                                        {__('Traités :')}{' '}</span>
                                     <strong className="font-mono text-emerald-800">
                                         {chartData.processed}
                                     </strong>
                                 </div>
                                 <div className="flex items-center justify-between pt-1 border-t border-gray-100">
                                     <span className="flex items-center gap-1.5 text-gray-600">
-                                        <span className={`w-2.5 h-2.5 rounded-full ${chartData.isEmpty ? 'bg-gray-300' : 'bg-[#F58F20]'}`} />
-                                        En attente Finance :
-                                    </span>
+                                        <span className={`w-2.5 h-2.5 rounded-full ${chartData.isEmpty ? "bg-gray-300" : "bg-[#F58F20]"}`} />
+                                        {__('En attente Finance :')}{' '}</span>
                                     <strong className="font-mono text-[#F58F20]">
                                         {chartData.pending}
                                     </strong>
@@ -803,16 +795,15 @@ export default function FinanceDashboard({
                         <div className="flex items-center justify-between border-b pb-2.5">
                             <h3 className="text-xs font-bold uppercase tracking-wider text-[#0B192C] flex items-center gap-1.5">
                                 <BarChart3 className="w-4 h-4 text-emerald-700" />
-                                <span>Progression Payment Requests</span>
+                                <span>{__('Progression Payment Requests')}{' '}</span>
                             </h3>
                             <span className="text-[10px] font-mono text-gray-500 font-bold">
-                                Global
-                            </span>
+                                {__('Global')}{' '}</span>
                         </div>
 
                         <div className="space-y-2 pt-1 text-xs">
                             <div className="flex justify-between items-center text-[11px]">
-                                <span className="text-gray-600">Taux de PR validés :</span>
+                                <span className="text-gray-600">{__('Taux de PR validés :')}{' '}</span>
                                 <strong className="font-mono text-sm text-[#04326D]">
                                     {gaugeData.pctPaid}%
                                 </strong>
@@ -820,12 +811,12 @@ export default function FinanceDashboard({
 
                             <div className="w-full bg-gray-100 h-3 rounded-full overflow-hidden flex relative">
                                 <div
-                                    className={`${gaugeData.isEmpty ? 'bg-gray-300' : 'bg-emerald-500'} transition-all duration-700`}
+                                    className={`${gaugeData.isEmpty ? "bg-gray-300" : "bg-emerald-500"} transition-all duration-700`}
                                     style={{ width: `${gaugeData.pctPaid}%` }}
                                     title={`PR validés: ${gaugeData.pctPaid}%`}
                                 />
                                 <div
-                                    className={`${gaugeData.isEmpty ? 'bg-gray-200' : 'bg-[#04326D]'} transition-all duration-700`}
+                                    className={`${gaugeData.isEmpty ? "bg-gray-200" : "bg-[#04326D]"} transition-all duration-700`}
                                     style={{ width: `${gaugeData.pctReady}%` }}
                                     title={`En attente PR: ${gaugeData.pctReady}%`}
                                 />
@@ -833,11 +824,11 @@ export default function FinanceDashboard({
 
                             <div className="p-2.5 bg-gray-50 rounded border border-gray-100 space-y-1 text-[11px]">
                                 <div className="flex justify-between">
-                                    <span className="text-gray-500">Approuvés DG (PR en attente) :</span>
+                                    <span className="text-gray-500">{__('Approuvés DG (PR en attente) :')}{' '}</span>
                                     <strong className="font-mono text-[#04326D]">{gaugeData.ready}</strong>
                                 </div>
                                 <div className="flex justify-between">
-                                    <span className="text-gray-500">Payment Requests validés :</span>
+                                    <span className="text-gray-500">{__('Payment Requests validés :')}{' '}</span>
                                     <strong className="font-mono text-emerald-700">{gaugeData.paid}</strong>
                                 </div>
                             </div>
@@ -849,10 +840,10 @@ export default function FinanceDashboard({
                         <div className="flex items-center justify-between border-b pb-2.5">
                             <h3 className="text-xs font-bold uppercase tracking-wider text-[#0B192C] flex items-center gap-1.5">
                                 <Activity className="w-4 h-4 text-[#04326D]" />
-                                <span>Flux (10 Dernières)</span>
+                                <span>{__('Flux (10 Dernières)')}{' '}</span>
                             </h3>
                             <span className="text-[10px] font-mono text-gray-500 font-bold">
-                                Max: {money(maxReqAmount, 'USD/FC')}
+                                {__('Max:')}{' '}{money(maxReqAmount, "USD/FC")}
                             </span>
                         </div>
 
@@ -863,17 +854,16 @@ export default function FinanceDashboard({
 
                             {recentReqs.length === 0 ? (
                                 <div className="w-full h-full flex items-center justify-center text-gray-400 text-xs italic pb-5">
-                                    Aucune donnée disponible.
-                                </div>
+                                    {__('Aucune donnée disponible.')}{' '}</div>
                             ) : (
                                 recentReqs.map((req) => {
                                     const heightPct = Math.max((req.montantTotal / maxReqAmount) * 100, 2);
 
-                                    let barColor = 'bg-gray-400';
-                                    if (['completed', 'decaisse', 'cloture'].includes(req.statusCode)) barColor = 'bg-emerald-500';
-                                    else if (['ready_for_payment_request', 'pr_draft', 'decaissement_caisse'].includes(req.statusCode)) barColor = 'bg-[#04326D]';
-                                    else if (req.canDecide) barColor = 'bg-[#F58F20]';
-                                    else if (req.statusCode === 'returned_to_project_manager') barColor = 'bg-red-500';
+                                    let barColor = __('bg-gray-400');
+                                    if ([__('completed'), __('decaisse'), __('cloture')].includes(req.statusCode)) barColor = __('bg-emerald-500');
+                                    else if ([__('ready_for_payment_request'), __('pr_draft'), __('decaissement_caisse')].includes(req.statusCode)) barColor = __('bg-[#04326D]');
+                                    else if (req.canDecide) barColor = __('bg-[#F58F20]');
+                                    else if (req.statusCode === __('returned_to_project_manager')) barColor = __('bg-red-500');
 
                                     return (
                                         <div key={req.id} className="relative group flex-1 flex flex-col items-center justify-end h-full">
@@ -917,7 +907,7 @@ export default function FinanceDashboard({
                                 <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                                 <input
                                     type="text"
-                                    placeholder="Recherche instantanée (N°, agent...)"
+                                    placeholder={__('Recherche instantanée (N°, agent...)')}
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
                                     className="pl-8 pr-3 py-1 border border-[#B2BED6] rounded text-xs bg-white text-[#0B192C] w-64 focus:outline-none focus:border-[#04326D]"
@@ -938,7 +928,7 @@ export default function FinanceDashboard({
                                 onChange={(e) => setSelectedProject(e.target.value)}
                                 className="border border-[#B2BED6] rounded px-2.5 py-1 text-xs bg-white text-[#0B192C] font-semibold"
                             >
-                                <option value="all">Tous les projets</option>
+                                <option value="all">{__('Tous les projets')}{' '}</option>
                                 {projects.map((p) => (
                                     <option key={p.id} value={p.id}>{p.name}</option>
                                 ))}
@@ -949,7 +939,7 @@ export default function FinanceDashboard({
                                 onChange={(e) => setSelectedCaisse(e.target.value)}
                                 className="border border-[#B2BED6] rounded px-2.5 py-1 text-xs bg-white text-[#0B192C] font-semibold"
                             >
-                                <option value="all">Toutes les caisses</option>
+                                <option value="all">{__('Toutes les caisses')}{' '}</option>
                                 {cashRegisters.map((c) => (
                                     <option key={c.id} value={c.name}>{c.name}</option>
                                 ))}
@@ -960,9 +950,9 @@ export default function FinanceDashboard({
                                 onChange={(e) => setSelectedNature(e.target.value)}
                                 className="border border-[#B2BED6] rounded px-2.5 py-1 text-xs bg-white text-[#0B192C] font-semibold"
                             >
-                                <option value="all">Achat &amp; Service</option>
-                                <option value="Achat">Achat</option>
-                                <option value="Service">Service</option>
+                                <option value="all">{__('Achat & Service')}{' '}</option>
+                                <option value="Achat">{__('Achat')}{' '}</option>
+                                <option value="Service">{__('Service')}{' '}</option>
                             </select>
 
                             <select
@@ -970,44 +960,42 @@ export default function FinanceDashboard({
                                 onChange={(e) => setStatusFilter(e.target.value)}
                                 className="border border-[#B2BED6] rounded px-2.5 py-1 text-xs bg-white text-[#0B192C] font-semibold"
                             >
-                                <option value="all">Tous les statuts</option>
-                                <option value="pending">En attente Visa Finance</option>
-                                <option value="controle_finance">Validées Finance (Attente PAM)</option>
-                                <option value="ready_for_payment_request">Approuvées DG (Attente PR)</option>
-                                <option value="completed">Payment Request Validé</option>
-                                <option value="returned">Renvoyées au PM</option>
+                                <option value="all">{__('Tous les statuts')}{' '}</option>
+                                <option value="pending">{__('En attente Visa Finance')}{' '}</option>
+                                <option value="controle_finance">{__('Validées Finance (Attente PAM)')}{' '}</option>
+                                <option value="ready_for_payment_request">{__('Approuvées DG (Attente PR)')}{' '}</option>
+                                <option value="completed">{__('Payment Request Validé')}{' '}</option>
+                                <option value="returned">{__('Renvoyées au PM')}{' '}</option>
                             </select>
                         </div>
 
                         <span className="text-[11px] font-bold text-gray-500 font-mono">
-                            {filteredRequisitions.length} dossier(s) trouvé(s)
-                        </span>
+                            {filteredRequisitions.length} {__('dossier(s) trouvé(s)')}{' '}</span>
                     </div>
 
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs border-collapse">
                             <thead>
                                 <tr className="bg-[#0B192C] text-white uppercase text-[10px] font-bold tracking-wider">
-                                    <th className="px-4 py-3">Numéro</th>
-                                    <th className="px-4 py-3">Demandeur</th>
-                                    <th className="px-4 py-3">Projet / Caisse</th>
-                                    <th className="px-4 py-3">Observation</th>
-                                    <th className="px-4 py-3 text-right">Montant</th>
-                                    <th className="px-4 py-3 text-center">Urgence</th>
-                                    <th className="px-4 py-3 text-center">Statut</th>
-                                    <th className="px-4 py-3 text-right">Action</th>
+                                    <th className="px-4 py-3">{__('Numéro')}{' '}</th>
+                                    <th className="px-4 py-3">{__('Demandeur')}{' '}</th>
+                                    <th className="px-4 py-3">{__('Projet / Caisse')}{' '}</th>
+                                    <th className="px-4 py-3">{__('Observation')}{' '}</th>
+                                    <th className="px-4 py-3 text-right">{__('Montant')}{' '}</th>
+                                    <th className="px-4 py-3 text-center">{__('Urgence')}{' '}</th>
+                                    <th className="px-4 py-3 text-center">{__('Statut')}{' '}</th>
+                                    <th className="px-4 py-3 text-right">{__('Action')}{' '}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-[#E2E8F0] text-gray-700">
                                 {filteredRequisitions.length === 0 ? (
                                     <tr>
                                         <td colSpan={8} className="py-12 text-center text-gray-400 italic">
-                                            Aucune réquisition ne correspond à la recherche et aux filtres.
-                                        </td>
+                                            {__('Aucune réquisition ne correspond à la recherche et aux filtres.')}{' '}</td>
                                     </tr>
                                 ) : (
                                     filteredRequisitions.map((item) => (
-                                        <tr key={item.id} className={`transition ${item.is_delayed ? 'bg-red-50 hover:bg-red-100' : 'hover:bg-[#F9F9FF]'}`}>
+                                        <tr key={item.id} className={`transition ${item.is_delayed ? "bg-red-50 hover:bg-red-100" : "hover:bg-[#F9F9FF]"}`}>
                                             <td className="px-4 py-3.5 whitespace-nowrap">
                                                 <div className="flex items-center gap-1.5">
                                                     {item.is_delayed && (
@@ -1015,7 +1003,7 @@ export default function FinanceDashboard({
                                                             <AlertTriangle className="w-4 h-4 text-red-600 animate-pulse" aria-hidden="true" />
                                                         </span>
                                                     )}
-                                                    <span className={`font-mono font-bold ${item.is_delayed ? 'text-red-700' : 'text-[#04326D]'}`}>
+                                                    <span className={`font-mono font-bold ${item.is_delayed ? "text-red-700" : "text-[#04326D]"}`}>
                                                         {item.numero}
                                                     </span>
                                                 </div>
@@ -1037,25 +1025,24 @@ export default function FinanceDashboard({
                                             <td className="px-4 py-3.5 text-center whitespace-nowrap">
                                                 {item.is_urgent ? (
                                                     <span className="px-2 py-0.5 rounded bg-red-50 border border-red-200 text-red-700 font-bold text-[9px] uppercase">
-                                                        Urgent
-                                                    </span>
+                                                        {__('Urgent')}{' '}</span>
                                                 ) : (
-                                                    <span className="text-gray-400 text-[10px]">Normal</span>
+                                                    <span className="text-gray-400 text-[10px]">{__('Normal')}{' '}</span>
                                                 )}
                                             </td>
                                             <td className="px-4 py-3.5 text-center whitespace-nowrap">
                                                 <span
                                                     className={`px-2.5 py-0.5 border rounded text-[10px] font-bold ${
                                                         item.canDecide
-                                                            ? 'bg-amber-50 text-[#F58F20] border-amber-200'
+                                                            ? "bg-amber-50 text-[#F58F20] border-amber-200"
                                                             : ['completed', 'decaisse', 'cloture'].includes(item.statusCode)
-                                                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                                                               : ['ready_for_payment_request', 'pr_draft', 'decaissement_caisse'].includes(item.statusCode)
-                                                                ? 'bg-blue-50 text-[#04326D] border-blue-200'
-                                                                : 'bg-amber-50 text-[#F58F20] border-amber-200'
+                                                                ? "bg-blue-50 text-[#04326D] border-blue-200"
+                                                                : "bg-amber-50 text-[#F58F20] border-amber-200"
                                                     }`}
                                                 >
-                                                    {item.canDecide ? 'À Viser' : item.statusLabel}
+                                                    {item.canDecide ? __('À Viser') : item.statusLabel}
                                                 </span>
                                             </td>
                                             <td className="px-4 py-3.5 text-right whitespace-nowrap">
@@ -1067,18 +1054,18 @@ export default function FinanceDashboard({
                                                         title="Aperçu de l'historique des signatures"
                                                     >
                                                         <LayoutTemplate className="w-3.5 h-3.5 text-[#04326D]" />
-                                                        <span className="hidden xl:inline">Historique Visas</span>
+                                                        <span className="hidden xl:inline">{__('Historique Visas')}{' '}</span>
                                                     </button>
 
                                                     <button
                                                         type="button"
                                                         onClick={() => handleOpenExamen(item)}
                                                         className={`inline-flex items-center gap-1 px-3 py-1.5 rounded font-bold text-xs shadow-sm transition ${
-                                                            item.canDecide ? 'bg-[#04326D] hover:bg-[#06428f] text-white' : 'bg-gray-700 hover:bg-gray-800 text-white'
+                                                            item.canDecide ? __('bg-[#04326D] hover:bg-[#06428f] text-white') : __('bg-gray-700 hover:bg-gray-800 text-white')
                                                         }`}
                                                     >
                                                         <ShieldCheck className="w-3.5 h-3.5" />
-                                                        <span>{item.canDecide ? 'Examiner & Viser' : 'Imputations'}</span>
+                                                        <span>{item.canDecide ? __('Examiner & Viser') : __('Imputations')}</span>
                                                     </button>
                                                 </div>
                                             </td>
@@ -1098,18 +1085,16 @@ export default function FinanceDashboard({
                         <header className="flex items-start justify-between border-b pb-3">
                             <div>
                                 <span className="text-[10px] bg-blue-100 text-[#04326D] font-bold uppercase px-2 py-0.5 rounded">
-                                    Historique des Visas &amp; Approbations
-                                </span>
+                                    {__('Historique des Visas & Approbations')}{' '}</span>
                                 <h2 className="text-base font-bold text-[#0B192C] mt-1 flex items-center gap-2">
-                                    Réquisition {directorPreviewReq.numero} ({directorPreviewReq.nature})
+                                    {__('Réquisition')}{' '}{directorPreviewReq.numero} ({directorPreviewReq.nature})
                                     {directorPreviewReq.is_urgent && (
                                         <span className="bg-red-100 text-red-800 text-[9px] px-1.5 py-0.5 rounded font-black uppercase">
-                                            URGENT
-                                        </span>
+                                            {__('URGENT')}{' '}</span>
                                     )}
                                 </h2>
                                 <p className="text-xs text-gray-500">
-                                    Projet : <strong>{directorPreviewReq.projet}</strong> • Caisse : <strong>{directorPreviewReq.caisseAttribuee || 'Non assignée'}</strong>
+                                    {__('Projet :')}{' '}<strong>{directorPreviewReq.projet}</strong> {__('• Caisse :')}{' '}<strong>{directorPreviewReq.caisseAttribuee || "Non assignée"}</strong>
                                 </p>
                             </div>
                             <button onClick={() => setDirectorPreviewReq(null)} className="text-gray-400 hover:text-gray-600">
@@ -1119,10 +1104,9 @@ export default function FinanceDashboard({
 
                         <div className="space-y-2">
                             <h3 className="text-xs font-bold uppercase tracking-wider text-gray-700">
-                                Chaîne des Visas &amp; Signatures Numériques
-                            </h3>
+                                {__('Chaîne des Visas & Signatures Numériques')}{' '}</h3>
                             {directorPreviewReq.signatures && directorPreviewReq.signatures.length === 0 ? (
-                                <p className="text-xs text-gray-400 italic">Aucune signature enregistrée pour le moment.</p>
+                                <p className="text-xs text-gray-400 italic">{__('Aucune signature enregistrée pour le moment.')}{' '}</p>
                             ) : (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                                     {directorPreviewReq.signatures?.map((sig, idx) => (
@@ -1148,14 +1132,14 @@ export default function FinanceDashboard({
 
                         <div>
                             <h3 className="text-xs font-bold uppercase tracking-wider text-gray-700 mb-2 mt-4">
-                                Détail des Lignes de Dépenses ({directorPreviewReq.lignes.length})
+                                {__('Détail des Lignes de Dépenses (')}{' '}{directorPreviewReq.lignes.length})
                             </h3>
                             <table className="w-full text-left text-xs border border-gray-200">
                                 <thead className="bg-[#0B192C] text-white">
                                     <tr>
-                                        <th className="p-2 w-1/3">Désignation</th>
-                                        <th className="p-2 w-1/3">Code Imputation / Ventilation</th>
-                                        <th className="p-2 text-right">Total</th>
+                                        <th className="p-2 w-1/3">{__('Désignation')}{' '}</th>
+                                        <th className="p-2 w-1/3">{__('Code Imputation / Ventilation')}{' '}</th>
+                                        <th className="p-2 text-right">{__('Total')}{' '}</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y text-gray-700">
@@ -1184,7 +1168,7 @@ export default function FinanceDashboard({
                                 </tbody>
                                 <tfoot className="bg-gray-50 font-bold border-t">
                                     <tr>
-                                        <td colSpan={2} className="p-2 text-right">Total Général :</td>
+                                        <td colSpan={2} className="p-2 text-right">{__('Total Général :')}{' '}</td>
                                         <td className="p-2 text-right text-sm font-mono text-[#04326D]">
                                             {money(directorPreviewReq.montantTotal, directorPreviewReq.devise)}
                                         </td>
@@ -1199,8 +1183,7 @@ export default function FinanceDashboard({
                                 onClick={() => setDirectorPreviewReq(null)}
                                 className="px-4 py-2 bg-gray-800 text-white rounded text-xs font-semibold hover:bg-black transition"
                             >
-                                Fermer l&apos;historique
-                            </button>
+                                {__('Fermer l\'historique')}{' '}</button>
                         </div>
                     </div>
                 </div>
@@ -1218,13 +1201,12 @@ export default function FinanceDashboard({
                         <header className="flex items-start justify-between border-b pb-3 shrink-0">
                             <div>
                                 <span className="text-[10px] uppercase font-bold text-[#F58F20] bg-amber-50 border border-amber-200 px-2 py-0.5 rounded tracking-wider">
-                                    Étape 3 : Contrôle Budgétaire &amp; Visa Financier (Après PM)
-                                </span>
+                                    {__('Étape 3 : Contrôle Budgétaire & Visa Financier (Après PM)')}{' '}</span>
                                 <h2 className="text-base font-bold text-[#0B192C] mt-1.5">
-                                    Réquisition N° {selected.numero} ({selected.nature})
+                                    {__('Réquisition N°')}{' '}{selected.numero} ({selected.nature})
                                 </h2>
                                 <p className="text-xs text-gray-500 mt-0.5">
-                                    Demandeur : <strong>{selected.initiateurNom}</strong> • Projet : {selected.projet}
+                                    {__('Demandeur :')}{' '}<strong>{selected.initiateurNom}</strong> {__('• Projet :')}{' '}{selected.projet}
                                 </p>
                             </div>
                             <button
@@ -1240,17 +1222,16 @@ export default function FinanceDashboard({
                             <div className="p-3 bg-red-100 border-2 border-red-500 rounded text-xs text-red-900 font-bold flex items-center gap-2 shadow-sm animate-pulse shrink-0">
                                 <AlertTriangle className="w-5 h-5 text-red-700 shrink-0" />
                                 <span>
-                                    BLOCAGE AUTOMATIQUE : Le crédit budgétaire disponible sur au moins une des lignes est dépassé. La signature du visa est strictement interdite. Veuillez rejeter le dossier ou ajuster les imputations.
-                                </span>
+                                    {__('BLOCAGE AUTOMATIQUE : Le crédit budgétaire disponible sur au moins une des lignes est dépassé. La signature du visa est strictement interdite. Veuillez rejeter le dossier ou ajuster les imputations.')}{' '}</span>
                             </div>
                         )}
 
                         {selected.canDecide && (
                             <div className="p-3 bg-amber-50 border border-amber-200 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shrink-0">
                                 <div>
-                                    <strong className="text-[#F58F20] block">Caisse / Source de paiement ciblée</strong>
+                                    <strong className="text-[#F58F20] block">{__('Caisse / Source de paiement ciblée')}{' '}</strong>
                                     <span className="text-amber-900 text-[11px]">
-                                        La caisse choisie détermine le compte utilisé sur le Payment Request ({selected.devise}).
+                                        {__('La caisse choisie détermine le compte utilisé sur le Payment Request (')}{' '}{selected.devise}).
                                     </span>
                                 </div>
                                 <select
@@ -1259,7 +1240,7 @@ export default function FinanceDashboard({
                                     className="border border-amber-300 rounded px-3 py-1.5 text-xs font-bold text-[#0B192C] bg-white min-w-[200px] focus:outline-none focus:border-[#F58F20]"
                                 >
                                     {cashRegisters.filter(c => c.devise === selected.devise).length === 0 && (
-                                        <option value="">-- Aucune caisse en {selected.devise} --</option>
+                                        <option value="">{__('-- Aucune caisse en')}{' '}{selected.devise} --</option>
                                     )}
                                     {cashRegisters.filter(c => c.devise === selected.devise).map((c) => (
                                         <option key={c.id} value={c.name}>
@@ -1272,26 +1253,24 @@ export default function FinanceDashboard({
 
                         {selected.observation && (
                             <div className="p-3 bg-amber-50 border-l-4 border-[#F58F20] text-xs text-gray-800 rounded-r shrink-0">
-                                <strong>Observation initiale :</strong> {selected.observation}
+                                <strong>{__('Observation initiale :')}{' '}</strong> {selected.observation}
                             </div>
                         )}
 
                         {selected.derniere_observation && (
                             <div className="p-3 bg-blue-50 border-l-4 border-[#04326D] text-xs text-gray-800 rounded-r shrink-0">
-                                <strong>Observation formulée par le PAM :</strong> {selected.derniere_observation}
+                                <strong>{__('Observation formulée par le PAM :')}{' '}</strong> {selected.derniere_observation}
                             </div>
                         )}
 
                         <div className="flex-1 overflow-visible min-h-0 flex flex-col">
                             <div className="flex items-center justify-between mb-2 shrink-0">
                                 <h3 className="text-xs font-bold text-gray-700 uppercase tracking-wider">
-                                    Contrôle et Ajustement des Imputations Budgétaires
-                                </h3>
+                                    {__('Contrôle et Ajustement des Imputations Budgétaires')}{' '}</h3>
                                 {selected.canDecide && (
                                     <span className="text-[10px] text-[#04326D] font-bold flex items-center gap-1 bg-blue-50 px-2 py-1 rounded">
                                         <Coins className="w-3.5 h-3.5 text-[#04326D]" />
-                                        Vous pouvez modifier la désignation, les imputations et la ventilation (les montants globaux sont bloqués).
-                                    </span>
+                                        {__('Vous pouvez modifier la désignation, les imputations et la ventilation (les montants globaux sont bloqués).')}{' '}</span>
                                 )}
                             </div>
 
@@ -1299,14 +1278,14 @@ export default function FinanceDashboard({
                                 <table className="w-full text-left text-xs">
                                     <thead className="bg-[#0B192C] text-white font-bold">
                                         <tr>
-                                            <th className="p-2.5">Désignation</th>
-                                            <th className="p-2.5 w-20 text-center">Qté/Durée</th>
-                                            <th className="p-2.5 w-24 text-right">P.U.</th>
-                                            <th className="p-2.5 min-w-[340px]">Code Imputé &amp; Ventilation (Splits)</th>
-                                            <th className="p-2.5 text-right">Solde Dispo</th>
-                                            <th className="p-2.5 text-right">Total Ligne</th>
-                                            <th className="p-2.5 text-center">Faisabilité</th>
-                                            <th className="p-2.5">Justificatifs</th>
+                                            <th className="p-2.5">{__('Désignation')}{' '}</th>
+                                            <th className="p-2.5 w-20 text-center">{__('Qté/Durée')}{' '}</th>
+                                            <th className="p-2.5 w-24 text-right">{__('P.U.')}{' '}</th>
+                                            <th className="p-2.5 min-w-[340px]">{__('Code Imputé & Ventilation (Splits)')}{' '}</th>
+                                            <th className="p-2.5 text-right">{__('Solde Dispo')}{' '}</th>
+                                            <th className="p-2.5 text-right">{__('Total Ligne')}{' '}</th>
+                                            <th className="p-2.5 text-center">{__('Faisabilité')}{' '}</th>
+                                            <th className="p-2.5">{__('Justificatifs')}{' '}</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-[#E2E8F0] text-gray-700">
@@ -1322,13 +1301,13 @@ export default function FinanceDashboard({
                                             const isSplitExact = hasSplits && Math.abs(splitDifference) <= 0.05;
 
                                             return (
-                                                <tr key={line.id} className={depassement && !hasSplits ? 'bg-red-50/60 font-semibold' : ''}>
+                                                <tr key={line.id} className={depassement && !hasSplits ? "bg-red-50/60 font-semibold" : ''}>
                                                     <td className="p-2.5 align-top min-w-[150px]">
                                                         {selected.canDecide ? (
                                                             <textarea
                                                                 rows={2}
                                                                 value={line.activite}
-                                                                onChange={(e) => updateArticleField(artIdx, 'activite', e.target.value)}
+                                                                onChange={(e) => updateArticleField(artIdx, "activite", e.target.value)}
                                                                 className="w-full border border-gray-300 rounded p-1.5 text-xs font-semibold focus:border-[#04326D] resize-none focus:ring-1 focus:ring-[#04326D]"
                                                             />
                                                         ) : (
@@ -1366,16 +1345,16 @@ export default function FinanceDashboard({
                                                                             className="px-2 py-1.5 bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200 rounded text-[11px] font-bold flex items-center gap-1 shrink-0 transition"
                                                                         >
                                                                             <Layers className="w-3.5 h-3.5" />
-                                                                            <span>Ventiler</span>
+                                                                            <span>{__('Ventiler')}{' '}</span>
                                                                         </button>
                                                                     </div>
                                                                 ) : (
                                                                     <div>
                                                                         <span className="font-mono font-bold text-[#04326D] block">
-                                                                            {line.codeAllocation || line.codeBudget || 'Non attribué'}
+                                                                            {line.codeAllocation || line.codeBudget || "Non attribué"}
                                                                         </span>
                                                                         <span className="text-[10px] text-gray-500 block truncate" title={line.libelleAllocation || ''}>
-                                                                            {line.libelleAllocation || 'Non assigné'}
+                                                                            {line.libelleAllocation || __('Non assigné')}
                                                                         </span>
                                                                     </div>
                                                                 )}
@@ -1384,10 +1363,9 @@ export default function FinanceDashboard({
                                                             <div className="p-2.5 bg-purple-50/60 border border-purple-200 rounded-lg space-y-2 relative">
                                                                 <div className="flex items-center justify-between text-[11px] font-bold">
                                                                     <span className="text-purple-900 uppercase flex items-center gap-1">
-                                                                        <Layers className="w-3.5 h-3.5" /> Ventilation ({line.splits!.length} codes)
-                                                                    </span>
-                                                                    <span className={isSplitExact ? 'text-emerald-700 font-bold' : 'text-red-700 font-bold'}>
-                                                                        {isSplitExact ? '✓ Répartition exacte' : `⚠️ Reste : ${money(splitDifference, selected.devise)}`}
+                                                                        <Layers className="w-3.5 h-3.5" /> {__('Ventilation (')}{' '}{line.splits!.length} {__('codes)')}{' '}</span>
+                                                                    <span className={isSplitExact ? "text-emerald-700 font-bold" : "text-red-700 font-bold"}>
+                                                                        {isSplitExact ? __('✓ Répartition exacte') : `⚠️ Reste : ${money(splitDifference, selected.devise)}`}
                                                                     </span>
                                                                 </div>
 
@@ -1401,7 +1379,7 @@ export default function FinanceDashboard({
                                                                                     allBudgetLines={allBudgetLines}
                                                                                     lineTotal={split.montant}
                                                                                     devise={selected.devise}
-                                                                                    onSelectCode={(code) => updateSplitField(artIdx, spIdx, 'code_allocation', code)}
+                                                                                    onSelectCode={(code) => updateSplitField(artIdx, spIdx, "code_allocation", code)}
                                                                                 />
                                                                             </div>
                                                                         ) : (
@@ -1416,7 +1394,7 @@ export default function FinanceDashboard({
                                                                                 step="any"
                                                                                 placeholder="Montant"
                                                                                 value={split.montant}
-                                                                                onChange={(e) => updateSplitField(artIdx, spIdx, 'montant', e.target.value)}
+                                                                                onChange={(e) => updateSplitField(artIdx, spIdx,'montant', e.target.value)}
                                                                                 className="w-24 border border-purple-300 rounded p-1.5 text-xs font-mono font-bold text-right bg-white focus:outline-none focus:border-purple-500"
                                                                                 disabled={!selected.canDecide}
                                                                             />
@@ -1443,15 +1421,13 @@ export default function FinanceDashboard({
                                                                             onClick={() => addSplitToArticle(artIdx)}
                                                                             className="text-[10.5px] font-bold text-purple-700 hover:bg-purple-100 px-1.5 py-1 rounded flex items-center gap-1 transition"
                                                                         >
-                                                                            <Plus className="w-3 h-3" /> Ajouter un autre code
-                                                                        </button>
+                                                                            <Plus className="w-3 h-3" /> {__('Ajouter un autre code')}{' '}</button>
                                                                         <button
                                                                             type="button"
                                                                             onClick={() => updateArticleField(artIdx, 'splits', [])}
                                                                             className="text-[10.5px] font-semibold text-red-600 hover:bg-red-50 px-1.5 py-1 rounded transition"
                                                                         >
-                                                                            Annuler la ventilation
-                                                                        </button>
+                                                                            {__('Annuler la ventilation')}{' '}</button>
                                                                     </div>
                                                                 )}
                                                             </div>
@@ -1459,11 +1435,11 @@ export default function FinanceDashboard({
                                                     </td>
                                                     <td className="p-2.5 align-top text-right font-mono font-bold whitespace-nowrap">
                                                         {hasSplits ? (
-                                                            <span className="text-[10px] text-gray-500">Multi-soldes</span>
+                                                            <span className="text-[10px] text-gray-500">{__('Multi-soldes')}{' '}</span>
                                                         ) : soldeDispo !== null && soldeDispo !== undefined ? (
                                                             money(soldeDispo, selected.devise)
                                                         ) : (
-                                                            <span className="text-gray-400 font-normal">Non défini</span>
+                                                            <span className="text-gray-400 font-normal">{__('Non défini')}{' '}</span>
                                                         )}
                                                     </td>
                                                     <td className="p-2.5 align-top text-right font-mono font-black whitespace-nowrap text-[#0B192C] bg-gray-50">
@@ -1472,18 +1448,15 @@ export default function FinanceDashboard({
                                                     <td className="p-2.5 align-top text-center whitespace-nowrap">
                                                         {hasSplits ? (
                                                             <span className="px-2 py-0.5 rounded bg-purple-100 border border-purple-200 text-purple-800 text-[10px] font-bold">
-                                                                Géré en backend
-                                                            </span>
+                                                                {__('Géré en backend')}{' '}</span>
                                                         ) : soldeDispo === null || soldeDispo === undefined ? (
-                                                            <span className="text-[10px] text-gray-400">À vérifier</span>
+                                                            <span className="text-[10px] text-gray-400">{__('À vérifier')}{' '}</span>
                                                         ) : depassement ? (
                                                             <span className="px-2 py-0.5 rounded bg-red-50 border border-red-200 text-red-800 text-[10px] font-bold">
-                                                                Dépassement crédit
-                                                            </span>
+                                                                {__('Dépassement crédit')}{' '}</span>
                                                         ) : (
                                                             <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold">
-                                                                Crédit suffisant
-                                                            </span>
+                                                                {__('Crédit suffisant')}{' '}</span>
                                                         )}
                                                     </td>
                                                     <td className="p-2.5 align-top">
@@ -1494,14 +1467,13 @@ export default function FinanceDashboard({
                                                                         <span className="truncate max-w-[110px]">{f.nom}</span>
                                                                         {f.fileUrl && (
                                                                             <a href={f.fileUrl} target="_blank" rel="noreferrer" className="text-[#04326D] underline font-bold ml-1">
-                                                                                Voir
-                                                                            </a>
+                                                                                {__('Voir')}{' '}</a>
                                                                         )}
                                                                     </div>
                                                                 ))}
                                                             </div>
                                                         ) : (
-                                                            <span className="text-gray-400 italic text-[10px]">Aucun justificatif</span>
+                                                            <span className="text-gray-400 italic text-[10px]">{__('Aucun justificatif')}{' '}</span>
                                                         )}
                                                     </td>
                                                 </tr>
@@ -1510,7 +1482,7 @@ export default function FinanceDashboard({
                                     </tbody>
                                     <tfoot className="bg-gray-50 font-bold border-t border-[#E2E8F0]">
                                         <tr>
-                                            <td colSpan={5} className="p-2.5 text-right">Total Dossier :</td>
+                                            <td colSpan={5} className="p-2.5 text-right">{__('Total Dossier :')}{' '}</td>
                                             <td className="p-2.5 text-right font-mono text-sm text-[#0B192C]">
                                                 {money(selected.montantTotal, selected.devise)}
                                             </td>
@@ -1527,8 +1499,7 @@ export default function FinanceDashboard({
                                     <div className="space-y-3">
                                         <div>
                                             <label className="block text-[11px] font-bold text-gray-700 mb-1">
-                                                Observation / Note financière (Optionnel lors de la validation) :
-                                            </label>
+                                                {__('Observation / Note financière (Optionnel lors de la validation) :')}{' '}</label>
                                             <textarea
                                                 rows={2}
                                                 value={observationFinance}
@@ -1545,8 +1516,7 @@ export default function FinanceDashboard({
                                                 className="px-3.5 py-2 border border-red-300 text-red-600 hover:bg-red-50 rounded text-xs font-bold transition"
                                             >
                                                 <Ban className="w-3.5 h-3.5 inline mr-1" />
-                                                Rejeter (Renvoi au Manager Projet)
-                                            </button>
+                                                {__('Rejeter (Renvoi au Manager Projet)')}{' '}</button>
 
                                             <div className="flex gap-2">
                                                 <button
@@ -1554,18 +1524,17 @@ export default function FinanceDashboard({
                                                     onClick={() => setSelected(null)}
                                                     className="px-3.5 py-2 border rounded text-xs font-semibold text-gray-600 hover:bg-gray-50"
                                                 >
-                                                    Fermer
-                                                </button>
+                                                    {__('Fermer')}{' '}</button>
                                                 <button
                                                     type="button"
                                                     onClick={handleTriggerApprove}
                                                     disabled={!financeCaisse || hasDepassement}
                                                     className={`px-4 py-2 text-white rounded text-xs font-bold shadow transition ${
-                                                        !financeCaisse || hasDepassement ? 'bg-gray-400 cursor-not-allowed opacity-60' : 'bg-[#04326D] hover:bg-[#06428f]'
+                                                        !financeCaisse || hasDepassement ? __('bg-gray-400 cursor-not-allowed opacity-60') : __('bg-[#04326D] hover:bg-[#06428f]')
                                                     }`}
-                                                    title={hasDepassement ? 'Validation bloquée : dépassement budgétaire' : !financeCaisse ? 'Veuillez sélectionner une caisse' : 'Valider'}
+                                                    title={hasDepassement ? __('Validation bloquée : dépassement budgétaire') : !financeCaisse ? __('Veuillez sélectionner une caisse') : __('Valider')}
                                                 >
-                                                    {!financeCaisse ? 'Caisse manquante' : hasDepassement ? 'Validation Bloquée' : 'Enregistrer & Viser aux Finances (PIN)'}
+                                                    {!financeCaisse ? __('Caisse manquante') : hasDepassement ? __('Validation Bloquée') : __('Enregistrer & Viser aux Finances (PIN)')}
                                                 </button>
                                             </div>
                                         </div>
@@ -1574,15 +1543,13 @@ export default function FinanceDashboard({
                                     <div className="bg-red-50 p-4 rounded border border-red-200 space-y-3">
                                         <div className="flex justify-between items-center">
                                             <h4 className="text-xs font-bold text-red-800 uppercase">
-                                                Motif du Rejet (Retour au Manager de Projet) *
-                                            </h4>
+                                                {__('Motif du Rejet (Retour au Manager de Projet) *')}{' '}</h4>
                                             <button
                                                 type="button"
                                                 onClick={() => setRejecting(false)}
                                                 className="text-xs text-gray-500 hover:underline"
                                             >
-                                                Annuler
-                                            </button>
+                                                {__('Annuler')}{' '}</button>
                                         </div>
                                         <textarea
                                             rows={3}
@@ -1598,16 +1565,14 @@ export default function FinanceDashboard({
                                                 onClick={() => setRejecting(false)}
                                                 className="px-3 py-1.5 border rounded text-xs bg-white text-gray-700"
                                             >
-                                                Annuler
-                                            </button>
+                                                {__('Annuler')}{' '}</button>
                                             <button
                                                 type="button"
                                                 onClick={handleRejectFinance}
                                                 disabled={processing || !rejectionReason.trim()}
                                                 className="px-4 py-1.5 bg-[#DC2626] hover:bg-[#b91c1c] text-white rounded text-xs font-bold shadow disabled:opacity-50"
                                             >
-                                                Confirmer le Rejet au Chef de Projet
-                                            </button>
+                                                {__('Confirmer le Rejet au Chef de Projet')}{' '}</button>
                                         </div>
                                     </div>
                                 )}
@@ -1626,18 +1591,16 @@ export default function FinanceDashboard({
                                 <Lock className="w-5 h-5 text-[#04326D]" />
                             </div>
                             <h3 className="text-sm font-bold uppercase text-[#0B192C] tracking-wide">
-                                Signature Finale &amp; Visa Financier
-                            </h3>
+                                {__('Signature Finale & Visa Financier')}{' '}</h3>
                             <p className="text-[11px] text-gray-500 mt-1">
-                                Réquisition N° <strong className="font-mono text-[#04326D]">{selected.numero}</strong>
+                                {__('Réquisition N°')}{' '}<strong className="font-mono text-[#04326D]">{selected.numero}</strong>
                             </p>
                         </div>
 
                         <div className="bg-gray-50 border border-gray-200 rounded p-3 text-xs max-h-52 overflow-y-auto">
                             <h4 className="font-bold text-gray-700 flex items-center gap-1.5 uppercase tracking-wider text-[10px] mb-2 border-b border-gray-200 pb-1">
                                 <FileText className="w-3.5 h-3.5" />
-                                Récapitulatif des Imputations (Validation Finale)
-                            </h4>
+                                {__('Récapitulatif des Imputations (Validation Finale)')}{' '}</h4>
                             <ul className="space-y-3">
                                 {editedArticles.map((art, idx) => (
                                     <li key={idx} className="flex flex-col">
@@ -1646,7 +1609,7 @@ export default function FinanceDashboard({
                                             <div className="pl-3 border-l-2 border-purple-300 space-y-1 mt-0.5">
                                                 {art.splits.map((s, i) => (
                                                     <div key={i} className="flex justify-between items-center text-[10px]">
-                                                        <span className="font-mono font-bold text-purple-700 bg-purple-50 px-1 rounded">{s.code_allocation || 'Code manquant'}</span>
+                                                        <span className="font-mono font-bold text-purple-700 bg-purple-50 px-1 rounded">{s.code_allocation || __('Code manquant')}</span>
                                                         <span className="text-gray-600">{money(s.montant, selected.devise)}</span>
                                                     </div>
                                                 ))}
@@ -1654,7 +1617,7 @@ export default function FinanceDashboard({
                                         ) : (
                                             <div className="flex justify-between items-center text-[10px] pl-3 border-l-2 border-[#04326D] mt-0.5">
                                                 <span className="font-mono font-bold text-[#04326D] bg-blue-50 px-1 rounded">
-                                                    {art.codeAllocation || art.codeBudget || 'Non attribué'}
+                                                    {art.codeAllocation || art.codeBudget || __('Non attribué')}
                                                 </span>
                                                 <span className="text-gray-600">{money(art.total, selected.devise)}</span>
                                             </div>
@@ -1664,11 +1627,11 @@ export default function FinanceDashboard({
                             </ul>
                             <div className="mt-3 pt-2 border-t border-gray-200 flex flex-col gap-1.5">
                                 <div className="flex justify-between items-center text-[11px] text-gray-600">
-                                    <span>Caisse / Source Sélectionnée :</span>
+                                    <span>{__('Caisse / Source Sélectionnée :')}{' '}</span>
                                     <span className="font-bold text-[#0B192C]">{financeCaisse}</span>
                                 </div>
                                 <div className="flex justify-between items-center font-bold text-[#0B192C]">
-                                    <span>Total de la réquisition :</span>
+                                    <span>{__('Total de la réquisition :')}{' '}</span>
                                     <span className="text-[#04326D] font-mono text-sm">{money(selected.montantTotal, selected.devise)}</span>
                                 </div>
                             </div>
@@ -1683,8 +1646,7 @@ export default function FinanceDashboard({
                         <form onSubmit={handleConfirmSignature} className="space-y-3 text-xs pt-1">
                             <div>
                                 <label className="block font-bold text-gray-700 mb-1">
-                                    Saisissez votre Code PIN personnel financier *
-                                </label>
+                                    {__('Saisissez votre Code PIN personnel financier *')}{' '}</label>
                                 <div className="relative">
                                     <KeyRound className="w-4 h-4 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                                     <input
@@ -1701,8 +1663,7 @@ export default function FinanceDashboard({
                             </div>
 
                             <p className="text-[10px] text-gray-400 leading-tight text-center">
-                                En signant, vous validez définitivement ces imputations et transmettez le dossier au PAM.
-                            </p>
+                                {__('En signant, vous validez définitivement ces imputations et transmettez le dossier au PAM.')}{' '}</p>
 
                             <div className="flex justify-end gap-2 pt-2 border-t">
                                 <button
@@ -1710,14 +1671,13 @@ export default function FinanceDashboard({
                                     onClick={() => setPinModalOpen(false)}
                                     className="px-3.5 py-1.5 border border-[#B2BED6] rounded text-xs text-gray-600 hover:bg-gray-50"
                                 >
-                                    Annuler
-                                </button>
+                                    {__('Annuler')}{' '}</button>
                                 <button
                                     type="submit"
                                     disabled={processing}
                                     className="px-4 py-1.5 bg-[#04326D] hover:bg-[#06428f] text-white rounded text-xs font-bold shadow transition disabled:opacity-50"
                                 >
-                                    {processing ? 'Signature...' : 'Signer & Valider'}
+                                    {processing ? __('Signature...') : __('Signer & Valider')}
                                 </button>
                             </div>
                         </form>
@@ -1734,7 +1694,7 @@ export default function FinanceDashboard({
                     onSuccess={() => {
                         setCorrecting(null);
                         router.reload({ preserveUrl: true });
-                        showToast('success', `Réquisition ${correcting.numero} corrigée.`);
+                        showToast("success", `Réquisition ${correcting.numero} corrigée.`);
                     }}
                 />
             )}

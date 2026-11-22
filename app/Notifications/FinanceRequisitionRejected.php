@@ -13,7 +13,9 @@ class FinanceRequisitionRejected extends Notification
         public string $requisitionId,
         public string $numero,
         public string $motif,
-    ) {}
+    ) {
+        $this->locale = app()->getLocale();
+    }
 
     public function via(object $notifiable): array
     {
@@ -23,8 +25,11 @@ class FinanceRequisitionRejected extends Notification
     public function toArray(object $notifiable): array
     {
         return [
-            'titre' => 'Réquisition à corriger',
-            'message' => "La réquisition {$this->numero} a été renvoyée en brouillon par Finance. Motif : {$this->motif}",
+            'titre' => __('Réquisition à corriger'),
+            'message' => __('La réquisition :numero a été renvoyée en brouillon par Finance. Motif : :motif', [
+                'numero' => $this->numero,
+                'motif' => $this->motif,
+            ]),
             'requisition_id' => $this->requisitionId,
             'motif' => $this->motif,
             'urgent' => true,

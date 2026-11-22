@@ -21,6 +21,7 @@ import {
     Download,
     AlertCircle,
 } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 interface CaisseOption {
     id: string;
@@ -37,6 +38,7 @@ export default function RequisitionsIndex({
     requisitions: initialRequisitions,
     caisses = [],
 }: RequisitionIndexProps) {
+    const { __ } = useTranslation();
     const [requisitions, setRequisitions] = useState<RequisitionSuivi[]>(
         (initialRequisitions ?? []).map((req) => ({
             ...req,
@@ -233,7 +235,7 @@ export default function RequisitionsIndex({
 
     return (
         <AppLayout>
-            <Head title="Mes Réquisitions" />
+            <Head title={__('Mes Réquisitions')} />
 
             <style>{`
                 @media screen {
@@ -262,26 +264,23 @@ export default function RequisitionsIndex({
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E2E8F0] pb-5">
                     <div>
                         <nav className="text-[10px] font-bold uppercase tracking-widest text-[#B2BED6] mb-1 flex items-center gap-1">
-                            <Link href={route('dashboard')} className="hover:text-[#04326D] transition">
-                                Dashboard
-                            </Link>
+                            <Link href={route("dashboard")} className="hover:text-[#04326D] transition">
+                                {__('Tableau de bord')}{' '}</Link>
                             <ChevronRight className="w-3 h-3" />
-                            <span className="text-[#04326D]">Mes Réquisitions</span>
+                            <span className="text-[#04326D]">{__('Mes Réquisitions')}{' '}</span>
                         </nav>
                         <h1 className="text-xl font-bold text-[#0B192C] tracking-tight">
-                            Suivi des Réquisitions &amp; Workflow
-                        </h1>
+                            {__('Suivi des Réquisitions & Workflow')}{' '}</h1>
                         <p className="text-xs text-gray-500 mt-1">
-                            Visualisez l&apos;état d&apos;avancement des signatures et gérez vos bons de demande.
-                        </p>
+                            {__('Visualisez l\'état d\'avancement des signatures et gérez vos bons de demande.')}{' '}</p>
                     </div>
 
                     <Link
-                        href={route('requisitions.create')}
+                        href={route("requisitions.create")}
                         className="inline-flex items-center gap-2 bg-[#04326D] hover:bg-[#06428f] text-white px-4 py-2.5 rounded text-xs font-bold shadow-sm transition-all"
                     >
                         <Plus className="w-4 h-4" strokeWidth={2.5} />
-                        <span>Nouvelle Réquisition</span>
+                        <span>{__('Nouvelle Réquisition')}{' '}</span>
                     </Link>
                 </div>
 
@@ -290,7 +289,7 @@ export default function RequisitionsIndex({
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                         <input
                             type="text"
-                            placeholder="Rechercher numéro, projet, caisse, motif…"
+                            placeholder={__('Rechercher numéro, projet, caisse, motif…')}
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             className="w-full pl-9 pr-3 py-1.5 border border-[#B2BED6] rounded text-xs focus:outline-none focus:border-[#04326D] transition"
@@ -303,14 +302,14 @@ export default function RequisitionsIndex({
                             onChange={(e) => setFilterEtape(e.target.value)}
                             className="border border-[#B2BED6] rounded px-2.5 py-1.5 bg-white text-[#0B192C] font-semibold text-xs focus:outline-none focus:border-[#04326D] transition"
                         >
-                            <option value="all">Toutes les étapes</option>
-                            <option value="brouillon">En attente / À corriger</option>
-                            <option value="visa_mp">En attente Chef Projet</option>
-                            <option value="visa_pam">En attente du PAM</option>
-                            <option value="controle_finance">En attente des Finances</option>
-                            <option value="approbation_direction">En attente Direction</option>
-                            <option value="payment_request">Payment Request</option>
-                            <option value="cloture">PR Validé / Clôturé</option>
+                            <option value="all">{__('Toutes les étapes')}{' '}</option>
+                            <option value="brouillon">{__('En attente / À corriger')}{' '}</option>
+                            <option value="visa_mp">{__('En attente Chef Projet')}{' '}</option>
+                            <option value="visa_pam">{__('En attente du PAM')}{' '}</option>
+                            <option value="controle_finance">{__('En attente des Finances')}{' '}</option>
+                            <option value="approbation_direction">{__('En attente Direction')}{' '}</option>
+                            <option value="payment_request">{__('Payment Request')}{' '}</option>
+                            <option value="cloture">{__('PR Validé / Clôturé')}{' '}</option>
                         </select>
 
                         <select
@@ -318,9 +317,9 @@ export default function RequisitionsIndex({
                             onChange={(e) => setFilterNature(e.target.value)}
                             className="border border-[#B2BED6] rounded px-2.5 py-1.5 bg-white text-[#0B192C] font-semibold text-xs focus:outline-none focus:border-[#04326D] transition"
                         >
-                            <option value="all">Toutes natures</option>
-                            <option value="Achat">Achat</option>
-                            <option value="Service">Service</option>
+                            <option value="all">{__('Toutes natures')}{' '}</option>
+                            <option value="Achat">{__('Achat')}{' '}</option>
+                            <option value="Service">{__('Service')}{' '}</option>
                         </select>
 
                         <select
@@ -328,25 +327,24 @@ export default function RequisitionsIndex({
                             onChange={(e) => setFilterDevise(e.target.value)}
                             className="border border-[#B2BED6] rounded px-2.5 py-1.5 bg-white text-[#0B192C] font-semibold text-xs focus:outline-none focus:border-[#04326D] transition"
                         >
-                            <option value="all">Toutes devises</option>
-                            <option value="USD">USD ($)</option>
-                            <option value="FC">FC (CDF)</option>
-                            <option value="EUR">EUR (€)</option>
+                            <option value="all">{__('Toutes devises')}{' '}</option>
+                            <option value="USD">{__('USD ($)')}{' '}</option>
+                            <option value="FC">{__('FC (CDF)')}{' '}</option>
+                            <option value="EUR">{__('EUR (€)')}{' '}</option>
                         </select>
 
-                        {(search || filterEtape !== 'all' || filterDevise !== 'all' || filterNature !== 'all') && (
+                        {(search || filterEtape !== "all" || filterDevise !== "all" || filterNature !== "all") && (
                             <button
                                 onClick={() => {
                                     setSearch('');
-                                    setFilterEtape('all');
-                                    setFilterDevise('all');
-                                    setFilterNature('all');
+                                    setFilterEtape("all");
+                                    setFilterDevise("all");
+                                    setFilterNature("all");
                                 }}
                                 className="inline-flex items-center gap-1 text-[11px] font-bold text-red-600 hover:bg-red-50 border border-transparent hover:border-red-200 px-2.5 py-1.5 rounded transition"
                             >
                                 <RotateCcw className="w-3 h-3" />
-                                Réinitialiser
-                            </button>
+                                {__('Réinitialiser')}{' '}</button>
                         )}
                     </div>
                 </div>
@@ -356,13 +354,13 @@ export default function RequisitionsIndex({
                         <table className="w-full text-left text-xs border-collapse">
                             <thead>
                                 <tr className="bg-[#0B192C] text-white uppercase text-[10px] font-bold tracking-wider">
-                                    <th className="py-3 px-4">Numéro</th>
-                                    <th className="py-3 px-4">Date &amp; Nature</th>
-                                    <th className="py-3 px-4">Projet / Caisse</th>
-                                    <th className="py-3 px-4">Observation / Lignes</th>
-                                    <th className="py-3 px-4 text-right">Montant Total</th>
-                                    <th className="py-3 px-4 text-center">Étape Workflow</th>
-                                    <th className="py-3 px-4 text-right">Actions</th>
+                                    <th className="py-3 px-4">{__('Numéro')}{' '}</th>
+                                    <th className="py-3 px-4">{__('Date & Nature')}{' '}</th>
+                                    <th className="py-3 px-4">{__('Projet / Caisse')}{' '}</th>
+                                    <th className="py-3 px-4">{__('Observation / Lignes')}{' '}</th>
+                                    <th className="py-3 px-4 text-right">{__('Montant Total')}{' '}</th>
+                                    <th className="py-3 px-4 text-center">{__('Étape Workflow')}{' '}</th>
+                                    <th className="py-3 px-4 text-right">{__('Actions')}{' '}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-[#E2E8F0] text-gray-700">
@@ -371,17 +369,15 @@ export default function RequisitionsIndex({
                                         <td colSpan={7} className="text-center py-12">
                                             <FileText className="w-10 h-10 mx-auto text-gray-300 mb-2" strokeWidth={1.5} />
                                             <p className="text-gray-500 font-medium text-sm">
-                                                Aucune réquisition trouvée
-                                            </p>
+                                                {__('Aucune réquisition trouvée')}{' '}</p>
                                             <p className="text-gray-400 text-[11px] mt-1">
-                                                Modifiez vos filtres ou créez une nouvelle demande.
-                                            </p>
+                                                {__('Modifiez vos filtres ou créez une nouvelle demande.')}{' '}</p>
                                         </td>
                                     </tr>
                                 ) : (
                                     filteredList.map((req) => {
-                                        const canEdit = req.statusCode === 'draft'
-                                            || req.statusCode === 'returned_to_beneficiary';
+                                        const canEdit = req.statusCode === __('draft')
+                                            || req.statusCode === __('returned_to_beneficiary');
 
                                         return (
                                             <tr key={req.id} className="hover:bg-[#F9F9FF] transition-colors">
@@ -395,8 +391,8 @@ export default function RequisitionsIndex({
                                                     <span
                                                         className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-bold mt-0.5 uppercase tracking-wider ${
                                                             req.nature === 'Achat'
-                                                                ? 'bg-blue-100 text-blue-800'
-                                                                : 'bg-amber-100 text-amber-800'
+                                                                ? "bg-blue-100 text-blue-800"
+                                                                : "bg-amber-100 text-amber-800"
                                                         }`}
                                                     >
                                                         {req.nature}
@@ -412,15 +408,14 @@ export default function RequisitionsIndex({
                                                 </td>
                                                 <td className="py-3.5 px-4 max-w-xs">
                                                     <p className="text-gray-800 font-medium truncate">
-                                                        {req.observation || 'Sans observation'}
+                                                        {req.observation || __('Sans observation')}
                                                     </p>
                                                     <span className="text-[10px] text-gray-400">
-                                                        {req.articles.length} demande(s) •{' '}
-                                                        {req.articles.reduce((acc, a) => acc + a.justificatifsCount, 0)} pièce(s) jointe(s)
-                                                    </span>
+                                                        {req.articles.length} {__('demande(s) •')}{' '}{' '}
+                                                        {req.articles.reduce((acc, a) => acc + a.justificatifsCount, 0)} {__('pièce(s) jointe(s)')}{' '}</span>
                                                 </td>
                                                 <td className="py-3.5 px-4 text-right whitespace-nowrap font-mono font-bold text-sm text-[#0B192C]">
-                                                    {req.montantTotal.toLocaleString('fr-FR', { minimumFractionDigits: 2 })} {req.devise}
+                                                    {req.montantTotal.toLocaleString(__('fr-FR'), { minimumFractionDigits: 2 })} {req.devise}
                                                 </td>
                                                 <td className="py-3.5 px-4 text-center whitespace-nowrap">
                                                     {renderEtapeBadge(req)}
@@ -484,10 +479,9 @@ export default function RequisitionsIndex({
                         <div className="flex items-start justify-between border-b border-[#E2E8F0] pb-3">
                             <div>
                                 <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">
-                                    Consultation Workflow
-                                </span>
+                                    {__('Consultation Workflow')}{' '}</span>
                                 <h2 className="text-lg font-bold text-[#0B192C] flex items-center gap-2 mt-1">
-                                    <span>N° {viewReq.numero}</span>
+                                    <span>{__('N°')}{' '}{viewReq.numero}</span>
                                     <span className="text-xs px-2 py-0.5 rounded bg-gray-100 border border-gray-200 text-[#0B192C] font-mono">
                                         {viewReq.nature}
                                     </span>
@@ -500,8 +494,7 @@ export default function RequisitionsIndex({
                                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#04326D] text-white rounded text-xs font-bold hover:bg-[#06428f] transition shadow-sm"
                                 >
                                     <Download className="w-3.5 h-3.5" />
-                                    Télécharger PDF
-                                </button>
+                                    {__('Télécharger PDF')}{' '}</button>
                                 <button
                                     type="button"
                                     onClick={() => setViewReq(null)}
@@ -513,45 +506,40 @@ export default function RequisitionsIndex({
                             </div>
                         </div>
 
-                        {viewReq.statusCode === 'returned_to_beneficiary' && (
+                        {viewReq.statusCode === __('returned_to_beneficiary') && (
                             <div className="bg-red-50 border border-red-200 p-3.5 rounded flex gap-3 items-start shadow-sm">
                                 <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-red-600" />
                                 <div>
                                     <strong className="block uppercase tracking-wider text-[11px] mb-1 font-black text-red-800">
-                                        Dossier retourné pour correction par vous :
-                                    </strong>
+                                        {__('Dossier retourné pour correction par vous :')}{' '}</strong>
                                     <p className="font-medium text-sm text-red-900 whitespace-pre-wrap">
-                                        {(viewReq as any).motifRejet || viewReq.signatures?.filter(s => s.action === 'rejected').pop()?.commentaire || 'Veuillez corriger votre demande et la soumettre à nouveau.'}
+                                        {(viewReq as any).motifRejet || viewReq.signatures?.filter(s => s.action === __('rejected')).pop()?.commentaire || __('Veuillez corriger votre demande et la soumettre à nouveau.')}
                                     </p>
                                 </div>
                             </div>
                         )}
 
-                        {viewReq.statusCode === 'returned_to_project_manager' && (
+                        {viewReq.statusCode === __('returned_to_project_manager') && (
                             <div className="bg-amber-50 border border-amber-200 p-3.5 rounded flex gap-3 items-start shadow-sm">
                                 <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-amber-600" />
                                 <div>
                                     <strong className="block uppercase tracking-wider text-[11px] mb-1 font-black text-amber-800">
-                                        Dossier en arbitrage auprès du Manager de Projet :
-                                    </strong>
+                                        {__('Dossier en arbitrage auprès du Manager de Projet :')}{' '}</strong>
                                     <p className="font-medium text-xs text-amber-900 whitespace-pre-wrap">
-                                        Le dossier est actuellement entre les mains de votre Chef de Projet suite à un retour hiérarchique.
-                                    </p>
+                                        {__('Le dossier est actuellement entre les mains de votre Chef de Projet suite à un retour hiérarchique.')}{' '}</p>
                                 </div>
                             </div>
                         )}
 
                         <div>
                             <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-4">
-                                Circuit d&apos;approbation actuel
-                            </h3>
+                                {__('Circuit d\'approbation actuel')}{' '}</h3>
                             <WorkflowStepper statusCode={viewReq.statusCode ?? ''} isUrgent={!!viewReq.is_urgent} />
                         </div>
 
                         <div>
                             <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
-                                Historique des Signatures &amp; Visas
-                            </h3>
+                                {__('Historique des Signatures & Visas')}{' '}</h3>
                             <div className="bg-gray-50 rounded border border-gray-200 p-3 shadow-inner">
                                 <SignatureHistory signatures={viewReq.signatures} />
                             </div>
@@ -559,19 +547,18 @@ export default function RequisitionsIndex({
 
                         <div>
                             <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
-                                Articles Demandés
-                            </h3>
+                                {__('Articles Demandés')}{' '}</h3>
                             <div className="border border-[#B2BED6] rounded overflow-hidden shadow-sm">
                                 <table className="w-full text-left text-xs">
                                     <thead className="bg-[#0B192C] text-white font-bold uppercase tracking-wider text-[10px]">
                                         <tr>
-                                            <th className="p-2.5">Désignation</th>
-                                            <th className="p-2.5">Code Budget</th>
+                                            <th className="p-2.5">{__('Désignation')}{' '}</th>
+                                            <th className="p-2.5">{__('Code Budget')}{' '}</th>
                                             <th className="p-2.5 text-center">
-                                                {viewReq.nature === 'Achat' ? 'Qté' : 'Durée'}
+                                                {viewReq.nature === 'Achat' ? __('Qté') : __('Durée')}
                                             </th>
-                                            <th className="p-2.5 text-right">P.U</th>
-                                            <th className="p-2.5 text-right">Total</th>
+                                            <th className="p-2.5 text-right">{__('P.U')}{' '}</th>
+                                            <th className="p-2.5 text-right">{__('Total')}{' '}</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y text-gray-700 bg-white">
@@ -596,8 +583,7 @@ export default function RequisitionsIndex({
                                     <tfoot className="bg-gray-50 font-bold border-t">
                                         <tr>
                                             <td colSpan={4} className="p-2.5 text-right uppercase text-gray-600">
-                                                Total Général :
-                                            </td>
+                                                {__('Total Général :')}{' '}</td>
                                             <td className="p-2.5 text-right text-[#04326D] text-sm font-mono font-bold">
                                                 {viewReq.montantTotal.toLocaleString()} {viewReq.devise}
                                             </td>
@@ -610,8 +596,7 @@ export default function RequisitionsIndex({
                         <div className="space-y-3 border-t pt-4">
                             <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
                                 <Paperclip className="w-3.5 h-3.5" />
-                                Fichiers joints (Devis, factures proforma...)
-                            </h3>
+                                {__('Fichiers joints (Devis, factures proforma...)')}{' '}</h3>
                             {viewReq.articles.some((art) => (art.justificatifs ?? []).length > 0) ? (
                                 <div className="space-y-3">
                                     {viewReq.articles.map((art) => (
@@ -624,8 +609,7 @@ export default function RequisitionsIndex({
                                                     {art.activite}
                                                 </p>
                                                 <span className="text-[10px] text-gray-500 bg-white px-1.5 rounded border">
-                                                    {art.justificatifs?.length ?? 0} fichier(s)
-                                                </span>
+                                                    {art.justificatifs?.length ?? 0} {__('fichier(s)')}{' '}</span>
                                             </div>
                                             <div className="space-y-2">
                                                 {(art.justificatifs ?? []).map((justif) => (
@@ -649,12 +633,10 @@ export default function RequisitionsIndex({
                                                                 className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#04326D] text-white text-[10px] font-bold rounded hover:bg-[#06428f] transition shadow-sm"
                                                             >
                                                                 <Download className="w-3 h-3" />
-                                                                Ouvrir
-                                                            </a>
+                                                                {__('Ouvrir')}{' '}</a>
                                                         ) : (
                                                             <span className="text-[10px] text-gray-400 italic">
-                                                                Fichier indisponible
-                                                            </span>
+                                                                {__('Fichier indisponible')}{' '}</span>
                                                         )}
                                                     </div>
                                                 ))}
@@ -664,8 +646,7 @@ export default function RequisitionsIndex({
                                 </div>
                             ) : (
                                 <div className="border border-dashed border-[#B2BED6] rounded p-4 text-[11px] text-gray-500 text-center bg-gray-50">
-                                    Aucun fichier justificatif joint pour le moment.
-                                </div>
+                                    {__('Aucun fichier justificatif joint pour le moment.')}{' '}</div>
                             )}
                         </div>
                     </div>
@@ -677,9 +658,9 @@ export default function RequisitionsIndex({
                     <div className="bg-white rounded border border-[#B2BED6] shadow-2xl max-w-4xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto animate-slide-down">
                         <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
                             <div>
-                                <span className="text-[10px] text-amber-600 font-bold uppercase tracking-wider">Mode Correction</span>
+                                <span className="text-[10px] text-amber-600 font-bold uppercase tracking-wider">{__('Mode Correction')}{' '}</span>
                                 <h2 className="text-base font-bold text-[#0B192C]">
-                                    Modifier Réquisition N° {editReq.numero}
+                                    {__('Modifier Réquisition N°')}{' '}{editReq.numero}
                                 </h2>
                             </div>
                             <button
@@ -703,10 +684,9 @@ export default function RequisitionsIndex({
                                 <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-red-600" />
                                 <div>
                                     <strong className="block uppercase tracking-wider text-[11px] mb-1 font-black text-red-800">
-                                        Motif du renvoi pour correction :
-                                    </strong>
+                                        {__('Motif du renvoi pour correction :')}{' '}</strong>
                                     <p className="font-medium text-sm text-red-900 whitespace-pre-wrap">
-                                        {(editReq as any).motifRejet || editReq.signatures?.filter(s => s.action === 'rejected').pop()?.commentaire || 'Veuillez corriger votre demande et la soumettre à nouveau.'}
+                                        {(editReq as any).motifRejet || editReq.signatures?.filter(s => s.action === __('rejected')).pop()?.commentaire || __('Veuillez corriger votre demande et la soumettre à nouveau.')}
                                     </p>
                                 </div>
                             </div>
@@ -714,8 +694,7 @@ export default function RequisitionsIndex({
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50 p-4 border border-[#E2E8F0] rounded">
                                 <div>
                                     <label className="block font-bold text-gray-700 mb-1.5 uppercase text-[10px]">
-                                        Caisse / Source de Paiement *
-                                    </label>
+                                        {__('Caisse / Source de Paiement *')}{' '}</label>
                                     <select
                                         value={editReq.caisse}
                                         onChange={(e) => handleEditCaisseChange(e.target.value)}
@@ -731,8 +710,7 @@ export default function RequisitionsIndex({
                                 </div>
                                 <div>
                                     <label className="block font-bold text-gray-700 mb-1.5 uppercase text-[10px]">
-                                        Devise du document (liée à la caisse)
-                                    </label>
+                                        {__('Devise du document (liée à la caisse)')}{' '}</label>
                                     <input
                                         type="text"
                                         value={editReq.devise}
@@ -742,8 +720,7 @@ export default function RequisitionsIndex({
                                 </div>
                                 <div className="md:col-span-2">
                                     <label className="block font-bold text-gray-700 mb-1.5 uppercase text-[10px]">
-                                        Observation globale (Optionnel)
-                                    </label>
+                                        {__('Observation globale (Optionnel)')}{' '}</label>
                                     <textarea
                                         rows={2}
                                         value={editReq.observation || ''}
@@ -758,8 +735,7 @@ export default function RequisitionsIndex({
 
                             <div>
                                 <h3 className="font-bold text-[#0B192C] uppercase tracking-wider mb-2">
-                                    Lignes d&apos;Articles ou Services
-                                </h3>
+                                    {__('Lignes d\'Articles ou Services')}{' '}</h3>
                                 <div className="space-y-3">
                                     {editReq.articles.map((art) => (
                                         <div
@@ -767,7 +743,7 @@ export default function RequisitionsIndex({
                                             className="p-3 border border-[#B2BED6] rounded bg-white shadow-sm grid grid-cols-1 md:grid-cols-12 gap-3 items-center hover:shadow-md transition"
                                         >
                                             <div className="md:col-span-12">
-                                                <label className="block text-[10px] font-bold text-gray-500 mb-1">Désignation *</label>
+                                                <label className="block text-[10px] font-bold text-gray-500 mb-1">{__('Désignation *')}{' '}</label>
                                                 <input
                                                     type="text"
                                                     value={art.activite}
@@ -783,7 +759,7 @@ export default function RequisitionsIndex({
                                                 />
                                             </div>
                                             <div className="md:col-span-3">
-                                                <label className="block text-[10px] font-bold text-gray-500 mb-1">Qté / Durée *</label>
+                                                <label className="block text-[10px] font-bold text-gray-500 mb-1">{__('Qté / Durée *')}{' '}</label>
                                                 <input
                                                     type="number"
                                                     min="1"
@@ -799,7 +775,7 @@ export default function RequisitionsIndex({
                                                 />
                                             </div>
                                             <div className="md:col-span-3">
-                                                <label className="block text-[10px] font-bold text-gray-500 mb-1">Prix Unitaire *</label>
+                                                <label className="block text-[10px] font-bold text-gray-500 mb-1">{__('Prix Unitaire *')}{' '}</label>
                                                 <input
                                                     type="number"
                                                     min="0"
@@ -816,13 +792,13 @@ export default function RequisitionsIndex({
                                                 />
                                             </div>
                                             <div className="md:col-span-6 flex flex-col justify-end text-right">
-                                                <span className="block text-[10px] font-bold text-gray-500 mb-1">Total Ligne</span>
+                                                <span className="block text-[10px] font-bold text-gray-500 mb-1">{__('Total Ligne')}{' '}</span>
                                                 <span className="font-mono font-black text-sm text-[#0B192C] bg-gray-50 px-2 py-1.5 rounded border border-gray-200">
                                                     {art.total.toLocaleString()} {editReq.devise}
                                                 </span>
                                             </div>
                                             <label className="block text-xs font-semibold text-gray-700 md:col-span-12 border-t pt-2 mt-1 cursor-pointer group">
-                                                <span className="group-hover:text-[#04326D] transition">Ajouter / Remplacer les justificatifs (PDF/IMG, 10 Mo max)</span>
+                                                <span className="group-hover:text-[#04326D] transition">{__('Ajouter / Remplacer les justificatifs (PDF/IMG, 10 Mo max)')}{' '}</span>
                                                 <input
                                                     type="file"
                                                     accept=".pdf,.jpg,.jpeg,.png"
@@ -835,7 +811,7 @@ export default function RequisitionsIndex({
                                                 />
                                                 {(editAttachments[art.id] ?? []).length > 0 && (
                                                     <span className="mt-1.5 block font-bold text-[#04326D] bg-blue-50 px-2 py-1 rounded border border-blue-200">
-                                                        {(editAttachments[art.id] ?? []).length} fichier(s) sélectionné(s) : {(editAttachments[art.id] ?? []).map((file) => file.name).join(', ')}
+                                                        {(editAttachments[art.id] ?? []).length} {__('fichier(s) sélectionné(s) :')}{' '}{(editAttachments[art.id] ?? []).map((file) => file.name).join(', ')}
                                                     </span>
                                                 )}
                                             </label>
@@ -845,7 +821,7 @@ export default function RequisitionsIndex({
                             </div>
 
                             <div className="flex justify-between items-center bg-gray-50 p-4 border border-[#E2E8F0] rounded mt-4 shadow-sm">
-                                <span className="font-bold text-gray-600 uppercase tracking-widest text-[11px]">Total de la Réquisition :</span>
+                                <span className="font-bold text-gray-600 uppercase tracking-widest text-[11px]">{__('Total de la Réquisition :')}{' '}</span>
                                 <span className="text-xl font-mono font-black text-[#04326D]">
                                     {editReq.montantTotal.toLocaleString()} {editReq.devise}
                                 </span>
@@ -857,14 +833,13 @@ export default function RequisitionsIndex({
                                     onClick={() => setEditReq(null)}
                                     className="px-4 py-2 border border-[#B2BED6] rounded text-xs font-bold text-gray-600 hover:bg-gray-50 transition"
                                 >
-                                    Annuler
-                                </button>
+                                    {__('Annuler')}{' '}</button>
                                 <button
                                     type="submit"
                                     disabled={savingEdit}
                                     className="px-6 py-2 bg-[#04326D] text-white rounded text-xs font-bold shadow hover:bg-[#06428f] disabled:opacity-60 transition"
                                 >
-                                    {savingEdit ? 'Enregistrement en cours…' : 'Enregistrer les Modifications et Resoumettre'}
+                                    {savingEdit ? __('Enregistrement en cours…') : __('Enregistrer les Modifications et Resoumettre')}
                                 </button>
                             </div>
                         </form>

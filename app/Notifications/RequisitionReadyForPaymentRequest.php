@@ -14,7 +14,9 @@ class RequisitionReadyForPaymentRequest extends Notification
     public function __construct(
         public Requisition $requisition,
         public string $destinataireRoleLabel
-    ) {}
+    ) {
+        $this->locale = app()->getLocale();
+    }
 
     public function via(object $notifiable): array
     {
@@ -27,13 +29,25 @@ class RequisitionReadyForPaymentRequest extends Notification
         $montant = number_format((float) $this->requisition->montant_total, 2, ',', ' ');
 
         return (new MailMessage)
-            ->subject("Payment Request à établir — Réquisition {$this->requisition->numero_requisition} ({$nature})")
-            ->greeting("Bonjour {$notifiable->name},")
-            ->line("La réquisition **{$this->requisition->numero_requisition}** (Nature : **{$nature}**, Projet : **{$this->requisition->projet}**) a reçu l'approbation finale de la Direction Générale.")
-            ->line("En votre qualité de **{$this->destinataireRoleLabel}**, ce dossier vous a été redirigé pour l'établissement du **Payment Request**.")
-            ->line("Montant approuvé : **{$montant} {$this->requisition->devise}**")
-            ->line("Caisse / Source retenue : **{$this->requisition->caisse_decaissement}**")
-            ->action('Créer le Payment Request', route('dashboard'))
-            ->line('Merci de compléter les informations requises (Fournisseur ou Code Staff, Banque, Facture) puis d’imprimer le formulaire pour signature physique.');
+            ->subject(__('Payment Request à établir — Réquisition :numero (:nature)', [
+                'numero' => $this->requisition->numero_requisition,
+                'nature' => $nature,
+            ]))
+            ->greeting(__('Bonjour :name,', ['name' => $notifiable->name]))
+            ->line(__('La réquisition :numero (Nature : :nature, Projet : :projet) a reçu l\'approbation finale de la Direction Générale.', [
+                'numero' => $this->requisition->numero_requisition,
+                'nature' => $nature,
+                'projet' => $this->requisition->projet,
+            ]))
+            ->line(__('En votre qualité de :role, ce dossier vous a été redirigé pour l\'établissement du Payment Request.', [
+                'role' => $this->destinataireRoleLabel,
+            ]))
+            ->line(__('Montant approuvé : :montant :devise', [
+                'montant' => $montant,
+                'devise' => $this->requisition->devise,
+            ]))
+            ->line(__('Caisse / Source retenue : :caisse', ['caisse' => $this->requisition->caisse_decaissement]))
+            ->action(__('Créer le Payment Request'), route('dashboard'))
+            ->line(__('Merci de compléter les informations requises (Fournisseur ou Code Staff, Banque, Facture) puis d’imprimer le formulaire pour signature physique.'));
     }
 }

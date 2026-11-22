@@ -4,6 +4,7 @@ import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import { KeyRound, ShieldCheck, AlertCircle } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 interface Props {
     hasPin: boolean;
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export default function UpdateSignaturePinForm({ hasPin, pinSetAt, className = '' }: Props) {
+    const { __ } = useTranslation();
     const { data, setData, patch, errors, processing, recentlySuccessful, reset } = useForm({
         current_password: '',
         pin: '',
@@ -32,23 +34,20 @@ export default function UpdateSignaturePinForm({ hasPin, pinSetAt, className = '
                 <div className="flex items-center justify-between">
                     <h2 className="text-sm font-bold text-[#0B192C] uppercase tracking-wider flex items-center gap-2">
                         <KeyRound className="w-4 h-4 text-[#04326D]" />
-                        Code PIN de Signature Électronique
-                    </h2>
+                        {__('Code PIN de Signature Électronique')}{' '}</h2>
                     {hasPin ? (
                         <span className="inline-flex items-center gap-1 bg-emerald-50 text-[#065F46] text-[10px] font-bold px-2 py-0.5 rounded border border-emerald-200">
                             <ShieldCheck className="w-3 h-3 text-[#10B981]" />
-                            PIN Actif ({pinSetAt})
+                            {__('PIN Actif (')}{' '}{pinSetAt})
                         </span>
                     ) : (
                         <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-900 text-[10px] font-bold px-2 py-0.5 rounded border border-amber-200">
                             <AlertCircle className="w-3 h-3 text-[#F58F20]" />
-                            Non configuré
-                        </span>
+                            {__('Non configuré')}{' '}</span>
                     )}
                 </div>
                 <p className="mt-1 text-xs text-gray-500">
-                    Ce code PIN personnel (4 à 6 chiffres) servira à signer électroniquement vos réquisitions et visas en remplacement de votre mot de passe long.
-                </p>
+                    {__('Ce code PIN personnel (4 à 6 chiffres) servira à signer électroniquement vos réquisitions et visas en remplacement de votre mot de passe long.')}{' '}</p>
             </header>
 
             <form onSubmit={updatePin} className="space-y-4 max-w-xl text-xs">
@@ -59,7 +58,7 @@ export default function UpdateSignaturePinForm({ hasPin, pinSetAt, className = '
                         id="current_password_pin"
                         type="password"
                         value={data.current_password}
-                        onChange={(e) => setData('current_password', e.target.value)}
+                        onChange={(e) => setData("current_password", e.target.value)}
                         className="mt-1 block w-full border-[#B2BED6] text-xs p-2 rounded"
                         placeholder="••••••••"
                         required
@@ -94,7 +93,7 @@ export default function UpdateSignaturePinForm({ hasPin, pinSetAt, className = '
                             inputMode="numeric"
                             maxLength={6}
                             value={data.pin_confirmation}
-                            onChange={(e) => setData('pin_confirmation', e.target.value.replace(/\D/g, ''))}
+                            onChange={(e) => setData("pin_confirmation", e.target.value.replace(/\D/g, ''))}
                             className="mt-1 block w-full border-[#B2BED6] text-xs p-2 rounded font-mono font-bold tracking-widest text-center"
                             placeholder="••••"
                             required
@@ -105,13 +104,12 @@ export default function UpdateSignaturePinForm({ hasPin, pinSetAt, className = '
 
                 <div className="flex items-center gap-4 pt-2">
                     <PrimaryButton disabled={processing} className="bg-[#04326D] hover:bg-[#06428f] text-xs font-bold py-2 px-4 rounded">
-                        {hasPin ? 'Modifier mon Code PIN' : 'Activer mon Code PIN'}
+                        {hasPin ? __('Modifier mon Code PIN') : __('Activer mon Code PIN')}
                     </PrimaryButton>
 
                     {recentlySuccessful && (
                         <p className="text-xs text-emerald-600 font-bold">
-                            ✓ Code PIN enregistré avec succès.
-                        </p>
+                            {__('✓ Code PIN enregistré avec succès.')}{' '}</p>
                     )}
                 </div>
             </form>

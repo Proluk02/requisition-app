@@ -2,8 +2,8 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "build": "tsc && vite build && vite build --ssr && vite build && vite build --ssr --ssr && vite build && vite build --ssr && vite build && vite build --ssr --ssr --ssr",
-        "dev": "vite"
+        "dev": "vite",
+        "build": "tsc && vite build && vite build --ssr"
     },
     "devDependencies": {
         "@headlessui/react": "^2.0.0",
