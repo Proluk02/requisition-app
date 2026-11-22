@@ -54,7 +54,17 @@ class ReportingController extends Controller
         $totalDecaisseUSD = (float) $decaissees->where('devise', 'USD')->sum('montant_total');
         $totalDecaisseFC = (float) $decaissees->where('devise', 'FC')->sum('montant_total');
 
-        $enCours = $allRequisitions->whereIn('status', ['draft', 'visa_mp', 'controle_finance', 'visa_admin', 'decaissement_caisse']);
+        $enCours = $allRequisitions->whereIn('status', [
+            'draft',
+            'returned_to_project_manager',
+            'returned_to_finance',
+            'returned_to_admin_manager',
+            'visa_mp',
+            'visa_pam',
+            'controle_finance',
+            'visa_admin',
+            'decaissement_caisse',
+        ]);
         $totalEnCoursUSD = (float) $enCours->where('devise', 'USD')->sum('montant_total');
         $totalEnCoursFC = (float) $enCours->where('devise', 'FC')->sum('montant_total');
 

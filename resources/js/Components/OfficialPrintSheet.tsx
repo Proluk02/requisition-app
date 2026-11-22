@@ -368,7 +368,7 @@ export default function OfficialPrintSheet({ requisition }: Props) {
                 )}
             </div>
 
-            {/* 5. CASES DE SIGNATURES OFFICIELLES RÉALIGNÉES : PM -> PAM -> FINANCE -> DIRECTION */}
+            {/* 5. CASES DE SIGNATURES OFFICIELLES : PM -> FINANCE -> PAM -> DIRECTION */}
             <div className="print:break-inside-avoid">
                 <div className="grid grid-cols-4 border border-black bg-white">
                     <SignatureBox
@@ -378,16 +378,16 @@ export default function OfficialPrintSheet({ requisition }: Props) {
                         pendingLabel="En attente visa MP"
                     />
                     <SignatureBox
-                        label="2. Administration (PAM)"
-                        roleTitle="Manager d'Admin. (PAM)"
-                        sig={sigAdmin}
-                        pendingLabel="En attente visa PAM"
-                    />
-                    <SignatureBox
-                        label="3. Manager Finances"
+                        label="2. Manager Finances"
                         roleTitle="Manager des Finances"
                         sig={sigFinance}
                         pendingLabel="En attente visa Finances"
+                    />
+                    <SignatureBox
+                        label="3. Administration (PAM)"
+                        roleTitle="Manager d'Admin. (PAM)"
+                        sig={sigAdmin}
+                        pendingLabel="En attente visa PAM"
                     />
                     <SignatureBox
                         label="4. Direction Générale"

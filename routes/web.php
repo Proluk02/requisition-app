@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\DailyExchangeRateController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DelegationController;
 use App\Http\Controllers\Finance\BankAccountController;
 use App\Http\Controllers\Finance\BudgetController;
 use App\Http\Controllers\Finance\CashRegisterController as FinanceCashRegisterController;
@@ -80,6 +81,10 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::get('/pm/reporting', [ReportingController::class, 'index'])->name('pm.reporting.index');
 
+    // Délégation de signature (Titulaire -> Adjoint)
+    Route::post('/delegation/delegate', [DelegationController::class, 'delegate'])->name('delegation.delegate');
+    Route::post('/delegation/revoke', [DelegationController::class, 'revoke'])->name('delegation.revoke');
+
     Route::prefix('special-sessions')->name('special-sessions.')->group(function () {
         Route::post('/request', [SpecialSubmissionSessionController::class, 'request'])->name('request');
         Route::patch('/{session}/director-decision', [SpecialSubmissionSessionController::class, 'directorDecision'])->name('director-decision');
@@ -136,11 +141,13 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::put('/cash-registers/{cashRegister}', [FinanceCashRegisterController::class, 'update'])->name('cash-registers.update');
         Route::delete('/cash-registers/{cashRegister}', [FinanceCashRegisterController::class, 'destroy'])->name('cash-registers.destroy');
 
-        // Référentiel Staff (Codes BP001..BP052 pour les avances)
+        // Référentiel Staff (Codes BP001..BP052 + Import Excel)
         Route::get('/staff-members', [StaffMemberController::class, 'index'])->name('staff-members.index');
         Route::post('/staff-members', [StaffMemberController::class, 'store'])->name('staff-members.store');
         Route::put('/staff-members/{staffMember}', [StaffMemberController::class, 'update'])->name('staff-members.update');
         Route::delete('/staff-members/{staffMember}', [StaffMemberController::class, 'destroy'])->name('staff-members.destroy');
+        Route::post('/staff-members/import', [StaffMemberController::class, 'import'])->name('staff-members.import');
+        Route::get('/staff-members/template', [StaffMemberController::class, 'template'])->name('staff-members.template');
     });
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -148,14 +155,6 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::patch('/profile/pin', [ProfileController::class, 'updatePin'])->name('profile.pin.update');
 
     Route::get('/requisitions', [RequisitionController::class, 'index'])->name('requisitions.index');
-    // Module Payment Request (Création depuis réquisition, Brouillon/Validation définitive, Tracking, PDF)
-    Route::get('/payment-requests', [PaymentRequestController::class, 'index'])->name('payment-requests.index');
-    Route::get('/requisitions/{requisition}/payment-request', [PaymentRequestController::class, 'createFromRequisition'])->name('payment-requests.create-from-requisition');
-    Route::post('/requisitions/{requisition}/payment-request', [PaymentRequestController::class, 'storeOrUpdate'])->name('payment-requests.store-or-update');
-    Route::get('/payment-requests/{paymentRequest}', [PaymentRequestController::class, 'show'])->name('payment-requests.show');
-    Route::get('/payment-requests/{paymentRequest}/pdf', [PaymentRequestController::class, 'generatePdf'])->name('payment-requests.pdf');
-    Route::get('/payment-requests/attachments/{attachment}', [PaymentRequestController::class, 'showAttachment'])->name('payment-requests.attachments.show');
-
     Route::get('/requisitions/create', function (
         Request $request,
         SubmissionWindowService $windowService,
@@ -191,7 +190,6 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/requisitions', [RequisitionController::class, 'store'])->name('requisitions.store');
     Route::get('/requisitions/justificatifs/{justificatif}', [RequisitionController::class, 'showJustificatif'])->name('requisitions.justificatif.show');
     Route::patch('/requisitions/{requisition}', [RequisitionController::class, 'update'])->name('requisitions.update');
-    Route::patch('/requisitions/{requisition}/urgent-director', [RequisitionController::class, 'urgentDirectorApproval'])->name('requisitions.urgent-director');
     Route::patch('/requisitions/{requisition}/manager-decision', [RequisitionController::class, 'managerDecision'])->name('requisitions.manager-decision');
     Route::patch('/requisitions/{requisition}/finance-decision', [RequisitionController::class, 'financeDecision'])->name('requisitions.finance-decision');
     Route::patch('/requisitions/{requisition}/admin-decision', [RequisitionController::class, 'adminDecision'])->name('requisitions.admin-decision');
@@ -200,6 +198,41 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/requisitions/{requisition}/pdf', [RequisitionController::class, 'generatePdf'])->name('requisitions.pdf');
     Route::get('/verify/signature/{hash}', [SignatureVerificationController::class, 'verify'])
         ->name('signature.verify');
+
+    // Module Payment Request
+    Route::get('/payment-requests', [PaymentRequestController::class, 'index'])->name('payment-requests.index');
+    Route::get('/requisitions/{requisition}/payment-request', [PaymentRequestController::class, 'createFromRequisition'])->name('payment-requests.create-from-requisition');
+    Route::post('/requisitions/{requisition}/payment-request', [PaymentRequestController::class, 'storeOrUpdate'])->name('payment-requests.store-or-update');
+    Route::get('/payment-requests/{paymentRequest}', [PaymentRequestController::class, 'show'])->name('payment-requests.show');
+    Route::get('/payment-requests/{paymentRequest}/pdf', [PaymentRequestController::class, 'generatePdf'])->name('payment-requests.pdf');
+    Route::get('/payment-requests/attachments/{attachment}', [PaymentRequestController::class, 'showAttachment'])->name('payment-requests.attachments.show');
+
+    // Notifications dynamiques (polling JSON temps réel sans recharger la page)
+    Route::get('/notifications/unread', function (Request $request) {
+        $items = $request->user()->unreadNotifications()
+            ->latest()
+            ->limit(20)
+            ->get()
+            ->map(function ($n) {
+                $payload = is_array($n->data) ? $n->data : (json_decode($n->data, true) ?: []);
+
+                return [
+                    'id' => (string) $n->id,
+                    'titre' => $payload['titre'] ?? 'Notification Système',
+                    'message' => $payload['message'] ?? '',
+                    'date' => $n->created_at?->format('d/m/Y H:i') ?? '',
+                    'lu' => false,
+                    'urgent' => (bool) ($payload['urgent'] ?? false),
+                ];
+            })
+            ->values()
+            ->all();
+
+        return response()->json([
+            'notifications' => $items,
+            'unreadCount' => count($items),
+        ]);
+    })->name('notifications.unread');
 
     Route::post('/notifications/{id}/mark-read', function (Request $request, $id) {
         DB::table('notifications')

@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import { PageProps } from '@/types';
+import { isValidEmail, isValidPhone, PHONE_HINT, sanitizePhoneInput } from '@/lib/validation';
 import {
     Building2,
     Plus,
@@ -19,6 +20,7 @@ import {
     Eye,
     ShieldCheck,
     Phone,
+    Paperclip,
 } from 'lucide-react';
 
 interface SupplierDocItem {
@@ -32,6 +34,16 @@ interface SupplierDocItem {
     date_expiration?: string | null;
     statut_verification: string;
     file_url: string;
+}
+
+interface PendingDocumentInput {
+    id: string;
+    type_document: string;
+    numero_document: string;
+    date_emission: string;
+    date_expiration: string;
+    statut_verification: string;
+    file: File | null;
 }
 
 interface SupplierItem {
@@ -73,7 +85,7 @@ export default function SuppliersIndex({
     suppliers = [],
     formesJuridiques = ['SARL', 'SA', 'SAS', 'SNC', 'SCS', 'Etablissement', 'ONG', 'Autre'],
     statuts = ['Actif', 'En attente de validation', 'Suspendu', 'Blacklisté'],
-    typesDocuments = ['RCCM', 'Identification_Nationale', 'Notification_Num_Impot', 'Contrat_Partenariat', 'RIB_Bancaire', 'Autre'],
+    typesDocuments = ['Contrat_Partenariat', 'RCCM', 'Identification_Nationale', 'Notification_Num_Impot', 'RIB_Bancaire', 'Autre'],
     statutsVerification = ['En attente', 'Valide', 'Rejeté', 'Expiré'],
 }: Props) {
     const { flash } = usePage<PageProps & { flash?: { success?: string; error?: string } }>().props;
@@ -89,17 +101,10 @@ export default function SuppliersIndex({
 
     const [importFile, setImportFile] = useState<File | null>(null);
     const [importing, setImporting] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
 
-    useEffect(() => {
-        if (docsSupplier) {
-            const refreshed = suppliers.find((s) => s.id === docsSupplier.id);
-            if (refreshed) {
-                setDocsSupplier(refreshed);
-            }
-        }
-    }, [suppliers]);
-
-    const form = useForm({
+    const [formData, setFormData] = useState({
         code_fournisseur: '',
         raison_sociale: '',
         forme_juridique: 'Etablissement',
@@ -122,6 +127,17 @@ export default function SuppliersIndex({
         compte_mobile_money: '',
         statut: 'Actif',
     });
+
+    const [pendingDocs, setPendingDocs] = useState<PendingDocumentInput[]>([]);
+
+    useEffect(() => {
+        if (docsSupplier) {
+            const refreshed = suppliers.find((s) => s.id === docsSupplier.id);
+            if (refreshed) {
+                setDocsSupplier(refreshed);
+            }
+        }
+    }, [suppliers]);
 
     const docForm = useForm<{
         type_document: string;
@@ -163,10 +179,16 @@ export default function SuppliersIndex({
         bloques: suppliers.filter((s) => s.statut === 'Suspendu' || s.statut === 'Blacklisté').length,
     }), [suppliers]);
 
+    const phone1Valid = isValidPhone(formData.telephone_principal, true);
+    const phone2Valid = isValidPhone(formData.telephone_secondaire, false);
+    const mobileMoneyValid = isValidPhone(formData.compte_mobile_money, false);
+    const emailValid = isValidEmail(formData.email, false);
+
     const openCreate = () => {
         setEditingSupplier(null);
-        form.reset();
-        form.setData({
+        setServerErrors({});
+        setPendingDocs([]);
+        setFormData({
             code_fournisseur: '',
             raison_sociale: '',
             forme_juridique: 'Etablissement',
@@ -189,13 +211,14 @@ export default function SuppliersIndex({
             compte_mobile_money: '',
             statut: 'Actif',
         });
-        form.clearErrors();
         setModalOpen(true);
     };
 
     const openEdit = (s: SupplierItem) => {
         setEditingSupplier(s);
-        form.setData({
+        setServerErrors({});
+        setPendingDocs([]);
+        setFormData({
             code_fournisseur: s.code_fournisseur,
             raison_sociale: s.raison_sociale,
             forme_juridique: s.forme_juridique,
@@ -218,23 +241,83 @@ export default function SuppliersIndex({
             compte_mobile_money: s.compte_mobile_money ?? '',
             statut: s.statut,
         });
-        form.clearErrors();
         setModalOpen(true);
+    };
+
+    const addPendingDoc = () => {
+        setPendingDocs((prev) => [
+            ...prev,
+            {
+                id: `${Date.now()}-${Math.random()}`,
+                type_document: typesDocuments[0] ?? 'Contrat_Partenariat',
+                numero_document: '',
+                date_emission: '',
+                date_expiration: '',
+                statut_verification: 'Valide',
+                file: null,
+            },
+        ]);
+    };
+
+    const updatePendingDoc = (id: string, field: keyof PendingDocumentInput, value: any) => {
+        setPendingDocs((prev) => prev.map((d) => (d.id === id ? { ...d, [field]: value } : d)));
+    };
+
+    const removePendingDoc = (id: string) => {
+        setPendingDocs((prev) => prev.filter((d) => d.id !== id));
     };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (editingSupplier) {
-            form.put(route('finance.suppliers.update', editingSupplier.id), {
-                preserveScroll: true,
-                onSuccess: () => setModalOpen(false),
-            });
-        } else {
-            form.post(route('finance.suppliers.store'), {
-                preserveScroll: true,
-                onSuccess: () => setModalOpen(false),
-            });
+        if (!phone1Valid || !phone2Valid || !mobileMoneyValid || !emailValid) {
+            return;
         }
+
+        const validDocs = pendingDocs.filter((d) => d.file !== null);
+        if (pendingDocs.some((d) => d.file === null)) {
+            setServerErrors({ documents: 'Veuillez sélectionner un fichier pour chaque document ajouté ou retirer les lignes vides.' });
+            return;
+        }
+
+        const fd = new FormData();
+        if (editingSupplier) {
+            fd.append('_method', 'PUT');
+        }
+
+        Object.entries(formData).forEach(([key, val]) => {
+            if (typeof val === 'boolean') {
+                fd.append(key, val ? '1' : '0');
+            } else {
+                fd.append(key, String(val ?? ''));
+            }
+        });
+
+        validDocs.forEach((doc, idx) => {
+            fd.append(`documents[${idx}][type_document]`, doc.type_document);
+            fd.append(`documents[${idx}][numero_document]`, doc.numero_document);
+            if (doc.date_emission) fd.append(`documents[${idx}][date_emission]`, doc.date_emission);
+            if (doc.date_expiration) fd.append(`documents[${idx}][date_expiration]`, doc.date_expiration);
+            fd.append(`documents[${idx}][statut_verification]`, doc.statut_verification);
+            if (doc.file) fd.append(`documents[${idx}][file]`, doc.file);
+        });
+
+        setSaving(true);
+        setServerErrors({});
+
+        const targetUrl = editingSupplier
+            ? route('finance.suppliers.update', editingSupplier.id)
+            : route('finance.suppliers.store');
+
+        router.post(targetUrl, fd, {
+            forceFormData: true,
+            preserveScroll: true,
+            onFinish: () => setSaving(false),
+            onError: (errs) => setServerErrors(errs),
+            onSuccess: () => {
+                setModalOpen(false);
+                setPendingDocs([]);
+            },
+        });
     };
 
     const handleDelete = () => {
@@ -290,11 +373,11 @@ export default function SuppliersIndex({
     const badgeStatut = (st: string) => {
         switch (st) {
             case 'Actif':
-                return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+                return 'bg-emerald-50 text-emerald-700 border-emerald-200';
             case 'En attente de validation':
-                return 'bg-amber-50 text-amber-800 border-amber-200';
+                return 'bg-amber-50 text-amber-700 border-amber-200';
             default:
-                return 'bg-red-50 text-red-800 border-red-200';
+                return 'bg-red-50 text-red-700 border-red-200';
         }
     };
 
@@ -302,36 +385,27 @@ export default function SuppliersIndex({
         <AppLayout>
             <Head title="Fournisseurs & Contrats (Finance)" />
 
-            <div className="space-y-6">
-                <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E2E8F0] pb-4">
+            <div className="space-y-5">
+                <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
                     <div>
-                        <nav className="text-[10px] font-bold uppercase tracking-widest text-[#B2BED6] mb-1.5 flex items-center gap-1.5">
-                            <Building2 className="w-3.5 h-3.5 text-[#04326D]" />
+                        <nav className="text-[11px] font-medium text-slate-500 mb-1 flex items-center gap-1.5">
+                            <Building2 className="w-3.5 h-3.5 text-primary" />
                             <span>Direction Financière</span>
-                            <span className="mx-1">/</span>
-                            <span className="text-[#04326D]">Fournisseurs &amp; Contrats (Normes RDC)</span>
+                            <span>/</span>
+                            <span className="text-slate-900 font-semibold">Fournisseurs &amp; Contrats</span>
                         </nav>
-                        <h1 className="text-xl font-bold text-[#0B192C]">
-                            Répertoire Complet des Fournisseurs
-                        </h1>
-                        <p className="text-xs text-gray-500 mt-1">
-                            Gestion légale RDC (RCCM, Id. Nat, Num. Impôt, ARSP, TVA), coordonnées bancaires, dossiers/contrats scannés et import Excel.
+                        <h1>Répertoire des Fournisseurs (Normes RDC)</h1>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                            Identification fiscale (Impôt, RCCM, Id. Nat, ARSP), coordonnées bancaires, dossiers contractuels et import Excel.
                         </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                        <a
-                            href={route('finance.suppliers.template')}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#B2BED6] bg-white hover:bg-gray-50 text-[#0B192C] rounded text-xs font-bold shadow-sm transition"
-                        >
+                        <a href={route('finance.suppliers.template')} className="erp-btn-secondary">
                             <Download className="w-3.5 h-3.5 text-emerald-700" />
                             <span>Modèle Excel</span>
                         </a>
-                        <button
-                            type="button"
-                            onClick={openCreate}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#04326D] hover:bg-[#06428f] text-white rounded text-xs font-bold shadow-sm transition"
-                        >
+                        <button type="button" onClick={openCreate} className="erp-btn-primary">
                             <Plus className="w-4 h-4" />
                             <span>Nouveau Fournisseur</span>
                         </button>
@@ -339,45 +413,45 @@ export default function SuppliersIndex({
                 </header>
 
                 {flash?.success && (
-                    <div className="p-3.5 rounded bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-semibold flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                    <div className="p-3 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                         <span>{flash.success}</span>
                     </div>
                 )}
                 {flash?.error && (
-                    <div className="p-3.5 rounded bg-red-50 border border-red-300 text-red-900 text-xs font-semibold flex items-center gap-2">
-                        <AlertCircle className="w-4 h-4 text-red-700 shrink-0" />
+                    <div className="p-3 rounded-md bg-red-50 border border-red-200 text-red-800 text-xs font-medium flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
                         <span>{flash.error}</span>
                     </div>
                 )}
 
-                {/* KPIs */}
+                {/* Indicateurs sobres */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                    <div className="bg-white border border-[#B2BED6] rounded p-4 shadow-sm">
-                        <span className="text-[10px] font-bold uppercase text-gray-500">Total Fournisseurs</span>
-                        <p className="text-2xl font-black text-[#0B192C] mt-1">{stats.total}</p>
+                    <div className="erp-card p-3.5">
+                        <span className="text-[11px] font-medium text-slate-500">Total Fournisseurs</span>
+                        <p className="text-xl font-semibold tabular-nums text-slate-900 mt-1">{stats.total}</p>
                     </div>
-                    <div className="bg-white border border-[#B2BED6] rounded p-4 shadow-sm border-l-4 border-l-emerald-600">
-                        <span className="text-[10px] font-bold uppercase text-gray-500">Actifs (Éligibles PR)</span>
-                        <p className="text-2xl font-black text-emerald-700 mt-1">{stats.actifs}</p>
+                    <div className="erp-card p-3.5">
+                        <span className="text-[11px] font-medium text-slate-500">Actifs (Éligibles PR)</span>
+                        <p className="text-xl font-semibold tabular-nums text-emerald-700 mt-1">{stats.actifs}</p>
                     </div>
-                    <div className="bg-white border border-[#B2BED6] rounded p-4 shadow-sm border-l-4 border-l-[#F58F20]">
-                        <span className="text-[10px] font-bold uppercase text-gray-500">En attente validation</span>
-                        <p className="text-2xl font-black text-[#F58F20] mt-1">{stats.attente}</p>
+                    <div className="erp-card p-3.5">
+                        <span className="text-[11px] font-medium text-slate-500">En attente validation</span>
+                        <p className="text-xl font-semibold tabular-nums text-amber-700 mt-1">{stats.attente}</p>
                     </div>
-                    <div className="bg-white border border-[#B2BED6] rounded p-4 shadow-sm border-l-4 border-l-red-600">
-                        <span className="text-[10px] font-bold uppercase text-gray-500">Suspendus / Blacklistés</span>
-                        <p className="text-2xl font-black text-red-700 mt-1">{stats.bloques}</p>
+                    <div className="erp-card p-3.5">
+                        <span className="text-[11px] font-medium text-slate-500">Suspendus / Blacklistés</span>
+                        <p className="text-xl font-semibold tabular-nums text-red-700 mt-1">{stats.bloques}</p>
                     </div>
                 </div>
 
-                {/* Barre Import Excel */}
-                <form onSubmit={handleImport} className="bg-white border border-[#B2BED6] rounded p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                {/* Import Excel */}
+                <form onSubmit={handleImport} className="erp-card p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                     <div className="flex items-center gap-2.5">
-                        <FileSpreadsheet className="w-5 h-5 text-emerald-700 shrink-0" />
+                        <FileSpreadsheet className="w-4 h-4 text-emerald-700 shrink-0" />
                         <div>
-                            <strong className="text-[#0B192C] block">Importation massive par fichier Excel (.xlsx, .xls, .csv)</strong>
-                            <span className="text-[11px] text-gray-500">Met à jour les fournisseurs existants ou crée les nouveaux tout en conservant les numéros de téléphone complets.</span>
+                            <p className="font-semibold text-slate-900">Importation par fichier Excel (.xlsx, .xls, .csv)</p>
+                            <p className="text-[11px] text-slate-500">Crée ou met à jour les fournisseurs en préservant les numéros de téléphone complets.</p>
                         </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -385,12 +459,12 @@ export default function SuppliersIndex({
                             type="file"
                             accept=".xlsx,.xls,.csv"
                             onChange={(e) => setImportFile(e.target.files ? e.target.files[0] : null)}
-                            className="text-xs border border-[#B2BED6] rounded p-1.5 bg-gray-50 max-w-[230px]"
+                            className="text-xs border border-slate-300 rounded p-1.5 bg-slate-50 max-w-[230px]"
                         />
                         <button
                             type="submit"
                             disabled={!importFile || importing}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white rounded font-bold text-xs transition"
+                            className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white rounded text-xs font-medium transition-colors"
                         >
                             <Upload className="w-3.5 h-3.5" />
                             <span>{importing ? 'Import...' : 'Importer'}</span>
@@ -398,24 +472,24 @@ export default function SuppliersIndex({
                     </div>
                 </form>
 
-                {/* Filtres + Tableau (100% client-side) */}
-                <div className="bg-white border border-[#B2BED6] rounded shadow-sm overflow-hidden">
-                    <div className="p-4 border-b bg-gray-50 flex flex-wrap items-center justify-between gap-3 text-xs">
+                {/* Filtres + Tableau */}
+                <div className="erp-card overflow-hidden">
+                    <div className="p-3.5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3 text-xs">
                         <div className="flex flex-wrap items-center gap-2">
                             <div className="relative w-72">
-                                <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                                 <input
                                     type="text"
                                     placeholder="Rechercher code, raison sociale, Impôt, RCCM, tél..."
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
-                                    className="w-full pl-8 pr-3 py-1.5 border border-[#B2BED6] rounded text-xs bg-white focus:outline-none focus:border-[#04326D]"
+                                    className="erp-input pl-8"
                                 />
                             </div>
                             <select
                                 value={filterForme}
                                 onChange={(e) => setFilterForme(e.target.value)}
-                                className="border border-[#B2BED6] rounded px-2.5 py-1.5 text-xs font-semibold bg-white"
+                                className="erp-input w-auto font-medium"
                             >
                                 <option value="all">Toutes formes juridiques</option>
                                 {formesJuridiques.map((f) => (
@@ -425,7 +499,7 @@ export default function SuppliersIndex({
                             <select
                                 value={filterStatut}
                                 onChange={(e) => setFilterStatut(e.target.value)}
-                                className="border border-[#B2BED6] rounded px-2.5 py-1.5 text-xs font-semibold bg-white"
+                                className="erp-input w-auto font-medium"
                             >
                                 <option value="all">Tous statuts</option>
                                 {statuts.map((st) => (
@@ -433,7 +507,7 @@ export default function SuppliersIndex({
                                 ))}
                             </select>
                         </div>
-                        <span className="text-[11px] font-mono font-bold text-gray-500">
+                        <span className="text-[11px] font-medium text-slate-500 tabular-nums">
                             {filteredSuppliers.length} fournisseur(s)
                         </span>
                     </div>
@@ -441,87 +515,87 @@ export default function SuppliersIndex({
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs border-collapse">
                             <thead>
-                                <tr className="bg-[#0B192C] text-white uppercase text-[10px] font-bold tracking-wider">
-                                    <th className="px-4 py-3">Code / Raison Sociale</th>
-                                    <th className="px-4 py-3">Identifiants RDC</th>
-                                    <th className="px-4 py-3">Coordonnées</th>
-                                    <th className="px-4 py-3">Banque / Compte</th>
-                                    <th className="px-4 py-3 text-center">Dossier</th>
-                                    <th className="px-4 py-3 text-center">Statut</th>
-                                    <th className="px-4 py-3 text-right">Actions</th>
+                                <tr>
+                                    <th className="erp-table-th">Code &amp; Raison Sociale</th>
+                                    <th className="erp-table-th">Identifiants RDC</th>
+                                    <th className="erp-table-th">Coordonnées</th>
+                                    <th className="erp-table-th">Banque / Compte</th>
+                                    <th className="erp-table-th text-center">Dossier</th>
+                                    <th className="erp-table-th text-center">Statut</th>
+                                    <th className="erp-table-th text-right">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-[#E2E8F0]">
+                            <tbody className="divide-y divide-slate-200">
                                 {filteredSuppliers.length === 0 ? (
                                     <tr>
-                                        <td colSpan={7} className="py-12 text-center text-gray-400 italic">
+                                        <td colSpan={7} className="py-10 text-center text-slate-400">
                                             Aucun fournisseur trouvé.
                                         </td>
                                     </tr>
                                 ) : (
                                     filteredSuppliers.map((s) => (
-                                        <tr key={s.id} className="hover:bg-[#F9F9FF]">
-                                            <td className="px-4 py-3.5">
-                                                <span className="font-mono text-[10px] font-bold text-[#04326D] bg-blue-50 px-1.5 py-0.5 rounded">
+                                        <tr key={s.id} className="hover:bg-slate-50/70 transition-colors">
+                                            <td className="px-4 py-3">
+                                                <span className="text-[10.5px] font-medium text-primary bg-primary-soft px-1.5 py-0.5 rounded">
                                                     {s.code_fournisseur}
                                                 </span>
-                                                <p className="font-bold text-[#0B192C] mt-1">{s.raison_sociale}</p>
-                                                <span className="text-[10px] text-gray-500">
-                                                    {s.forme_juridique} {s.assujetti_tva ? '• TVA 16%' : ''}
+                                                <p className="font-semibold text-slate-900 mt-1">{s.raison_sociale}</p>
+                                                <span className="text-[11px] text-slate-500">
+                                                    {s.forme_juridique}{s.assujetti_tva ? ' • Assujetti TVA 16%' : ''}
                                                 </span>
                                             </td>
-                                            <td className="px-4 py-3.5 text-[11px] space-y-0.5 font-mono">
-                                                <p><strong>Impôt :</strong> {s.num_impot || '—'}</p>
-                                                <p className="text-gray-500">RCCM : {s.rccm || '—'}</p>
-                                                <p className="text-gray-500">Id.Nat : {s.id_nat || '—'}</p>
+                                            <td className="px-4 py-3 text-[11px] space-y-0.5 text-slate-600 tabular-nums">
+                                                <p><span className="text-slate-500">Impôt :</span> <strong className="text-slate-800">{s.num_impot || '—'}</strong></p>
+                                                <p><span className="text-slate-500">RCCM :</span> {s.rccm || '—'}</p>
+                                                <p><span className="text-slate-500">Id.Nat :</span> {s.id_nat || '—'}</p>
                                             </td>
-                                            <td className="px-4 py-3.5 text-[11px] space-y-0.5">
-                                                <p className="font-semibold flex items-center gap-1">
-                                                    <Phone className="w-3 h-3 text-gray-400" />
+                                            <td className="px-4 py-3 text-[11px] space-y-0.5">
+                                                <p className="font-medium text-slate-800 flex items-center gap-1 tabular-nums">
+                                                    <Phone className="w-3 h-3 text-slate-400" />
                                                     {s.telephone_principal}
                                                 </p>
-                                                <p className="text-gray-500 truncate max-w-[180px]" title={s.adresse_physique}>
+                                                <p className="text-slate-500 truncate max-w-[200px]" title={s.adresse_physique}>
                                                     {s.ville}, {s.province} — {s.adresse_physique}
                                                 </p>
-                                                {s.email && <p className="text-[#04326D]">{s.email}</p>}
+                                                {s.email && <p className="text-primary">{s.email}</p>}
                                             </td>
-                                            <td className="px-4 py-3.5 text-[11px]">
-                                                <p className="font-semibold">{s.nom_banque || '—'}</p>
-                                                <p className="font-mono text-[#04326D]">{s.numero_compte_bancaire || '—'}</p>
-                                                <span className="text-[10px] text-gray-500">{s.devise_principale}</span>
+                                            <td className="px-4 py-3 text-[11px]">
+                                                <p className="font-medium text-slate-800">{s.nom_banque || '—'}</p>
+                                                <p className="text-primary tabular-nums">{s.numero_compte_bancaire || '—'}</p>
+                                                <span className="text-[10px] text-slate-500">{s.devise_principale}</span>
                                             </td>
-                                            <td className="px-4 py-3.5 text-center">
+                                            <td className="px-4 py-3 text-center">
                                                 <button
                                                     type="button"
                                                     onClick={() => setDocsSupplier(s)}
-                                                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-[#04326D] border border-blue-200 rounded text-[11px] font-bold transition"
+                                                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded text-[11px] font-medium transition-colors"
                                                 >
-                                                    <FolderOpen className="w-3.5 h-3.5" />
+                                                    <FolderOpen className="w-3.5 h-3.5 text-primary" />
                                                     <span>{s.documents.length} pièce(s)</span>
                                                 </button>
                                             </td>
-                                            <td className="px-4 py-3.5 text-center">
-                                                <span className={`px-2 py-0.5 rounded border text-[10px] font-bold ${badgeStatut(s.statut)}`}>
+                                            <td className="px-4 py-3 text-center">
+                                                <span className={`px-2 py-0.5 rounded border text-[10.5px] font-medium ${badgeStatut(s.statut)}`}>
                                                     {s.statut}
                                                 </span>
                                             </td>
-                                            <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                                            <td className="px-4 py-3 text-right whitespace-nowrap">
                                                 <div className="inline-flex items-center gap-1">
                                                     <button
                                                         type="button"
                                                         onClick={() => openEdit(s)}
-                                                        className="p-1.5 text-[#04326D] hover:bg-blue-50 rounded transition"
+                                                        className="p-1.5 text-slate-600 hover:text-primary hover:bg-slate-100 rounded transition-colors"
                                                         title="Modifier"
                                                     >
-                                                        <Pencil className="w-4 h-4" />
+                                                        <Pencil className="w-3.5 h-3.5" />
                                                     </button>
                                                     <button
                                                         type="button"
                                                         onClick={() => setDeleteTarget(s)}
-                                                        className="p-1.5 text-red-600 hover:bg-red-50 rounded transition"
+                                                        className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
                                                         title="Supprimer"
                                                     >
-                                                        <Trash2 className="w-4 h-4" />
+                                                        <Trash2 className="w-3.5 h-3.5" />
                                                     </button>
                                                 </div>
                                             </td>
@@ -534,222 +608,242 @@ export default function SuppliersIndex({
                 </div>
             </div>
 
-            {/* MODALE CRÉATION / ÉDITION FOURNISSEUR */}
+            {/* MODALE CRÉATION / ÉDITION AVEC JOINTURE DIRECTE DE DOCUMENTS */}
             {modalOpen && (
-                <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4">
-                    <form onSubmit={handleSubmit} className="bg-white rounded border border-[#B2BED6] shadow-2xl max-w-4xl w-full max-h-[92vh] overflow-y-auto p-6 space-y-5 text-xs">
-                        <header className="flex items-center justify-between border-b pb-3">
-                            <h2 className="text-base font-bold text-[#0B192C]">
-                                {editingSupplier ? `Modifier Fournisseur : ${editingSupplier.raison_sociale}` : 'Nouveau Fournisseur (Normes RDC)'}
-                            </h2>
-                            <button type="button" onClick={() => setModalOpen(false)}><X className="w-5 h-5 text-gray-400" /></button>
+                <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/50 p-4">
+                    <form onSubmit={handleSubmit} className="bg-white rounded-md border border-slate-200 shadow-modal max-w-4xl w-full max-h-[92vh] overflow-y-auto p-6 space-y-5 text-xs">
+                        <header className="flex items-center justify-between border-b border-slate-200 pb-3">
+                            <div>
+                                <h2 className="text-base font-semibold text-slate-900">
+                                    {editingSupplier ? `Modifier Fournisseur : ${editingSupplier.raison_sociale}` : 'Nouveau Fournisseur (Normes RDC)'}
+                                </h2>
+                                <p className="text-[11px] text-slate-500 mt-0.5">
+                                    Remplissez la fiche légale et joignez directement les pièces justificatives (contrat, RCCM, Impôt...).
+                                </p>
+                            </div>
+                            <button type="button" onClick={() => setModalOpen(false)} className="p-1 text-slate-400 hover:text-slate-600">
+                                <X className="w-5 h-5" />
+                            </button>
                         </header>
 
-                        {/* Section 1 : Identité & Fiscalité */}
+                        {Object.keys(serverErrors).length > 0 && (
+                            <div className="p-3 bg-red-50 border border-red-200 rounded text-red-800 text-[11px] space-y-1">
+                                {Object.values(serverErrors).map((err, i) => (
+                                    <p key={i}>{err}</p>
+                                ))}
+                            </div>
+                        )}
+
+                        {/* 1. Identité & Fiscalité */}
                         <div className="space-y-3">
-                            <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#04326D] border-b pb-1">
+                            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-1">
                                 1. Identité &amp; Identifiants Légaux (RDC)
                             </h3>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">Code Fournisseur (Auto si vide)</label>
+                                    <label className="erp-label">Code Fournisseur (Auto si vide)</label>
                                     <input
                                         type="text"
                                         placeholder="Ex: FRN-2026-001"
-                                        value={form.data.code_fournisseur}
-                                        onChange={(e) => form.setData('code_fournisseur', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2 font-mono"
+                                        value={formData.code_fournisseur}
+                                        onChange={(e) => setFormData({ ...formData, code_fournisseur: e.target.value })}
+                                        className="erp-input"
                                     />
-                                    {form.errors.code_fournisseur && <p className="text-[10px] text-red-600 mt-1">{form.errors.code_fournisseur}</p>}
                                 </div>
                                 <div className="sm:col-span-2">
-                                    <label className="block font-bold text-gray-700 mb-1">Raison Sociale / Nom *</label>
+                                    <label className="erp-label">Raison Sociale / Nom *</label>
                                     <input
                                         type="text"
-                                        value={form.data.raison_sociale}
-                                        onChange={(e) => form.setData('raison_sociale', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2 font-semibold"
+                                        value={formData.raison_sociale}
+                                        onChange={(e) => setFormData({ ...formData, raison_sociale: e.target.value })}
+                                        className="erp-input font-medium"
                                         required
                                     />
-                                    {form.errors.raison_sociale && <p className="text-[10px] text-red-600 mt-1">{form.errors.raison_sociale}</p>}
                                 </div>
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">Forme Juridique *</label>
+                                    <label className="erp-label">Forme Juridique *</label>
                                     <select
-                                        value={form.data.forme_juridique}
-                                        onChange={(e) => form.setData('forme_juridique', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2 bg-white"
+                                        value={formData.forme_juridique}
+                                        onChange={(e) => setFormData({ ...formData, forme_juridique: e.target.value })}
+                                        className="erp-input"
                                     >
                                         {formesJuridiques.map((f) => <option key={f} value={f}>{f}</option>)}
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">Numéro Impôt (DGI) *</label>
+                                    <label className="erp-label">Numéro Impôt (DGI) *</label>
                                     <input
                                         type="text"
-                                        value={form.data.num_impot}
-                                        onChange={(e) => form.setData('num_impot', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2 font-mono"
+                                        value={formData.num_impot}
+                                        onChange={(e) => setFormData({ ...formData, num_impot: e.target.value })}
+                                        className="erp-input"
                                         required
                                     />
-                                    {form.errors.num_impot && <p className="text-[10px] text-red-600 mt-1">{form.errors.num_impot}</p>}
                                 </div>
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">Statut *</label>
+                                    <label className="erp-label">Statut *</label>
                                     <select
-                                        value={form.data.statut}
-                                        onChange={(e) => form.setData('statut', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2 font-bold bg-white"
+                                        value={formData.statut}
+                                        onChange={(e) => setFormData({ ...formData, statut: e.target.value })}
+                                        className="erp-input font-medium"
                                     >
                                         {statuts.map((st) => <option key={st} value={st}>{st}</option>)}
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">RCCM</label>
+                                    <label className="erp-label">RCCM</label>
                                     <input
                                         type="text"
-                                        value={form.data.rccm}
-                                        onChange={(e) => form.setData('rccm', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2 font-mono"
+                                        value={formData.rccm}
+                                        onChange={(e) => setFormData({ ...formData, rccm: e.target.value })}
+                                        className="erp-input"
                                     />
-                                    {form.errors.rccm && <p className="text-[10px] text-red-600 mt-1">{form.errors.rccm}</p>}
                                 </div>
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">Identification Nationale (Id. Nat)</label>
+                                    <label className="erp-label">Identification Nationale (Id. Nat)</label>
                                     <input
                                         type="text"
-                                        value={form.data.id_nat}
-                                        onChange={(e) => form.setData('id_nat', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2 font-mono"
+                                        value={formData.id_nat}
+                                        onChange={(e) => setFormData({ ...formData, id_nat: e.target.value })}
+                                        className="erp-input"
                                     />
-                                    {form.errors.id_nat && <p className="text-[10px] text-red-600 mt-1">{form.errors.id_nat}</p>}
                                 </div>
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">Numéro ARSP (Sous-traitance)</label>
+                                    <label className="erp-label">Numéro ARSP (Sous-traitance)</label>
                                     <input
                                         type="text"
-                                        value={form.data.num_arsp}
-                                        onChange={(e) => form.setData('num_arsp', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2 font-mono"
+                                        value={formData.num_arsp}
+                                        onChange={(e) => setFormData({ ...formData, num_arsp: e.target.value })}
+                                        className="erp-input"
                                     />
                                 </div>
                             </div>
                             <label className="inline-flex items-center gap-2 cursor-pointer pt-1">
                                 <input
                                     type="checkbox"
-                                    checked={form.data.assujetti_tva}
-                                    onChange={(e) => form.setData('assujetti_tva', e.target.checked)}
-                                    className="rounded border-gray-300 text-[#04326D]"
+                                    checked={formData.assujetti_tva}
+                                    onChange={(e) => setFormData({ ...formData, assujetti_tva: e.target.checked })}
+                                    className="rounded border-slate-300 text-primary"
                                 />
-                                <span className="font-semibold text-gray-700">Fournisseur assujetti à la TVA (16%)</span>
+                                <span className="font-medium text-slate-700">Fournisseur assujetti à la TVA (16%)</span>
                             </label>
                         </div>
 
-                        {/* Section 2 : Coordonnées */}
+                        {/* 2. Coordonnées avec validation dynamique */}
                         <div className="space-y-3">
-                            <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#04326D] border-b pb-1">
+                            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-1">
                                 2. Localisation &amp; Contact
                             </h3>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div className="sm:col-span-3">
-                                    <label className="block font-bold text-gray-700 mb-1">Adresse Physique *</label>
+                                    <label className="erp-label">Adresse Physique *</label>
                                     <input
                                         type="text"
-                                        value={form.data.adresse_physique}
-                                        onChange={(e) => form.setData('adresse_physique', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2"
+                                        value={formData.adresse_physique}
+                                        onChange={(e) => setFormData({ ...formData, adresse_physique: e.target.value })}
+                                        className="erp-input"
                                         required
                                     />
                                 </div>
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">Ville</label>
+                                    <label className="erp-label">Ville</label>
                                     <input
                                         type="text"
-                                        value={form.data.ville}
-                                        onChange={(e) => form.setData('ville', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2"
+                                        value={formData.ville}
+                                        onChange={(e) => setFormData({ ...formData, ville: e.target.value })}
+                                        className="erp-input"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">Province</label>
+                                    <label className="erp-label">Province</label>
                                     <input
                                         type="text"
-                                        value={form.data.province}
-                                        onChange={(e) => form.setData('province', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2"
+                                        value={formData.province}
+                                        onChange={(e) => setFormData({ ...formData, province: e.target.value })}
+                                        className="erp-input"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">Nom du Contact Principal</label>
+                                    <label className="erp-label">Nom du Contact Principal</label>
                                     <input
                                         type="text"
-                                        value={form.data.nom_contact_principal}
-                                        onChange={(e) => form.setData('nom_contact_principal', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2"
+                                        value={formData.nom_contact_principal}
+                                        onChange={(e) => setFormData({ ...formData, nom_contact_principal: e.target.value })}
+                                        className="erp-input"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">Téléphone Principal *</label>
+                                    <label className="erp-label">Téléphone Principal *</label>
                                     <input
-                                        type="text"
-                                        placeholder="Ex: 0992028194"
-                                        value={form.data.telephone_principal}
-                                        onChange={(e) => form.setData('telephone_principal', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2 font-mono"
+                                        type="tel"
+                                        placeholder="Ex: 0992028194 ou +243992028194"
+                                        value={formData.telephone_principal}
+                                        onChange={(e) => setFormData({ ...formData, telephone_principal: sanitizePhoneInput(e.target.value) })}
+                                        className={`erp-input tabular-nums ${formData.telephone_principal && !phone1Valid ? 'erp-input-error' : ''}`}
                                         required
                                     />
+                                    {formData.telephone_principal && !phone1Valid && (
+                                        <p className="text-[10.5px] text-red-600 mt-1">{PHONE_HINT}</p>
+                                    )}
                                 </div>
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">Téléphone Secondaire</label>
+                                    <label className="erp-label">Téléphone Secondaire</label>
                                     <input
-                                        type="text"
-                                        value={form.data.telephone_secondaire}
-                                        onChange={(e) => form.setData('telephone_secondaire', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2 font-mono"
+                                        type="tel"
+                                        placeholder="Optionnel"
+                                        value={formData.telephone_secondaire}
+                                        onChange={(e) => setFormData({ ...formData, telephone_secondaire: sanitizePhoneInput(e.target.value) })}
+                                        className={`erp-input tabular-nums ${formData.telephone_secondaire && !phone2Valid ? 'erp-input-error' : ''}`}
                                     />
+                                    {formData.telephone_secondaire && !phone2Valid && (
+                                        <p className="text-[10.5px] text-red-600 mt-1">{PHONE_HINT}</p>
+                                    )}
                                 </div>
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">Email</label>
+                                    <label className="erp-label">Email</label>
                                     <input
                                         type="email"
-                                        value={form.data.email}
-                                        onChange={(e) => form.setData('email', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2"
+                                        value={formData.email}
+                                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                                        className={`erp-input ${formData.email && !emailValid ? 'erp-input-error' : ''}`}
                                     />
+                                    {formData.email && !emailValid && (
+                                        <p className="text-[10.5px] text-red-600 mt-1">Adresse email invalide.</p>
+                                    )}
                                 </div>
                             </div>
                         </div>
 
-                        {/* Section 3 : Paiement */}
+                        {/* 3. Coordonnées Bancaires */}
                         <div className="space-y-3">
-                            <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#04326D] border-b pb-1">
-                                3. Coordonnées Bancaires &amp; Mobile Money (Payment Request)
+                            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200 pb-1">
+                                3. Coordonnées Bancaires &amp; Mobile Money
                             </h3>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">Nom de la Banque</label>
+                                    <label className="erp-label">Nom de la Banque</label>
                                     <input
                                         type="text"
-                                        value={form.data.nom_banque}
-                                        onChange={(e) => form.setData('nom_banque', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2"
+                                        value={formData.nom_banque}
+                                        onChange={(e) => setFormData({ ...formData, nom_banque: e.target.value })}
+                                        className="erp-input"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">N° Compte Bancaire (Credit Acct.)</label>
+                                    <label className="erp-label">N° Compte Bancaire (Credit Acct.)</label>
                                     <input
                                         type="text"
-                                        value={form.data.numero_compte_bancaire}
-                                        onChange={(e) => form.setData('numero_compte_bancaire', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2 font-mono"
+                                        value={formData.numero_compte_bancaire}
+                                        onChange={(e) => setFormData({ ...formData, numero_compte_bancaire: e.target.value })}
+                                        className="erp-input tabular-nums"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">Devise Principale</label>
+                                    <label className="erp-label">Devise Principale</label>
                                     <select
-                                        value={form.data.devise_principale}
-                                        onChange={(e) => form.setData('devise_principale', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2 bg-white font-bold"
+                                        value={formData.devise_principale}
+                                        onChange={(e) => setFormData({ ...formData, devise_principale: e.target.value })}
+                                        className="erp-input font-medium"
                                     >
                                         <option value="USD">USD</option>
                                         <option value="CDF">CDF</option>
@@ -757,63 +851,171 @@ export default function SuppliersIndex({
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">Code SWIFT</label>
+                                    <label className="erp-label">Code SWIFT</label>
                                     <input
                                         type="text"
-                                        value={form.data.code_swift}
-                                        onChange={(e) => form.setData('code_swift', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2 font-mono"
+                                        value={formData.code_swift}
+                                        onChange={(e) => setFormData({ ...formData, code_swift: e.target.value })}
+                                        className="erp-input"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">Compte Mobile Money</label>
+                                    <label className="erp-label">Compte Mobile Money</label>
                                     <input
-                                        type="text"
-                                        placeholder="M-Pesa / Airtel / Orange"
-                                        value={form.data.compte_mobile_money}
-                                        onChange={(e) => form.setData('compte_mobile_money', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2 font-mono"
+                                        type="tel"
+                                        placeholder="Ex: 0851139627"
+                                        value={formData.compte_mobile_money}
+                                        onChange={(e) => setFormData({ ...formData, compte_mobile_money: sanitizePhoneInput(e.target.value) })}
+                                        className={`erp-input tabular-nums ${formData.compte_mobile_money && !mobileMoneyValid ? 'erp-input-error' : ''}`}
                                     />
+                                    {formData.compte_mobile_money && !mobileMoneyValid && (
+                                        <p className="text-[10.5px] text-red-600 mt-1">{PHONE_HINT}</p>
+                                    )}
                                 </div>
                             </div>
                         </div>
 
-                        <div className="flex justify-end gap-2 pt-3 border-t">
-                            <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 border rounded font-semibold">Annuler</button>
-                            <button type="submit" disabled={form.processing} className="px-5 py-2 bg-[#04326D] text-white rounded font-bold">
-                                {form.processing ? 'Enregistrement...' : editingSupplier ? 'Mettre à jour' : 'Enregistrer le Fournisseur'}
+                        {/* 4. Jointure des documents (Contrat, RCCM, Impôt...) directement dans le formulaire */}
+                        <div className="space-y-3">
+                            <div className="flex items-center justify-between border-b border-slate-200 pb-1.5">
+                                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                                    <Paperclip className="w-3.5 h-3.5 text-primary" />
+                                    4. Pièces &amp; Contrats à joindre au dossier
+                                </h3>
+                                <button type="button" onClick={addPendingDoc} className="erp-btn-secondary py-1 px-2.5 text-[11px]">
+                                    <Plus className="w-3.5 h-3.5" />
+                                    <span>Joindre un document</span>
+                                </button>
+                            </div>
+
+                            {editingSupplier && editingSupplier.documents.length > 0 && (
+                                <div className="p-2.5 bg-slate-50 border border-slate-200 rounded space-y-1">
+                                    <p className="text-[11px] font-medium text-slate-600">
+                                        {editingSupplier.documents.length} document(s) déjà enregistré(s) :
+                                    </p>
+                                    <div className="flex flex-wrap gap-2">
+                                        {editingSupplier.documents.map((doc) => (
+                                            <a
+                                                key={doc.id}
+                                                href={doc.file_url}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="inline-flex items-center gap-1 px-2 py-1 bg-white border border-slate-300 rounded text-[11px] text-primary hover:bg-slate-50"
+                                            >
+                                                <FileText className="w-3 h-3" />
+                                                <span>{doc.type_document.replace(/_/g, ' ')}</span>
+                                            </a>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {pendingDocs.length === 0 ? (
+                                <p className="text-[11px] text-slate-400">
+                                    Cliquez sur « Joindre un document » pour attacher un contrat de partenariat, RCCM, notification Num. Impôt, RIB...
+                                </p>
+                            ) : (
+                                <div className="space-y-2.5">
+                                    {pendingDocs.map((doc) => (
+                                        <div key={doc.id} className="p-3 bg-slate-50 border border-slate-200 rounded grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                                            <div className="sm:col-span-3">
+                                                <label className="erp-label">Type de pièce *</label>
+                                                <select
+                                                    value={doc.type_document}
+                                                    onChange={(e) => updatePendingDoc(doc.id, 'type_document', e.target.value)}
+                                                    className="erp-input"
+                                                >
+                                                    {typesDocuments.map((t) => (
+                                                        <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                            <div className="sm:col-span-2">
+                                                <label className="erp-label">N° Document</label>
+                                                <input
+                                                    type="text"
+                                                    placeholder="Ex: CTR-01"
+                                                    value={doc.numero_document}
+                                                    onChange={(e) => updatePendingDoc(doc.id, 'numero_document', e.target.value)}
+                                                    className="erp-input"
+                                                />
+                                            </div>
+                                            <div className="sm:col-span-2">
+                                                <label className="erp-label">Expiration</label>
+                                                <input
+                                                    type="date"
+                                                    value={doc.date_expiration}
+                                                    onChange={(e) => updatePendingDoc(doc.id, 'date_expiration', e.target.value)}
+                                                    className="erp-input"
+                                                />
+                                            </div>
+                                            <div className="sm:col-span-4">
+                                                <label className="erp-label">Fichier (PDF, JPG, PNG) *</label>
+                                                <input
+                                                    type="file"
+                                                    accept=".pdf,.jpg,.jpeg,.png"
+                                                    onChange={(e) => updatePendingDoc(doc.id, 'file', e.target.files ? e.target.files[0] : null)}
+                                                    className="w-full text-[11px] border border-dashed border-slate-300 rounded p-1 bg-white"
+                                                    required
+                                                />
+                                            </div>
+                                            <div className="sm:col-span-1 text-right">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => removePendingDoc(doc.id)}
+                                                    className="p-1.5 text-slate-400 hover:text-red-600 rounded"
+                                                    title="Retirer"
+                                                >
+                                                    <Trash2 className="w-4 h-4" />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+                            <button type="button" onClick={() => setModalOpen(false)} className="erp-btn-secondary">
+                                Annuler
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={saving || !phone1Valid || !phone2Valid || !mobileMoneyValid || !emailValid}
+                                className="erp-btn-primary"
+                            >
+                                {saving ? 'Enregistrement...' : editingSupplier ? 'Mettre à jour' : 'Enregistrer le Fournisseur'}
                             </button>
                         </div>
                     </form>
                 </div>
             )}
 
-            {/* MODALE DOSSIERS & CONTRATS FOURNISSEUR */}
+            {/* MODALE DOSSIER & CONTRATS */}
             {docsSupplier && (
-                <div className="fixed inset-0 z-[75] flex items-center justify-center bg-black/60 p-4">
-                    <div className="bg-white rounded border border-[#B2BED6] shadow-2xl max-w-4xl w-full max-h-[92vh] overflow-y-auto p-6 space-y-5 text-xs">
-                        <header className="flex items-start justify-between border-b pb-3">
+                <div className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-900/50 p-4">
+                    <div className="bg-white rounded-md border border-slate-200 shadow-modal max-w-4xl w-full max-h-[92vh] overflow-y-auto p-6 space-y-5 text-xs">
+                        <header className="flex items-start justify-between border-b border-slate-200 pb-3">
                             <div>
-                                <span className="text-[10px] font-bold uppercase text-[#04326D] flex items-center gap-1">
+                                <span className="text-[10.5px] font-semibold uppercase text-primary flex items-center gap-1">
                                     <ShieldCheck className="w-3.5 h-3.5" /> Dossier Administratif &amp; Contrats
                                 </span>
-                                <h2 className="text-base font-bold text-[#0B192C] mt-0.5">
+                                <h2 className="text-base font-semibold text-slate-900 mt-0.5">
                                     {docsSupplier.raison_sociale} ({docsSupplier.code_fournisseur})
                                 </h2>
                             </div>
-                            <button type="button" onClick={() => setDocsSupplier(null)}><X className="w-5 h-5 text-gray-400" /></button>
+                            <button type="button" onClick={() => setDocsSupplier(null)}><X className="w-5 h-5 text-slate-400" /></button>
                         </header>
 
-                        {/* Formulaire ajout pièce */}
-                        <form onSubmit={handleUploadDocument} className="p-4 bg-gray-50 border border-[#B2BED6] rounded space-y-3">
-                            <h3 className="font-bold text-[#0B192C] uppercase text-[11px]">Joindre un nouveau document / contrat</h3>
+                        <form onSubmit={handleUploadDocument} className="p-4 bg-slate-50 border border-slate-200 rounded space-y-3">
+                            <h3 className="font-semibold text-slate-800 text-xs">Joindre un document supplémentaire</h3>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">Type de document *</label>
+                                    <label className="erp-label">Type de document *</label>
                                     <select
                                         value={docForm.data.type_document}
                                         onChange={(e) => docForm.setData('type_document', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2 bg-white"
+                                        className="erp-input"
                                     >
                                         {typesDocuments.map((t) => (
                                             <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>
@@ -821,85 +1023,84 @@ export default function SuppliersIndex({
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">N° Document / Contrat</label>
+                                    <label className="erp-label">N° Document / Contrat</label>
                                     <input
                                         type="text"
                                         value={docForm.data.numero_document}
                                         onChange={(e) => docForm.setData('numero_document', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2 bg-white"
+                                        className="erp-input"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">Statut Vérification</label>
+                                    <label className="erp-label">Statut Vérification</label>
                                     <select
                                         value={docForm.data.statut_verification}
                                         onChange={(e) => docForm.setData('statut_verification', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2 bg-white"
+                                        className="erp-input"
                                     >
                                         {statutsVerification.map((st) => <option key={st} value={st}>{st}</option>)}
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">Date Émission</label>
+                                    <label className="erp-label">Date Émission</label>
                                     <input
                                         type="date"
                                         value={docForm.data.date_emission}
                                         onChange={(e) => docForm.setData('date_emission', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2 bg-white"
+                                        className="erp-input"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">Date Expiration</label>
+                                    <label className="erp-label">Date Expiration</label>
                                     <input
                                         type="date"
                                         value={docForm.data.date_expiration}
                                         onChange={(e) => docForm.setData('date_expiration', e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-2 bg-white"
+                                        className="erp-input"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block font-bold text-gray-700 mb-1">Fichier scanné (PDF/IMG, max 10Mo) *</label>
+                                    <label className="erp-label">Fichier scanné (PDF/IMG, max 10Mo) *</label>
                                     <input
                                         type="file"
                                         accept=".pdf,.jpg,.jpeg,.png"
                                         onChange={(e) => docForm.setData('file', e.target.files ? e.target.files[0] : null)}
-                                        className="w-full border border-dashed border-[#B2BED6] rounded p-1.5 bg-white"
+                                        className="w-full border border-dashed border-slate-300 rounded p-1.5 bg-white text-[11px]"
                                         required
                                     />
                                 </div>
                             </div>
                             <div className="flex justify-end">
-                                <button type="submit" disabled={docForm.processing || !docForm.data.file} className="px-4 py-1.5 bg-[#04326D] text-white rounded font-bold disabled:opacity-50">
+                                <button type="submit" disabled={docForm.processing || !docForm.data.file} className="erp-btn-primary">
                                     {docForm.processing ? 'Envoi...' : 'Ajouter au Dossier'}
                                 </button>
                             </div>
                         </form>
 
-                        {/* Liste documents */}
-                        <div className="border border-[#B2BED6] rounded overflow-hidden">
+                        <div className="border border-slate-200 rounded overflow-hidden">
                             <table className="w-full text-left text-xs">
-                                <thead className="bg-[#0B192C] text-white uppercase text-[10px]">
+                                <thead>
                                     <tr>
-                                        <th className="p-2.5">Type &amp; Fichier</th>
-                                        <th className="p-2.5">N° / Dates</th>
-                                        <th className="p-2.5">Vérification</th>
-                                        <th className="p-2.5 text-right">Actions</th>
+                                        <th className="erp-table-th">Type &amp; Fichier</th>
+                                        <th className="erp-table-th">N° / Dates</th>
+                                        <th className="erp-table-th">Vérification</th>
+                                        <th className="erp-table-th text-right">Actions</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y">
+                                <tbody className="divide-y divide-slate-200">
                                     {docsSupplier.documents.length === 0 ? (
-                                        <tr><td colSpan={4} className="p-6 text-center text-gray-400 italic">Aucun document attaché à ce fournisseur.</td></tr>
+                                        <tr><td colSpan={4} className="p-6 text-center text-slate-400">Aucun document attaché à ce fournisseur.</td></tr>
                                     ) : (
                                         docsSupplier.documents.map((d) => (
                                             <tr key={d.id}>
                                                 <td className="p-2.5">
-                                                    <p className="font-bold text-[#04326D] flex items-center gap-1">
+                                                    <p className="font-semibold text-primary flex items-center gap-1">
                                                         <FileText className="w-3.5 h-3.5" />
                                                         {d.type_document.replace(/_/g, ' ')}
                                                     </p>
-                                                    <p className="text-[11px] text-gray-600">{d.nom_fichier_original} ({d.taille_ko} Ko)</p>
+                                                    <p className="text-[11px] text-slate-500">{d.nom_fichier_original} ({d.taille_ko} Ko)</p>
                                                 </td>
-                                                <td className="p-2.5 font-mono text-[11px] text-gray-600">
+                                                <td className="p-2.5 text-[11px] text-slate-600 tabular-nums">
                                                     <p>N° : {d.numero_document || '—'}</p>
                                                     <p>Exp : {d.date_expiration || '—'}</p>
                                                 </td>
@@ -907,7 +1108,7 @@ export default function SuppliersIndex({
                                                     <select
                                                         value={d.statut_verification}
                                                         onChange={(e) => handleDocStatusChange(d.id, e.target.value)}
-                                                        className="border border-[#B2BED6] rounded px-2 py-1 text-[11px] font-bold bg-white"
+                                                        className="erp-input w-auto py-1 text-[11px]"
                                                     >
                                                         {statutsVerification.map((st) => <option key={st} value={st}>{st}</option>)}
                                                     </select>
@@ -917,14 +1118,14 @@ export default function SuppliersIndex({
                                                         href={d.file_url}
                                                         target="_blank"
                                                         rel="noreferrer"
-                                                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 text-[#04326D] rounded font-bold hover:bg-blue-100"
+                                                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 text-primary rounded font-medium hover:bg-slate-200"
                                                     >
                                                         <Eye className="w-3.5 h-3.5" /> Voir
                                                     </a>
                                                     <button
                                                         type="button"
                                                         onClick={() => handleDeleteDoc(d.id)}
-                                                        className="p-1.5 text-red-600 hover:bg-red-50 rounded"
+                                                        className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded"
                                                     >
                                                         <Trash2 className="w-3.5 h-3.5" />
                                                     </button>
@@ -939,17 +1140,16 @@ export default function SuppliersIndex({
                 </div>
             )}
 
-            {/* MODALE SUPPRESSION */}
             {deleteTarget && (
-                <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4">
-                    <div className="bg-white rounded p-6 max-w-md w-full space-y-4 text-xs shadow-2xl">
-                        <h3 className="font-bold text-base text-[#0B192C]">Supprimer ce fournisseur ?</h3>
-                        <p className="text-gray-600">
+                <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/50 p-4">
+                    <div className="bg-white rounded-md p-6 max-w-md w-full space-y-4 text-xs shadow-modal border border-slate-200">
+                        <h3 className="font-semibold text-base text-slate-900">Supprimer ce fournisseur ?</h3>
+                        <p className="text-slate-600">
                             Voulez-vous supprimer définitivement <strong>{deleteTarget.raison_sociale}</strong> et tous ses documents scannés ?
                         </p>
-                        <div className="flex justify-end gap-2 pt-2 border-t">
-                            <button type="button" onClick={() => setDeleteTarget(null)} className="px-4 py-2 border rounded">Annuler</button>
-                            <button type="button" onClick={handleDelete} className="px-4 py-2 bg-red-600 text-white rounded font-bold">Supprimer</button>
+                        <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+                            <button type="button" onClick={() => setDeleteTarget(null)} className="erp-btn-secondary">Annuler</button>
+                            <button type="button" onClick={handleDelete} className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded font-medium">Supprimer</button>
                         </div>
                     </div>
                 </div>

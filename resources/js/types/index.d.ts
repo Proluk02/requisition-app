@@ -18,6 +18,13 @@ export interface Role {
     name: string;
 }
 
+export interface DelegationRef {
+    id: string;
+    name: string;
+    email?: string;
+    role?: string;
+}
+
 export interface User {
     id: string;
     name: string;
@@ -28,9 +35,16 @@ export interface User {
     signature_pin?: string | null;
     pin_set_at?: string | null;
     is_director_interim?: boolean;
+    position_rank?: 'titulaire' | 'adjoint';
+    delegated_to_user_id?: string | null;
+    delegated_at?: string | null;
+    delegation_note?: string | null;
+    delegated_to?: DelegationRef | null;
+    delegated_from?: DelegationRef[];
     project_id?: string | null;
     site_id?: string | null;
     project?: Project | null;
+    authorized_projects?: Project[];
     site?: Site | null;
     roles?: Role[];
     role:
@@ -41,8 +55,8 @@ export interface User {
         | 'admin_manager'
         | 'director'
         | 'purchaser'
-        | 'cashier'
-        | 'coordinator';
+        | 'coordinator'
+        | 'dso';
     status: 'active' | 'inactive';
     avatar?: string | null;
     last_login_at?: string | null;
@@ -75,14 +89,16 @@ export type PageProps<
 
 export type WorkflowStep =
     | 'brouillon'
-    | 'urgent_direction'
     | 'visa_mp'
+    | 'visa_pam'
     | 'controle_finance'
     | 'visa_admin'
     | 'approbation_direction'
+    | 'payment_request'
     | 'decaissement_caisse'
     | 'decaisse'
     | 'cloture'
+    | 'archive'
     | 'rejetee';
 
 export interface JustificatifItem {
@@ -139,6 +155,8 @@ export interface RequisitionSuivi {
     mode_paiement?: string | null;
     reference_paiement?: string | null;
     date_decaissement?: string | null;
+    statusCode?: string;
+    statusLabel?: string;
     etapeActuelle: WorkflowStep;
     signatures: SignatureItem[];
     articles: DetailArticle[];

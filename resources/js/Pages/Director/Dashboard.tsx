@@ -274,18 +274,20 @@ export default function DirectorDashboard({
     const mapStatusToWorkflow = (status: string): RequisitionSuivi['etapeActuelle'] => {
         switch (status) {
             case 'returned_to_beneficiary':
-            case 'returned_to_urgent_initiator':
                 return 'brouillon';
             case 'returned_to_project_manager':
+            case 'returned_to_finance':
+            case 'returned_to_admin_manager':
+            case 'returned_to_urgent_initiator':
+            case 'urgent_direction':
             case 'draft':
                 return 'visa_mp';
             case 'visa_mp':
-                return 'visa_admin';
+                return 'controle_finance';
             case 'visa_pam':
             case 'controle_finance':
-                return 'controle_finance';
+                return 'visa_pam';
             case 'visa_admin':
-            case 'urgent_direction':
                 return 'approbation_direction';
             case 'ready_for_payment_request':
             case 'pr_draft':
@@ -386,7 +388,7 @@ export default function DirectorDashboard({
                         <nav className="text-[10px] font-bold uppercase tracking-widest text-[#B2BED6] mb-1.5">
                             <span>Direction Générale</span>
                             <span className="mx-1.5">/</span>
-                            <span className="text-[#04326D]">Étape 4 : Approbation Finale</span>
+                            <span className="text-[#04326D]">Étape 5 : Approbation Finale</span>
                         </nav>
                         <h1 className="text-xl font-bold text-[#0B192C]">
                             Supervision des réquisitions

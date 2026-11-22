@@ -3,22 +3,65 @@
 @tailwind utilities;
 
 @layer base {
+    html {
+        font-size: 16px;
+    }
+
     body {
         @apply bg-surface text-on-surface antialiased;
         font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     }
+
+    h1 {
+        @apply text-lg font-semibold tracking-tight text-slate-900;
+    }
+
+    h2 {
+        @apply text-sm font-semibold text-slate-900;
+    }
 }
 
-/* Scrollbar personnalisée style maquette */
+@layer components {
+    .erp-card {
+        @apply bg-white border border-slate-200 rounded-md shadow-card;
+    }
+
+    .erp-input {
+        @apply w-full border border-slate-300 rounded px-2.5 py-1.5 text-xs text-slate-900 bg-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/25 transition-colors;
+    }
+
+    .erp-input-error {
+        @apply border-red-500 focus:border-red-600 focus:ring-red-200;
+    }
+
+    .erp-label {
+        @apply block text-[11px] font-semibold text-slate-700 mb-1;
+    }
+
+    .erp-btn-primary {
+        @apply inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-primary hover:bg-primary-light text-white rounded text-xs font-medium shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+    }
+
+    .erp-btn-secondary {
+        @apply inline-flex items-center justify-center gap-1.5 px-3.5 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded text-xs font-medium transition-colors disabled:opacity-50;
+    }
+
+    .erp-table-th {
+        @apply px-4 py-2.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-100 bg-sidebar;
+    }
+}
+
+/* Scrollbar sobre */
 ::-webkit-scrollbar {
     width: 6px;
+    height: 6px;
 }
 ::-webkit-scrollbar-track {
     background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-    @apply bg-outline-variant rounded-full;
+    @apply bg-slate-300 rounded-full;
 }
 ::-webkit-scrollbar-thumb:hover {
-    @apply bg-outline;
+    @apply bg-slate-400;
 }

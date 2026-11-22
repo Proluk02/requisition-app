@@ -24,6 +24,8 @@ class User extends Authenticatable
 
     public const SITE_ASSIGNED_ROLES = ['coordinator'];
 
+    public const APPROVER_ROLES = ['project_manager', 'finance', 'admin_manager', 'director', 'purchaser'];
+
     protected $fillable = [
         'name',
         'first_name',
@@ -33,6 +35,10 @@ class User extends Authenticatable
         'signature_pin',
         'pin_set_at',
         'is_director_interim',
+        'position_rank',
+        'delegated_to_user_id',
+        'delegated_at',
+        'delegation_note',
         'project_id',
         'site_id',
         'role',
@@ -56,6 +62,7 @@ class User extends Authenticatable
             'signature_pin' => 'hashed',
             'pin_set_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'delegated_at' => 'datetime',
             'is_director_interim' => 'boolean',
         ];
     }
@@ -73,6 +80,16 @@ class User extends Authenticatable
     public function site(): BelongsTo
     {
         return $this->belongsTo(Site::class);
+    }
+
+    public function delegatedTo(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'delegated_to_user_id');
+    }
+
+    public function delegatedFrom(): HasMany
+    {
+        return $this->hasMany(User::class, 'delegated_to_user_id');
     }
 
     public function requisitions(): HasMany
@@ -132,6 +149,11 @@ class User extends Authenticatable
         return ! in_array($role, [...self::UNASSIGNED_ROLES, ...self::SITE_ASSIGNED_ROLES], true);
     }
 
+    public static function roleSupportsDelegation(?string $role): bool
+    {
+        return in_array($role, self::APPROVER_ROLES, true);
+    }
+
     public function isActive(): bool
     {
         return $this->status === 'active';
@@ -142,9 +164,74 @@ class User extends Authenticatable
         return ! empty($this->signature_pin);
     }
 
+    public function isTitulaire(): bool
+    {
+        return ($this->position_rank ?? 'titulaire') === 'titulaire';
+    }
+
+    public function isAdjoint(): bool
+    {
+        return $this->position_rank === 'adjoint';
+    }
+
+    public function canActAsRole(string $role, ?string $projectId = null): bool
+    {
+        if (! $this->isActive()) {
+            return false;
+        }
+
+        $hasTargetRole = $this->hasRole($role) || $this->role === $role;
+
+        if ($hasTargetRole) {
+            if ($role === 'project_manager' && $projectId !== null && (string) $this->project_id !== (string) $projectId) {
+                return false;
+            }
+
+            if ($this->isTitulaire()) {
+                return empty($this->delegated_to_user_id);
+            }
+
+            return self::query()
+                ->where('status', 'active')
+                ->where('position_rank', 'titulaire')
+                ->where('delegated_to_user_id', $this->id)
+                ->where(function ($q) use ($role) {
+                    $q->where('role', $role)->orWhereHas('roles', fn ($r) => $r->where('name', $role));
+                })
+                ->when($role === 'project_manager' && $projectId !== null, fn ($q) => $q->where('project_id', $projectId))
+                ->exists();
+        }
+
+        if ($role === 'director') {
+            return self::query()
+                ->where('status', 'active')
+                ->where('position_rank', 'titulaire')
+                ->where('delegated_to_user_id', $this->id)
+                ->where(function ($q) {
+                    $q->where('role', 'director')->orWhereHas('roles', fn ($r) => $r->where('name', 'director'));
+                })
+                ->exists();
+        }
+
+        return false;
+    }
+
+    public function delegationSourceForRole(string $role, ?string $projectId = null): ?User
+    {
+        return self::query()
+            ->where('status', 'active')
+            ->where('position_rank', 'titulaire')
+            ->where('delegated_to_user_id', $this->id)
+            ->where(function ($q) use ($role) {
+                $q->where('role', $role)->orWhereHas('roles', fn ($r) => $r->where('name', $role));
+            })
+            ->when($role === 'project_manager' && $projectId !== null, fn ($q) => $q->where('project_id', $projectId))
+            ->first();
+    }
+
     public function canApproveAsDirector(): bool
     {
-        if ($this->hasRole('director') || $this->role === 'director') {
+        if ($this->canActAsRole('director')) {
             return true;
         }
 
@@ -153,5 +240,66 @@ class User extends Authenticatable
         }
 
         return false;
+    }
+
+    public static function activeValidatorsFor(string $role, ?string $projectId = null): Collection
+    {
+        $titulaires = self::role($role)
+            ->where('status', 'active')
+            ->where(function ($q) {
+                $q->where('position_rank', 'titulaire')->orWhereNull('position_rank');
+            })
+            ->when($projectId !== null && $role === 'project_manager', fn ($q) => $q->where('project_id', $projectId))
+            ->with('delegatedTo')
+            ->get();
+
+        $active = collect();
+
+        foreach ($titulaires as $titulaire) {
+            if ($titulaire->delegated_to_user_id && $titulaire->delegatedTo && $titulaire->delegatedTo->isActive()) {
+                $active->push($titulaire->delegatedTo);
+            } else {
+                $active->push($titulaire);
+            }
+        }
+
+        if ($active->isEmpty() && $role === 'project_manager' && $projectId !== null) {
+            return self::role('project_manager')->where('status', 'active')->get();
+        }
+
+        return $active->unique('id')->values();
+    }
+
+    public function availableDelegates(): Collection
+    {
+        if (! $this->isTitulaire() || ! self::roleSupportsDelegation($this->role)) {
+            return collect();
+        }
+
+        $role = $this->role;
+
+        return self::query()
+            ->where('status', 'active')
+            ->where('id', '!=', $this->id)
+            ->where(function ($q) use ($role) {
+                $q->where(function ($sub) use ($role) {
+                    $sub->where('position_rank', 'adjoint')
+                        ->where(function ($r) use ($role) {
+                            $r->where('role', $role)->orWhereHas('roles', fn ($sp) => $sp->where('name', $role));
+                        });
+                });
+
+                if ($role === 'director') {
+                    $q->orWhere(function ($sub) {
+                        $sub->where('is_director_interim', true)
+                            ->where(function ($r) {
+                                $r->where('role', 'admin_manager')->orWhereHas('roles', fn ($sp) => $sp->where('name', 'admin_manager'));
+                            });
+                    });
+                }
+            })
+            ->when($role === 'project_manager', fn ($q) => $q->where('project_id', $this->project_id))
+            ->orderBy('name')
+            ->get(['id', 'name', 'email', 'role', 'position_rank']);
     }
 }

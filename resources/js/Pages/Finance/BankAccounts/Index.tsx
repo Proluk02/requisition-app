@@ -148,65 +148,58 @@ export default function BankAccountsIndex({
         <AppLayout>
             <Head title="Comptes Bancaires (Finance)" />
 
-            <div className="space-y-6">
-                <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#E2E8F0] pb-4">
+            <div className="space-y-5">
+                <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
                     <div>
-                        <nav className="text-[10px] font-bold uppercase tracking-widest text-[#B2BED6] mb-1.5 flex items-center gap-1.5">
-                            <Wallet className="w-3.5 h-3.5 text-[#04326D]" />
+                        <nav className="text-[11px] font-medium text-slate-500 mb-1 flex items-center gap-1.5">
+                            <Wallet className="w-3.5 h-3.5 text-primary" />
                             <span>Direction Financière</span>
-                            <span className="mx-1">/</span>
-                            <span className="text-[#04326D]">Comptes Bancaires</span>
+                            <span>/</span>
+                            <span className="text-slate-900 font-semibold">Comptes Bancaires</span>
                         </nav>
-                        <h1 className="text-xl font-bold text-[#0B192C]">
-                            Gestion des Comptes Bancaires (Sans Solde)
-                        </h1>
-                        <p className="text-xs text-gray-500 mt-1">
-                            Référentiel signalétique des comptes à débiter sur les Payment Requests (aucun suivi de solde).
+                        <h1>Comptes Bancaires (Sans Solde)</h1>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                            Référentiel signalétique des comptes utilisés sur les Payment Requests.
                         </p>
                     </div>
 
-                    <button
-                        type="button"
-                        onClick={openCreate}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#04326D] hover:bg-[#06428f] text-white rounded text-xs font-bold shadow-sm transition"
-                    >
+                    <button type="button" onClick={openCreate} className="erp-btn-primary">
                         <Plus className="w-4 h-4" />
                         <span>Nouveau Compte Bancaire</span>
                     </button>
                 </header>
 
                 {flash?.success && (
-                    <div className="p-3.5 rounded bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-semibold flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                    <div className="p-3 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                         <span>{flash.success}</span>
                     </div>
                 )}
 
                 {flash?.error && (
-                    <div className="p-3.5 rounded bg-red-50 border border-red-300 text-red-900 text-xs font-semibold flex items-center gap-2">
-                        <AlertCircle className="w-4 h-4 text-red-700 shrink-0" />
+                    <div className="p-3 rounded-md bg-red-50 border border-red-200 text-red-800 text-xs font-medium flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
                         <span>{flash.error}</span>
                     </div>
                 )}
 
-                {/* Tableau Comptes Bancaires */}
-                <div className="bg-white border border-[#B2BED6] rounded shadow-sm overflow-hidden">
-                    <div className="p-4 border-b bg-gray-50 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="erp-card overflow-hidden">
+                    <div className="p-3.5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3 text-xs">
                         <div className="flex flex-wrap items-center gap-2">
                             <div className="relative w-72">
-                                <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                                 <input
                                     type="text"
                                     placeholder="Rechercher libellé, banque, N° compte, code..."
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
-                                    className="w-full pl-8 pr-3 py-1.5 border border-[#B2BED6] rounded text-xs bg-white focus:outline-none focus:border-[#04326D]"
+                                    className="erp-input pl-8"
                                 />
                             </div>
                             <select
                                 value={currencyFilter}
                                 onChange={(e) => setCurrencyFilter(e.target.value)}
-                                className="border border-[#B2BED6] rounded px-2.5 py-1.5 text-xs font-semibold bg-white"
+                                className="erp-input w-auto font-medium"
                             >
                                 <option value="all">Toutes devises</option>
                                 <option value="USD">USD</option>
@@ -214,7 +207,7 @@ export default function BankAccountsIndex({
                                 <option value="EUR">EUR</option>
                             </select>
                         </div>
-                        <span className="text-[11px] font-mono font-bold text-gray-500">
+                        <span className="text-[11px] font-medium text-slate-500 tabular-nums">
                             {filteredAccounts.length} compte(s)
                         </span>
                     </div>
@@ -222,81 +215,81 @@ export default function BankAccountsIndex({
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs border-collapse">
                             <thead>
-                                <tr className="bg-[#0B192C] text-white uppercase text-[10px] font-bold tracking-wider">
-                                    <th className="px-4 py-3">Intitulé / Code</th>
-                                    <th className="px-4 py-3">Banque</th>
-                                    <th className="px-4 py-3">N° Compte (Debited Acct.)</th>
-                                    <th className="px-4 py-3 text-center">Devise</th>
-                                    <th className="px-4 py-3">Caisses associées</th>
-                                    <th className="px-4 py-3 text-center">Statut</th>
-                                    <th className="px-4 py-3 text-right">Actions</th>
+                                <tr>
+                                    <th className="erp-table-th">Intitulé / Code</th>
+                                    <th className="erp-table-th">Banque</th>
+                                    <th className="erp-table-th">N° Compte (Debited Acct.)</th>
+                                    <th className="erp-table-th text-center">Devise</th>
+                                    <th className="erp-table-th">Caisses associées</th>
+                                    <th className="erp-table-th text-center">Statut</th>
+                                    <th className="erp-table-th text-right">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-[#E2E8F0]">
+                            <tbody className="divide-y divide-slate-200">
                                 {filteredAccounts.length === 0 ? (
                                     <tr>
-                                        <td colSpan={7} className="py-10 text-center text-gray-400 italic">
+                                        <td colSpan={7} className="py-10 text-center text-slate-400">
                                             Aucun compte bancaire trouvé.
                                         </td>
                                     </tr>
                                 ) : (
                                     filteredAccounts.map((acc) => (
-                                        <tr key={acc.id} className="hover:bg-[#F9F9FF]">
-                                            <td className="px-4 py-3.5">
-                                                <p className="font-bold text-[#0B192C]">{acc.label}</p>
+                                        <tr key={acc.id} className="hover:bg-slate-50/70 transition-colors">
+                                            <td className="px-4 py-3">
+                                                <p className="font-semibold text-slate-900">{acc.label}</p>
                                                 {acc.code && (
-                                                    <span className="text-[10px] font-mono bg-blue-50 text-[#04326D] px-1.5 py-0.5 rounded font-bold">
+                                                    <span className="text-[10.5px] bg-primary-soft text-primary px-1.5 py-0.5 rounded font-medium">
                                                         {acc.code}
                                                     </span>
                                                 )}
                                             </td>
-                                            <td className="px-4 py-3.5">
-                                                <p className="font-semibold text-gray-800">{acc.bank_name}</p>
-                                                {acc.swift_code && <p className="text-[10px] font-mono text-gray-500">SWIFT : {acc.swift_code}</p>}
+                                            <td className="px-4 py-3">
+                                                <p className="font-medium text-slate-800">{acc.bank_name}</p>
+                                                {acc.swift_code && <p className="text-[10.5px] text-slate-500">SWIFT : {acc.swift_code}</p>}
                                             </td>
-                                            <td className="px-4 py-3.5 font-mono font-bold text-[#04326D]">
+                                            <td className="px-4 py-3 font-medium text-primary tabular-nums">
                                                 {acc.account_number}
                                             </td>
-                                            <td className="px-4 py-3.5 text-center font-mono font-bold">
+                                            <td className="px-4 py-3 text-center font-semibold">
                                                 {acc.currency}
                                             </td>
-                                            <td className="px-4 py-3.5">
+                                            <td className="px-4 py-3">
                                                 {acc.cash_registers.length === 0 ? (
-                                                    <span className="text-[11px] text-gray-400 italic">Aucune caisse liée</span>
+                                                    <span className="text-[11px] text-slate-400">Aucune caisse liée</span>
                                                 ) : (
                                                     <div className="flex flex-wrap gap-1">
                                                         {acc.cash_registers.map((c) => (
-                                                            <span key={c.id} className="px-2 py-0.5 bg-amber-50 border border-amber-200 text-amber-900 rounded text-[10px] font-bold">
+                                                            <span key={c.id} className="px-2 py-0.5 bg-slate-100 border border-slate-200 text-slate-700 rounded text-[10.5px] font-medium">
                                                                 {c.name}
                                                             </span>
                                                         ))}
                                                     </div>
                                                 )}
                                             </td>
-                                            <td className="px-4 py-3.5 text-center">
-                                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                                            <td className="px-4 py-3 text-center">
+                                                <span className={`px-2 py-0.5 rounded text-[10.5px] font-medium border ${
                                                     acc.is_active
-                                                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                                        : 'bg-gray-100 text-gray-600 border-gray-200'
+                                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                        : 'bg-slate-100 text-slate-600 border-slate-200'
                                                 }`}>
                                                     {acc.is_active ? 'Actif' : 'Inactif'}
                                                 </span>
                                             </td>
-                                            <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                                            <td className="px-4 py-3 text-right whitespace-nowrap">
                                                 <div className="inline-flex items-center gap-1">
                                                     <button
                                                         type="button"
                                                         onClick={() => openEdit(acc)}
-                                                        className="p-1.5 text-[#04326D] hover:bg-blue-50 rounded transition"
+                                                        className="p-1.5 text-slate-600 hover:text-primary hover:bg-slate-100 rounded transition-colors"
                                                     >
-                                                        <Pencil className="w-4 h-4" />
+                                                        <Pencil className="w-3.5 h-3.5" />
                                                     </button>
                                                     <button
                                                         type="button"
                                                         onClick={() => setDeleteTarget(acc)}
-                                                        className="p-1.5 text-red-600 hover:bg-red-50 rounded transition"
+                                                        className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
                                                     >
-                                                        <Trash2 className="w-4 h-4" />
+                                                        <Trash2 className="w-3.5 h-3.5" />
                                                     </button>
                                                 </div>
                                             </td>
@@ -308,12 +301,12 @@ export default function BankAccountsIndex({
                     </div>
                 </div>
 
-                {/* Liaison rapide Caisse -> Compte Bancaire */}
-                <div className="bg-white border border-[#B2BED6] rounded shadow-sm p-4 space-y-3">
-                    <div className="flex items-center gap-2 border-b pb-2.5">
-                        <Link2 className="w-4 h-4 text-[#F58F20]" />
-                        <h2 className="text-xs font-bold uppercase tracking-wider text-[#0B192C]">
-                            Correspondance Rapide Caisse &harr; Compte Bancaire (Pour Payment Request)
+                {/* Liaison rapide Caisse <-> Compte Bancaire */}
+                <div className="erp-card p-4 space-y-3">
+                    <div className="flex items-center gap-2 border-b border-slate-200 pb-2.5">
+                        <Link2 className="w-4 h-4 text-primary" />
+                        <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
+                            Correspondance Caisse &harr; Compte Bancaire
                         </h2>
                     </div>
 
@@ -321,15 +314,15 @@ export default function BankAccountsIndex({
                         {cashRegisters.map((cr) => {
                             const matchingAccounts = bankAccounts.filter((a) => a.is_active && a.currency === cr.devise);
                             return (
-                                <div key={cr.id} className="p-3 bg-gray-50 border border-gray-200 rounded space-y-1.5">
+                                <div key={cr.id} className="p-3 bg-slate-50 border border-slate-200 rounded space-y-1.5">
                                     <div className="flex items-center justify-between">
-                                        <strong className="text-[#0B192C]">{cr.name}</strong>
-                                        <span className="font-mono text-[10px] font-bold bg-white border px-1.5 py-0.5 rounded">{cr.devise}</span>
+                                        <strong className="text-slate-900 font-semibold">{cr.name}</strong>
+                                        <span className="text-[10.5px] font-semibold bg-white border border-slate-200 px-1.5 py-0.5 rounded">{cr.devise}</span>
                                     </div>
                                     <select
                                         value={cr.bank_account_id ?? ''}
                                         onChange={(e) => handleLinkCashRegister(cr.id, e.target.value)}
-                                        className="w-full border border-[#B2BED6] rounded p-1.5 text-xs bg-white font-semibold"
+                                        className="erp-input font-medium"
                                     >
                                         <option value="">— Aucun compte bancaire lié —</option>
                                         {matchingAccounts.map((a) => (
@@ -346,57 +339,57 @@ export default function BankAccountsIndex({
             </div>
 
             {modalOpen && (
-                <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4">
-                    <form onSubmit={handleSubmit} className="bg-white rounded border border-[#B2BED6] shadow-2xl max-w-lg w-full p-6 space-y-4 text-xs">
-                        <header className="flex items-center justify-between border-b pb-3">
-                            <h2 className="text-base font-bold text-[#0B192C]">
+                <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/50 p-4">
+                    <form onSubmit={handleSubmit} className="bg-white rounded-md border border-slate-200 shadow-modal max-w-lg w-full p-6 space-y-4 text-xs">
+                        <header className="flex items-center justify-between border-b border-slate-200 pb-3">
+                            <h2 className="text-base font-semibold text-slate-900">
                                 {editing ? `Modifier Compte : ${editing.label}` : 'Nouveau Compte Bancaire'}
                             </h2>
-                            <button type="button" onClick={() => setModalOpen(false)}><X className="w-5 h-5 text-gray-400" /></button>
+                            <button type="button" onClick={() => setModalOpen(false)}><X className="w-5 h-5 text-slate-400" /></button>
                         </header>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                                <label className="block font-bold text-gray-700 mb-1">Intitulé (ex: Compte Principal) *</label>
+                                <label className="erp-label">Intitulé (ex: Compte Principal) *</label>
                                 <input
                                     type="text"
                                     value={form.data.label}
                                     onChange={(e) => form.setData('label', e.target.value)}
-                                    className="w-full border border-[#B2BED6] rounded p-2"
+                                    className="erp-input"
                                     required
                                 />
-                                {form.errors.label && <p className="text-[10px] text-red-600 mt-1">{form.errors.label}</p>}
+                                {form.errors.label && <p className="text-[10.5px] text-red-600 mt-1">{form.errors.label}</p>}
                             </div>
                             <div>
-                                <label className="block font-bold text-gray-700 mb-1">Nom de la Banque *</label>
+                                <label className="erp-label">Nom de la Banque *</label>
                                 <input
                                     type="text"
                                     placeholder="Ex: Rawbank, TMB..."
                                     value={form.data.bank_name}
                                     onChange={(e) => form.setData('bank_name', e.target.value)}
-                                    className="w-full border border-[#B2BED6] rounded p-2"
+                                    className="erp-input"
                                     required
                                 />
-                                {form.errors.bank_name && <p className="text-[10px] text-red-600 mt-1">{form.errors.bank_name}</p>}
+                                {form.errors.bank_name && <p className="text-[10.5px] text-red-600 mt-1">{form.errors.bank_name}</p>}
                             </div>
                             <div className="sm:col-span-2">
-                                <label className="block font-bold text-gray-700 mb-1">Numéro de Compte (Debited Acct.) *</label>
+                                <label className="erp-label">Numéro de Compte (Debited Acct.) *</label>
                                 <input
                                     type="text"
                                     placeholder="Ex: 00017255001000701642864USD"
                                     value={form.data.account_number}
                                     onChange={(e) => form.setData('account_number', e.target.value)}
-                                    className="w-full border border-[#B2BED6] rounded p-2 font-mono font-bold"
+                                    className="erp-input font-medium tabular-nums"
                                     required
                                 />
-                                {form.errors.account_number && <p className="text-[10px] text-red-600 mt-1">{form.errors.account_number}</p>}
+                                {form.errors.account_number && <p className="text-[10.5px] text-red-600 mt-1">{form.errors.account_number}</p>}
                             </div>
                             <div>
-                                <label className="block font-bold text-gray-700 mb-1">Devise *</label>
+                                <label className="erp-label">Devise *</label>
                                 <select
                                     value={form.data.currency}
                                     onChange={(e) => form.setData('currency', e.target.value as 'USD' | 'FC' | 'EUR')}
-                                    className="w-full border border-[#B2BED6] rounded p-2 bg-white font-bold"
+                                    className="erp-input font-medium"
                                 >
                                     <option value="USD">USD</option>
                                     <option value="FC">FC (CDF)</option>
@@ -404,21 +397,21 @@ export default function BankAccountsIndex({
                                 </select>
                             </div>
                             <div>
-                                <label className="block font-bold text-gray-700 mb-1">Code Programme / Compte (ex: OC1)</label>
+                                <label className="erp-label">Code Programme / Compte (ex: OC1)</label>
                                 <input
                                     type="text"
                                     value={form.data.code}
                                     onChange={(e) => form.setData('code', e.target.value)}
-                                    className="w-full border border-[#B2BED6] rounded p-2 font-mono"
+                                    className="erp-input"
                                 />
                             </div>
                             <div className="sm:col-span-2">
-                                <label className="block font-bold text-gray-700 mb-1">Code SWIFT (Optionnel)</label>
+                                <label className="erp-label">Code SWIFT (Optionnel)</label>
                                 <input
                                     type="text"
                                     value={form.data.swift_code}
                                     onChange={(e) => form.setData('swift_code', e.target.value)}
-                                    className="w-full border border-[#B2BED6] rounded p-2 font-mono"
+                                    className="erp-input"
                                 />
                             </div>
                         </div>
@@ -428,14 +421,14 @@ export default function BankAccountsIndex({
                                 type="checkbox"
                                 checked={form.data.is_active}
                                 onChange={(e) => form.setData('is_active', e.target.checked)}
-                                className="rounded border-gray-300 text-[#04326D]"
+                                className="rounded border-slate-300 text-primary"
                             />
-                            <span className="font-semibold text-gray-700">Compte actif (disponible sur les Payment Requests)</span>
+                            <span className="font-medium text-slate-700">Compte actif (disponible sur les Payment Requests)</span>
                         </label>
 
-                        <div className="flex justify-end gap-2 pt-3 border-t">
-                            <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 border rounded">Annuler</button>
-                            <button type="submit" disabled={form.processing} className="px-5 py-2 bg-[#04326D] text-white rounded font-bold">
+                        <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+                            <button type="button" onClick={() => setModalOpen(false)} className="erp-btn-secondary">Annuler</button>
+                            <button type="submit" disabled={form.processing} className="erp-btn-primary">
                                 {form.processing ? 'Enregistrement...' : editing ? 'Mettre à jour' : 'Enregistrer'}
                             </button>
                         </div>
@@ -444,15 +437,15 @@ export default function BankAccountsIndex({
             )}
 
             {deleteTarget && (
-                <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4">
-                    <div className="bg-white rounded p-6 max-w-md w-full space-y-4 text-xs shadow-2xl">
-                        <h3 className="font-bold text-base text-[#0B192C]">Supprimer ce compte bancaire ?</h3>
-                        <p className="text-gray-600">
+                <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/50 p-4">
+                    <div className="bg-white rounded-md p-6 max-w-md w-full space-y-4 text-xs shadow-modal border border-slate-200">
+                        <h3 className="font-semibold text-base text-slate-900">Supprimer ce compte bancaire ?</h3>
+                        <p className="text-slate-600">
                             Voulez-vous supprimer <strong>{deleteTarget.label}</strong> ({deleteTarget.account_number}) ?
                         </p>
-                        <div className="flex justify-end gap-2 pt-2 border-t">
-                            <button type="button" onClick={() => setDeleteTarget(null)} className="px-4 py-2 border rounded">Annuler</button>
-                            <button type="button" onClick={handleDelete} className="px-4 py-2 bg-red-600 text-white rounded font-bold">Supprimer</button>
+                        <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+                            <button type="button" onClick={() => setDeleteTarget(null)} className="erp-btn-secondary">Annuler</button>
+                            <button type="button" onClick={handleDelete} className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded font-medium">Supprimer</button>
                         </div>
                     </div>
                 </div>

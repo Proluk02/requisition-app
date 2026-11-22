@@ -215,9 +215,10 @@ it('validates an initial cash deposit and makes the register eligible for openin
     ]);
 });
 
-it('returns a project-manager rejection to the beneficiary for correction and resubmission', function () {
+it('returns a project-manager rejection to the project manager for correction and resubmission', function () {
     $project = Project::create(['name' => 'USIMAMIZI BORA', 'full_name' => 'Bonne Gouvernance']);
     $manager = workflowUser('project_manager', $project);
+    workflowUser('finance');
     $beneficiary = workflowUser('beneficiary');
     $requisition = workflowRequisition($beneficiary, $project, 'draft');
     $requisition->update(['observation' => 'Achat de fournitures']);
@@ -230,7 +231,7 @@ it('returns a project-manager rejection to the beneficiary for correction and re
         ])
         ->assertRedirect();
 
-    $this->assertDatabaseHas('requisitions', ['id' => $requisition->id, 'status' => 'returned_to_beneficiary']);
+    $this->assertDatabaseHas('requisitions', ['id' => $requisition->id, 'status' => 'returned_to_project_manager']);
     $this->assertDatabaseHas('requisitions', [
         'id' => $requisition->id,
         'observation' => 'Achat de fournitures',
@@ -238,21 +239,12 @@ it('returns a project-manager rejection to the beneficiary for correction and re
     expect($requisition->signatures()->where('action', 'rejected')->value('commentaire'))
         ->toBe('Corriger la quantité');
 
-    $this->actingAs($beneficiary)
+    $this->actingAs($manager)
         ->patch(route('requisitions.update', $requisition), correctionPayload($demande))
         ->assertRedirect();
 
-    $this->assertDatabaseHas('requisitions', ['id' => $requisition->id, 'status' => 'draft']);
+    $this->assertDatabaseHas('requisitions', ['id' => $requisition->id, 'status' => 'visa_mp']);
     $this->assertDatabaseHas('demandes', ['id' => $demande->id, 'activite' => 'Papier corrigé']);
-
-    $this->actingAs($manager)
-        ->patch(route('requisitions.manager-decision', $requisition), [
-            'decision' => 'reject',
-            'motif_rejet' => 'Nouvelle correction demandée',
-        ])
-        ->assertRedirect();
-
-    $this->assertDatabaseHas('requisitions', ['id' => $requisition->id, 'status' => 'returned_to_beneficiary']);
 });
 
 it('rejects a project manager decision using an inactive cash register', function () {
@@ -373,13 +365,14 @@ it('returns a Finance rejection to the project manager and resumes at Finance af
     $this->assertDatabaseHas('demandes', ['id' => $demande->id, 'activite' => 'Papier corrigé']);
 });
 
-it('returns a PAM rejection to Finance and resumes at the PAM after correction', function () {
+it('returns a PAM rejection to the project manager and resumes at Finance after correction', function () {
     Storage::fake('public');
     $project = Project::create(['name' => 'USIMAMIZI BORA', 'full_name' => 'Bonne Gouvernance']);
     $pam = workflowUser('admin_manager');
-    $finance = workflowUser('finance');
+    workflowUser('finance');
+    $manager = workflowUser('project_manager', $project);
     $beneficiary = workflowUser('beneficiary');
-    $requisition = workflowRequisition($beneficiary, $project, 'controle_finance');
+    $requisition = workflowRequisition($beneficiary, $project, 'visa_pam');
     $demande = workflowDemand($requisition);
     $attachment = UploadedFile::fake()->create('devis.pdf', 20, 'application/pdf');
     $attachmentPath = $attachment->store('requisition-attachments', 'public');
@@ -399,24 +392,24 @@ it('returns a PAM rejection to Finance and resumes at the PAM after correction',
             'motif_rejet' => 'Justificatif administratif manquant',
         ])
         ->assertRedirect();
-    $this->assertDatabaseHas('requisitions', ['id' => $requisition->id, 'status' => 'returned_to_finance']);
+    $this->assertDatabaseHas('requisitions', ['id' => $requisition->id, 'status' => 'returned_to_project_manager']);
 
-    $this->actingAs($finance)
-        ->get(route('finance.dashboard'))
+    $this->actingAs($manager)
+        ->get(route('dashboard'))
         ->assertInertia(fn ($page) => $page
-            ->where('requisitions.0.statusCode', 'returned_to_finance')
+            ->where('requisitions.0.statusCode', 'returned_to_project_manager')
             ->where('requisitions.0.canCorrect', true)
             ->where('requisitions.0.motifRejet', 'Justificatif administratif manquant')
         );
 
-    $this->actingAs($finance)
+    $this->actingAs($manager)
         ->patch(route('requisitions.update', $requisition), correctionPayload($demande))
         ->assertRedirect();
 
-    $this->assertDatabaseHas('requisitions', ['id' => $requisition->id, 'status' => 'controle_finance']);
+    $this->assertDatabaseHas('requisitions', ['id' => $requisition->id, 'status' => 'visa_mp']);
     $this->assertDatabaseHas('requisition_signatures', [
         'requisition_id' => $requisition->id,
-        'role_signataire' => 'finance',
+        'role_signataire' => 'project_manager',
         'action' => 'resubmitted',
     ]);
 
@@ -428,12 +421,11 @@ it('returns a PAM rejection to Finance and resumes at the PAM after correction',
             ->where('requisitions.0.signatures.1.commentaire', 'Correction après rejet : Justificatif administratif manquant')
         );
 
-    $this->actingAs($pam)
+    $this->actingAs($manager)
         ->get(route('dashboard'))
         ->assertInertia(fn ($page) => $page
-            ->where('historyRequisitions.0.signatures.1.action', 'resubmitted')
-            ->where('historyRequisitions.0.signatures.1.commentaire', 'Correction après rejet : Justificatif administratif manquant')
-            ->where('requisitions.0.lignes.0.justificatifs.0.fileUrl', route('requisitions.justificatif.show', $justificatif))
+            ->where('requisitions.0.signatures.1.action', 'resubmitted')
+            ->where('requisitions.0.signatures.1.commentaire', 'Correction après rejet : Justificatif administratif manquant')
         );
 
     $this->actingAs($pam)
@@ -442,10 +434,11 @@ it('returns a PAM rejection to Finance and resumes at the PAM after correction',
         ->assertHeader('Content-Type', 'application/pdf');
 });
 
-it('returns a Director rejection to the PAM and resumes at the Director after correction', function () {
+it('returns a Director rejection to the project manager and resumes at Finance after correction', function () {
     $project = Project::create(['name' => 'USIMAMIZI BORA', 'full_name' => 'Bonne Gouvernance']);
     $director = workflowUser('director');
-    $pam = workflowUser('admin_manager');
+    $manager = workflowUser('project_manager', $project);
+    workflowUser('finance');
     $beneficiary = workflowUser('beneficiary');
     $requisition = workflowRequisition($beneficiary, $project, 'visa_admin');
     $demande = workflowDemand($requisition);
@@ -456,13 +449,13 @@ it('returns a Director rejection to the PAM and resumes at the Director after co
             'motif_rejet' => 'Revoir le montant demandé',
         ])
         ->assertRedirect();
-    $this->assertDatabaseHas('requisitions', ['id' => $requisition->id, 'status' => 'returned_to_admin_manager']);
+    $this->assertDatabaseHas('requisitions', ['id' => $requisition->id, 'status' => 'returned_to_project_manager']);
 
-    $this->actingAs($pam)
+    $this->actingAs($manager)
         ->patch(route('requisitions.update', $requisition), correctionPayload($demande))
         ->assertRedirect();
 
-    $this->assertDatabaseHas('requisitions', ['id' => $requisition->id, 'status' => 'visa_admin']);
+    $this->assertDatabaseHas('requisitions', ['id' => $requisition->id, 'status' => 'visa_mp']);
 });
 
 it('emails the initiator when a standard requisition is approved for disbursement', function () {
@@ -500,42 +493,34 @@ it('emails the initiator when a standard requisition is approved for disbursemen
     );
 });
 
-it('returns an urgent requisition to its initiator and sends approval directly to the cashier', function () {
-    Notification::fake();
-
+it('returns an urgent Director rejection to the project manager and resumes at Finance', function () {
     $project = Project::create(['name' => 'USIMAMIZI BORA', 'full_name' => 'Bonne Gouvernance']);
     $director = workflowUser('director');
-    $cashier = workflowUser('cashier');
+    $projectManager = workflowUser('project_manager', $project);
+    workflowUser('finance');
     $beneficiary = workflowUser('beneficiary');
-    $requisition = workflowRequisition($beneficiary, $project, 'urgent_direction', true);
+    $requisition = workflowRequisition($beneficiary, $project, 'visa_admin', true);
     $demande = workflowDemand($requisition);
 
     $this->actingAs($director)
-        ->patch(route('requisitions.urgent-director', $requisition), [
+        ->patch(route('requisitions.director-decision', $requisition), [
             'decision' => 'reject',
             'motif_rejet' => 'Préciser l’urgence',
         ])
         ->assertRedirect();
-    $this->assertDatabaseHas('requisitions', ['id' => $requisition->id, 'status' => 'returned_to_urgent_initiator']);
-    Notification::assertNotSentTo($beneficiary, RequisitionReadyForDisbursement::class);
+    $this->assertDatabaseHas('requisitions', ['id' => $requisition->id, 'status' => 'returned_to_project_manager']);
 
-    $this->actingAs($beneficiary)
+    $this->actingAs($projectManager)
         ->patch(route('requisitions.update', $requisition), correctionPayload($demande))
         ->assertRedirect();
-    $this->assertDatabaseHas('requisitions', ['id' => $requisition->id, 'status' => 'urgent_direction']);
-
-    $this->actingAs($director)
-        ->patch(route('requisitions.urgent-director', $requisition), ['decision' => 'approve'])
-        ->assertRedirect();
-    $this->assertDatabaseHas('requisitions', ['id' => $requisition->id, 'status' => 'decaissement_caisse']);
-    Notification::assertSentTo($beneficiary, RequisitionReadyForDisbursement::class);
+    $this->assertDatabaseHas('requisitions', ['id' => $requisition->id, 'status' => 'visa_mp']);
 });
 
 it('shows the PAM a complete requisition history separately from its actionable queue', function () {
     $project = Project::create(['name' => 'USIMAMIZI BORA', 'full_name' => 'Bonne Gouvernance']);
     $pam = workflowUser('admin_manager');
     $beneficiary = workflowUser('beneficiary');
-    workflowRequisition($beneficiary, $project, 'controle_finance');
+    workflowRequisition($beneficiary, $project, 'visa_pam');
     workflowRequisition($beneficiary, $project, 'decaisse');
 
     $this->actingAs($pam)

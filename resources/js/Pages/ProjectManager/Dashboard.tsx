@@ -405,7 +405,7 @@ export default function ProjectManagerDashboard({
                 onFinish: () => setSigningLoading(false),
                 onSuccess: () => {
                     setPasswordModalOpen(false);
-                    showToast('success', `Visa MP apposé avec succès sur ${selectedReq.numero}. Transmis au PAM.`);
+                    showToast('success', `Visa MP apposé avec succès sur ${selectedReq.numero}. Transmis aux Finances.`);
                     setSelectedReq(null);
                     setPasswordSaisi('');
                     setObservationPM('');
@@ -1434,7 +1434,7 @@ export default function ProjectManagerDashboard({
                             </div>
 
                             <p className="text-[10px] text-gray-400 leading-tight">
-                                Le visa transmettra immédiatement la réquisition au PAM pour examen administratif.
+                                Le visa transmettra immédiatement la réquisition aux Finances pour contrôle budgétaire.
                             </p>
 
                             <div className="flex justify-end gap-2 pt-2 border-t">
@@ -1450,7 +1450,7 @@ export default function ProjectManagerDashboard({
                                     disabled={signingLoading || hasDepassement}
                                     className="px-4 py-1.5 bg-[#04326D] hover:bg-[#06428f] text-white rounded text-xs font-bold shadow disabled:opacity-50"
                                 >
-                                    {signingLoading ? 'Signature en cours…' : 'Signer & Transmettre au PAM'}
+                                    {signingLoading ? 'Signature en cours…' : 'Signer & Transmettre aux Finances'}
                                 </button>
                             </div>
                         </form>

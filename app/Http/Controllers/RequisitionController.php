@@ -12,7 +12,6 @@ use App\Models\Project;
 use App\Models\Requisition;
 use App\Models\RequisitionSignature;
 use App\Models\User;
-use App\Notifications\RequisitionReadyForPaymentRequest;
 use App\Services\BudgetEngagementService;
 use App\Services\SubmissionWindowService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -26,7 +25,6 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -69,15 +67,14 @@ class RequisitionController extends Controller
                     'statusCode' => $requisition->status,
                     'statusLabel' => match ($requisition->status) {
                         'returned_to_beneficiary' => 'À corriger par l’initiateur',
-                        'returned_to_urgent_initiator' => 'À corriger par l’initiateur urgent',
-                        'returned_to_project_manager' => 'À arbitrer par le Chef de Projet',
-                        'returned_to_finance' => 'À arbitrer par le Chef de Projet',
-                        'returned_to_admin_manager' => 'À arbitrer par le Chef de Projet',
+                        'returned_to_urgent_initiator' => 'À modifier par le Manager de Projet',
+                        'returned_to_project_manager' => 'À modifier par le Manager de Projet',
+                        'returned_to_finance', 'returned_to_admin_manager' => 'À modifier par le Manager de Projet',
                         'draft' => 'En attente du Manager de Projet',
-                        'urgent_direction' => 'En attente de la Directrice (urgence)',
-                        'visa_mp' => 'En attente du PAM',
-                        'visa_pam' => 'En attente des Finances',
-                        'controle_finance' => 'En attente des Finances',
+                        'urgent_direction' => 'En attente du Manager de Projet',
+                        'visa_mp' => 'En attente des Finances',
+                        'visa_pam' => 'En attente du PAM',
+                        'controle_finance' => 'En attente du PAM',
                         'visa_admin' => 'En attente de la Directrice',
                         'ready_for_payment_request' => 'Approuvée (Prête pour Payment Request)',
                         'pr_draft' => 'Payment Request en brouillon',
@@ -158,6 +155,7 @@ class RequisitionController extends Controller
             || $user->hasRole('finance')
             || $user->hasRole('admin_manager')
             || $user->hasRole('purchaser')
+            || $user->hasRole('director')
             || $user->canApproveAsDirector();
 
         abort_unless($isAuthorized, 403, 'Vous n’êtes pas autorisé à consulter ce fichier.');
@@ -311,6 +309,10 @@ class RequisitionController extends Controller
             };
 
             $rejection = $lockedRequisition->signatures()->where('action', 'rejected')->latest('signed_at')->first();
+            $source = $correctionRole === 'project_manager'
+                ? $user->delegationSourceForRole('project_manager', $lockedRequisition->project_id)
+                : null;
+            $nomCustom = $source ? "{$user->name} (P.O. / Intérim de {$source->name})" : null;
 
             $this->enregistrerSignature(
                 requisition: $lockedRequisition,
@@ -319,15 +321,17 @@ class RequisitionController extends Controller
                 action: 'resubmitted',
                 commentaire: $rejection?->commentaire
                     ? "Correction après rejet : {$rejection->commentaire}"
-                    : "Correction enregistrée après retour au statut {$previousStatus}."
+                    : "Correction enregistrée après retour au statut {$previousStatus}.",
+                nomSignataireCustom: $nomCustom
             );
         });
 
         $nextRole = match ($resubmissionStatus) {
             'draft' => 'project_manager',
-            'visa_mp' => 'admin_manager',
-            'visa_pam' => 'finance',
-            'visa_admin', 'urgent_direction' => 'director',
+            'visa_mp' => 'finance',
+            'visa_pam' => 'admin_manager',
+            'visa_admin' => 'director',
+            'urgent_direction' => 'project_manager',
             default => null,
         };
 
@@ -348,9 +352,10 @@ class RequisitionController extends Controller
     {
         $isOwner = $requisition->user_id === $user->id;
 
-        if ($requisition->status === 'returned_to_urgent_initiator' && $isOwner) return 'urgent_direction';
         if ($isOwner && $requisition->status === 'returned_to_beneficiary') return 'draft';
-        if ($user->hasRole('project_manager') && $user->project_id !== null && $user->project_id === $requisition->project_id && in_array($requisition->status, ['returned_to_project_manager', 'returned_to_finance', 'returned_to_admin_manager'])) return 'visa_mp';
+        if ($user->canActAsRole('project_manager', $requisition->project_id)
+            && in_array($requisition->status, ['returned_to_project_manager', 'returned_to_finance', 'returned_to_admin_manager', 'returned_to_urgent_initiator'], true)
+            && ($requisition->status !== 'returned_to_urgent_initiator' || $requisition->is_urgent)) return 'visa_mp';
         if ($isOwner && $requisition->status === 'draft') return 'draft';
         return null;
     }
@@ -421,7 +426,6 @@ class RequisitionController extends Controller
             );
         }
 
-        // Vérification de la fenêtre de soumission (20-25 ou Session Spéciale active pour ce projet)
         if (! $windowService->canProjectSubmit((string) $project->id)) {
             return Redirect::back()->withErrors([
                 'projet' => "Hors délai de soumission (du 20 au 25 du mois). Aucune session spéciale n'est ouverte pour le projet {$project->name}. Demandez l'autorisation à la Directrice afin que la Finance ouvre une session spéciale.",
@@ -536,11 +540,13 @@ class RequisitionController extends Controller
     {
         $user = $request->user();
 
-        abort_unless($user?->hasRole('project_manager'), 403, 'Action réservée au Manager de Projet.');
-        abort_unless($user->project_id !== null && $user->project_id === $requisition->project_id, 403, 'Cette réquisition appartient à un autre projet.');
+        abort_unless(
+            $user?->canActAsRole('project_manager', $requisition->project_id),
+            403,
+            'Action réservée au Manager de Projet actif (ou à son Adjoint dûment délégué).'
+        );
         abort_if($requisition->is_archived || $requisition->status === 'archived_unprocessed', 403, 'Cette réquisition est archivée.');
-
-        abort_unless(in_array($requisition->status, ['draft', 'visa_mp', 'returned_to_project_manager']), 403,
+        abort_unless($this->isAwaitingProjectManagerDecision($requisition), 403,
             'La réquisition n\'est pas dans un statut en attente de l\'arbitrage du Manager de Projet.');
 
         $validated = $request->validate([
@@ -585,14 +591,18 @@ class RequisitionController extends Controller
 
                 abort_unless(
                     ! $lockedRequisition->is_archived
-                        && $lockedRequisition->project_id === $user->project_id
-                        && in_array($lockedRequisition->status, ['draft', 'visa_mp', 'returned_to_project_manager']),
+                        && $user->canActAsRole('project_manager', $lockedRequisition->project_id)
+                        && $this->isAwaitingProjectManagerDecision($lockedRequisition),
                     403,
                     'La réquisition n\'est pas dans un statut en attente de l\'arbitrage du Manager de Projet.'
                 );
 
+                $delegationSource = $user->delegationSourceForRole('project_manager', $lockedRequisition->project_id);
+                $signataireNom = $delegationSource
+                    ? "{$user->name} (P.O. / Intérim de {$delegationSource->name})"
+                    : $user->name;
+
                 if ($validated['decision'] === 'approve') {
-                    // Libère un éventuel engagement précédent avant de recalculer le solde et ré-engager
                     $budgetService->releaseForRequisition($lockedRequisition);
 
                     $caisseChoisie = $validated['caisse_decaissement'] ?? $lockedRequisition->caisse_decaissement;
@@ -716,15 +726,15 @@ class RequisitionController extends Controller
                         'derniere_observation' => $validated['observation'] ?? null,
                     ]);
 
-                    // Engagement budgétaire immédiat ("somme qui flotte") dès la validation du PM
                     $budgetService->engageForRequisition($lockedRequisition, $activeRate);
 
                     $this->enregistrerSignature(
-                        $lockedRequisition,
-                        $user,
-                        'project_manager',
-                        'approved',
-                        $commentaireSignature
+                        requisition: $lockedRequisition,
+                        user: $user,
+                        roleSignataire: 'project_manager',
+                        action: 'approved',
+                        commentaire: $commentaireSignature,
+                        nomSignataireCustom: $signataireNom
                     );
 
                     $this->notifierUtilisateur(
@@ -737,41 +747,43 @@ class RequisitionController extends Controller
                         $this->notifierUtilisateur(
                             userId: $lockedRequisition->user_id,
                             titre: 'Visa Manager de Projet accordé',
-                            message: "Votre réquisition {$lockedRequisition->numero_requisition} a été visée par le MP et transmise au PAM."
+                            message: "Votre réquisition {$lockedRequisition->numero_requisition} a été visée par le MP et transmise aux Finances."
                         );
                     }
 
                     $this->notifierRole(
-                        roleCible: 'admin_manager',
+                        roleCible: 'finance',
                         projectId: null,
-                        titre: (bool) $lockedRequisition->is_urgent ? 'URGENT : Réquisition pour visa administratif' : 'Nouvelle réquisition pour examen administratif (PAM)',
-                        message: "La réquisition {$lockedRequisition->numero_requisition} ({$lockedRequisition->projet}) est en attente de visa du PAM.",
+                        titre: (bool) $lockedRequisition->is_urgent ? 'URGENT : Réquisition pour visa financier' : 'Nouvelle réquisition pour contrôle financier',
+                        message: "La réquisition {$lockedRequisition->numero_requisition} ({$lockedRequisition->projet}) est en attente de visa des Finances.",
                         urgent: (bool) $lockedRequisition->is_urgent
                     );
 
                     return;
                 }
 
-                // Rejet vers l'initiateur : libération de tout engagement flottant éventuel
+                // Libère tout engagement flottant éventuel avant le renvoi au PM (règle conservée de votre version)
                 $budgetService->releaseForRequisition($lockedRequisition);
 
                 $lockedRequisition->update([
-                    'status' => 'returned_to_beneficiary',
+                    'status' => 'returned_to_project_manager',
                     'derniere_observation' => $validated['motif_rejet'],
                 ]);
 
                 $this->enregistrerSignature(
-                    $lockedRequisition,
-                    $user,
-                    'project_manager',
-                    'rejected',
-                    $validated['motif_rejet']
+                    requisition: $lockedRequisition,
+                    user: $user,
+                    roleSignataire: 'project_manager',
+                    action: 'rejected',
+                    commentaire: $validated['motif_rejet'],
+                    nomSignataireCustom: $signataireNom
                 );
 
-                $this->notifierUtilisateur(
-                    userId: $lockedRequisition->user_id,
-                    titre: 'Réquisition retournée par le MP',
-                    message: "Votre réquisition {$lockedRequisition->numero_requisition} a été retournée : {$validated['motif_rejet']}"
+                $this->notifierRole(
+                    roleCible: 'project_manager',
+                    projectId: $lockedRequisition->project_id,
+                    titre: 'Réquisition à modifier par le Manager de Projet',
+                    message: "La réquisition {$lockedRequisition->numero_requisition} a été retournée pour modification : {$validated['motif_rejet']}"
                 );
             });
         } catch (\RuntimeException $e) {
@@ -781,27 +793,32 @@ class RequisitionController extends Controller
             ]);
         }
 
-        $action = $validated['decision'] === 'approve' ? 'approuvée' : 'rejetée';
-        $commentaire = $validated['decision'] === 'approve' ? ($validated['observation'] ?? null) : ($validated['motif_rejet'] ?? null);
-        $this->envoyerMailStatut($requisition, $action, 'Manager de Projet', $commentaire);
-
         return Redirect::back()->with(
             $validated['decision'] === 'approve' ? 'success' : 'error',
             $validated['decision'] === 'approve'
-                ? 'Visa Manager de Projet accordé avec engagement budgétaire. Dossier transmis au PAM.'
-                : 'Réquisition retournée à l’initiateur pour correction.'
+                ? 'Visa Manager de Projet accordé avec engagement budgétaire. Dossier transmis aux Finances.'
+                : 'Réquisition retournée au Manager de Projet pour correction.'
         );
+    }
+
+    private function isAwaitingProjectManagerDecision(Requisition $requisition): bool
+    {
+        return in_array($requisition->status, ['draft', 'returned_to_project_manager'], true)
+            || ($requisition->is_urgent && $requisition->status === 'urgent_direction');
     }
 
     public function adminDecision(Request $request, Requisition $requisition)
     {
         $user = $request->user();
 
-        abort_unless($user?->hasRole('admin_manager'), 403, 'Action réservée au Manager de l\'Administration (PAM).');
-        abort_if($requisition->is_archived || $requisition->status === 'archived_unprocessed', 403, 'Cette réquisition est archivée.');
-
         abort_unless(
-            $requisition->status === 'visa_mp',
+            $user?->canActAsRole('admin_manager'),
+            403,
+            'Action réservée au PAM actif (ou à son Adjoint dûment délégué).'
+        );
+        abort_if($requisition->is_archived || $requisition->status === 'archived_unprocessed', 403, 'Cette réquisition est archivée.');
+        abort_unless(
+            $requisition->status === 'visa_pam',
             403,
             'Cette réquisition n’est pas en attente de visa du PAM.'
         );
@@ -829,10 +846,15 @@ class RequisitionController extends Controller
             $lockedRequisition = Requisition::query()->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
 
             abort_unless(
-                ! $lockedRequisition->is_archived && $lockedRequisition->status === 'visa_mp',
+                ! $lockedRequisition->is_archived && $lockedRequisition->status === 'visa_pam',
                 403,
                 'Cette réquisition n’est plus en attente de visa du PAM.'
             );
+
+            $delegationSource = $user->delegationSourceForRole('admin_manager');
+            $signataireNom = $delegationSource
+                ? "{$user->name} (P.O. / Intérim de {$delegationSource->name})"
+                : $user->name;
 
             if ($validated['decision'] === 'approve') {
                 $commentaireSignature = ! empty($validated['observation'])
@@ -840,16 +862,17 @@ class RequisitionController extends Controller
                     : 'Visa de contrôle administratif (PAM) accordé.';
 
                 $lockedRequisition->update([
-                    'status' => 'visa_pam',
+                    'status' => 'visa_admin',
                     'derniere_observation' => $validated['observation'] ?? null,
                 ]);
 
                 $this->enregistrerSignature(
-                    $lockedRequisition,
-                    $user,
-                    'admin_manager',
-                    'approved',
-                    $commentaireSignature
+                    requisition: $lockedRequisition,
+                    user: $user,
+                    roleSignataire: 'admin_manager',
+                    action: 'approved',
+                    commentaire: $commentaireSignature,
+                    nomSignataireCustom: $signataireNom
                 );
 
                 $this->notifierUtilisateur(
@@ -861,14 +884,14 @@ class RequisitionController extends Controller
                 $this->notifierUtilisateur(
                     userId: $lockedRequisition->user_id,
                     titre: 'Visa Administratif (PAM) accordé',
-                    message: "Votre réquisition {$lockedRequisition->numero_requisition} a été visée par le PAM et transmise aux Finances."
+                    message: "Votre réquisition {$lockedRequisition->numero_requisition} a été visée par le PAM et transmise à la Direction."
                 );
 
                 $this->notifierRole(
-                    roleCible: 'finance',
+                    roleCible: 'director',
                     projectId: null,
-                    titre: (bool) $lockedRequisition->is_urgent ? 'URGENT : Réquisition visée par le PAM' : 'Nouvelle réquisition pour contrôle financier',
-                    message: "La réquisition {$lockedRequisition->numero_requisition} ({$lockedRequisition->montant_total} {$lockedRequisition->devise}) est prête pour votre contrôle financier.",
+                    titre: (bool) $lockedRequisition->is_urgent ? 'URGENT : Réquisition pour approbation finale' : 'Nouvelle réquisition pour approbation finale',
+                    message: "La réquisition {$lockedRequisition->numero_requisition} ({$lockedRequisition->montant_total} {$lockedRequisition->devise}) est prête pour votre approbation finale.",
                     urgent: (bool) $lockedRequisition->is_urgent
                 );
 
@@ -881,11 +904,12 @@ class RequisitionController extends Controller
             ]);
 
             $this->enregistrerSignature(
-                $lockedRequisition,
-                $user,
-                'admin_manager',
-                'rejected',
-                $validated['motif_rejet']
+                requisition: $lockedRequisition,
+                user: $user,
+                roleSignataire: 'admin_manager',
+                action: 'rejected',
+                commentaire: $validated['motif_rejet'],
+                nomSignataireCustom: $signataireNom
             );
 
             $this->notifierUtilisateur(
@@ -898,19 +922,15 @@ class RequisitionController extends Controller
                 roleCible: 'project_manager',
                 projectId: $lockedRequisition->project_id,
                 titre: 'Réquisition retournée par le PAM',
-                message: "La réquisition {$lockedRequisition->numero_requisition} a été retournée par le PAM : {$validated['motif_rejet']}"
+                message: "La réquisition {$lockedRequisition->numero_requisition} a été retournée par le PAM pour modification par le Manager de Projet : {$validated['motif_rejet']}"
             );
         });
-
-        $action = $validated['decision'] === 'approve' ? 'approuvée' : 'rejetée';
-        $commentaire = $validated['decision'] === 'approve' ? ($validated['observation'] ?? null) : ($validated['motif_rejet'] ?? null);
-        $this->envoyerMailStatut($requisition, $action, 'Manager Administratif (PAM)', $commentaire);
 
         return Redirect::back()->with(
             $validated['decision'] === 'approve' ? 'success' : 'error',
             $validated['decision'] === 'approve'
-                ? 'Visa administratif (PAM) accordé avec succès. Transmis au service Finance.'
-                : 'Dossier renvoyé au Manager de Projet pour arbitrage.'
+                ? 'Visa administratif (PAM) accordé avec succès. Transmis à la Direction.'
+                : 'Dossier renvoyé au Manager de Projet pour modification.'
         );
     }
 
@@ -918,13 +938,17 @@ class RequisitionController extends Controller
     {
         $user = $request->user();
 
-        abort_unless($user?->hasRole('finance'), 403, 'Action réservée au Manager des Finances.');
+        abort_unless(
+            $user?->canActAsRole('finance'),
+            403,
+            'Action réservée au Manager des Finances actif (ou à son Adjoint dûment délégué).'
+        );
         abort_if($requisition->is_archived || $requisition->status === 'archived_unprocessed', 403, 'Cette réquisition est archivée.');
 
         abort_unless(
-            $requisition->status === 'visa_pam',
+            $requisition->status === 'visa_mp',
             403,
-            'Cette réquisition n’a pas encore été visée par le PAM et ne peut être traitée par les Finances.'
+            'Cette réquisition n’a pas encore été visée par le PM et ne peut être traitée par les Finances.'
         );
 
         $validated = $request->validate([
@@ -968,13 +992,17 @@ class RequisitionController extends Controller
                 $lockedRequisition = Requisition::query()->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
 
                 abort_unless(
-                    ! $lockedRequisition->is_archived && $lockedRequisition->status === 'visa_pam',
+                    ! $lockedRequisition->is_archived && $lockedRequisition->status === 'visa_mp',
                     403,
                     'Cette réquisition n’est plus en attente de visa financier.'
                 );
 
+                $delegationSource = $user->delegationSourceForRole('finance');
+                $signataireNom = $delegationSource
+                    ? "{$user->name} (P.O. / Intérim de {$delegationSource->name})"
+                    : $user->name;
+
                 if ($validated['decision'] === 'approve') {
-                    // Libère l'engagement existant avant re-vérification (permet à la Finance de réaffecter des codes librement)
                     $budgetService->releaseForRequisition($lockedRequisition);
 
                     $caisseChoisie = $validated['caisse_decaissement'] ?? $lockedRequisition->caisse_decaissement;
@@ -1085,7 +1113,7 @@ class RequisitionController extends Controller
                     $conversion = DailyExchangeRate::convertToEur($nouveauMontantTotal, $lockedRequisition->devise, $activeRate);
 
                     $lockedRequisition->update([
-                        'status' => 'visa_admin',
+                        'status' => 'visa_pam',
                         'caisse_decaissement' => $caisseChoisie,
                         'montant_total' => $nouveauMontantTotal,
                         'montant_total_eur' => $conversion['montant_eur'],
@@ -1094,7 +1122,6 @@ class RequisitionController extends Controller
                         'derniere_observation' => $validated['observation'] ?? null,
                     ]);
 
-                    // Ré-engage les lignes ajustées par la Finance ("toujours en attente/flottant")
                     $budgetService->engageForRequisition($lockedRequisition, $activeRate);
 
                     $commentaireSignature = ! empty($validated['observation'])
@@ -1102,11 +1129,12 @@ class RequisitionController extends Controller
                         : "Visa financier accordé avec ajustements comptables. Caisse : {$caisseChoisie}";
 
                     $this->enregistrerSignature(
-                        $lockedRequisition,
-                        $user,
-                        'finance',
-                        'approved',
-                        $commentaireSignature
+                        requisition: $lockedRequisition,
+                        user: $user,
+                        roleSignataire: 'finance',
+                        action: 'approved',
+                        commentaire: $commentaireSignature,
+                        nomSignataireCustom: $signataireNom
                     );
 
                     $this->notifierUtilisateur(
@@ -1118,14 +1146,14 @@ class RequisitionController extends Controller
                     $this->notifierUtilisateur(
                         userId: $lockedRequisition->user_id,
                         titre: 'Visa Financier accordé',
-                        message: "Le visa financier a été accordé pour votre réquisition {$lockedRequisition->numero_requisition}. Transmise à la Direction."
+                        message: "Le visa financier a été accordé pour votre réquisition {$lockedRequisition->numero_requisition}. Transmise au PAM."
                     );
 
                     $this->notifierRole(
-                        roleCible: 'director',
+                        roleCible: 'admin_manager',
                         projectId: null,
-                        titre: (bool) $lockedRequisition->is_urgent ? 'URGENT : Dossier en attente d\'approbation finale' : 'Dossier en attente d\'approbation finale (Directrice)',
-                        message: "La réquisition {$lockedRequisition->numero_requisition} ({$lockedRequisition->montant_total} {$lockedRequisition->devise}) est prête pour votre approbation finale.",
+                        titre: (bool) $lockedRequisition->is_urgent ? 'URGENT : Réquisition en attente de visa administratif' : 'Réquisition en attente de visa administratif (PAM)',
+                        message: "La réquisition {$lockedRequisition->numero_requisition} ({$lockedRequisition->montant_total} {$lockedRequisition->devise}) est prête pour votre examen administratif.",
                         urgent: (bool) $lockedRequisition->is_urgent
                     );
 
@@ -1138,11 +1166,12 @@ class RequisitionController extends Controller
                 ]);
 
                 $this->enregistrerSignature(
-                    $lockedRequisition,
-                    $user,
-                    'finance',
-                    'rejected',
-                    $validated['motif_rejet']
+                    requisition: $lockedRequisition,
+                    user: $user,
+                    roleSignataire: 'finance',
+                    action: 'rejected',
+                    commentaire: $validated['motif_rejet'],
+                    nomSignataireCustom: $signataireNom
                 );
 
                 $this->notifierUtilisateur(
@@ -1165,14 +1194,10 @@ class RequisitionController extends Controller
             ]);
         }
 
-        $action = $validated['decision'] === 'approve' ? 'approuvée' : 'rejetée';
-        $commentaire = $validated['decision'] === 'approve' ? ($validated['observation'] ?? null) : ($validated['motif_rejet'] ?? null);
-        $this->envoyerMailStatut($requisition, $action, 'Département des Finances', $commentaire);
-
         return Redirect::back()->with(
             $validated['decision'] === 'approve' ? 'success' : 'error',
             $validated['decision'] === 'approve'
-                ? 'Visa financier accordé avec ajustements comptables enregistrés.'
+                ? 'Visa financier accordé avec ajustements comptables enregistrés. Dossier transmis au PAM.'
                 : 'Dossier renvoyé au Manager de Projet pour arbitrage.'
         );
     }
@@ -1184,10 +1209,9 @@ class RequisitionController extends Controller
         abort_unless(
             $user?->canApproveAsDirector(),
             403,
-            'Action réservée exclusivement à la Direction Générale (ou au PAM en intérim officiel).'
+            'Action réservée exclusivement à la Direction Générale (ou à son Adjoint/Intérimaire dûment délégué).'
         );
         abort_if($requisition->is_archived || $requisition->status === 'archived_unprocessed', 403, 'Cette réquisition est archivée.');
-
         abort_unless(
             $requisition->status === 'visa_admin',
             403,
@@ -1213,12 +1237,15 @@ class RequisitionController extends Controller
             }
         }
 
-        $approved = DB::transaction(function () use ($validated, $requisition, $user) {
+        DB::transaction(function () use ($validated, $requisition, $user) {
             $lockedRequisition = Requisition::query()->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
             abort_unless(! $lockedRequisition->is_archived && $lockedRequisition->status === 'visa_admin', 403, 'Cette réquisition n’est plus en attente d’approbation finale.');
 
-            $isInterim = ! $user->hasRole('director') && (bool) $user->is_director_interim;
-            $signataireNom = $isInterim ? ($user->name.' (P.O. / Intérim)') : $user->name;
+            $delegationSource = $user->delegationSourceForRole('director');
+            $isInterim = (! $user->hasRole('director') && (bool) $user->is_director_interim) || $delegationSource !== null;
+            $signataireNom = $delegationSource
+                ? "{$user->name} (P.O. / Intérim de {$delegationSource->name})"
+                : ($isInterim ? "{$user->name} (P.O. / Intérim)" : $user->name);
 
             if ($validated['decision'] === 'approve') {
                 $lockedRequisition->update([
@@ -1230,7 +1257,7 @@ class RequisitionController extends Controller
                 $destinataire = $isService ? 'Manager de Projet' : 'Responsable des Achats (Purchaser)';
 
                 $commentaireDefaut = $isInterim
-                    ? "Approbation finale accordée pour ordre / intérim par le PAM. Redirigée vers le {$destinataire} pour Payment Request."
+                    ? "Approbation finale accordée pour ordre / intérim. Redirigée vers le {$destinataire} pour Payment Request."
                     : "Approbation finale accordée par la Direction. Redirigée vers le {$destinataire} pour Payment Request.";
 
                 $commentaireSignature = ! empty($validated['observation']) ? $validated['observation'] : $commentaireDefaut;
@@ -1244,7 +1271,7 @@ class RequisitionController extends Controller
                     nomSignataireCustom: $signataireNom
                 );
 
-                // Aiguillage en deux selon la nature (Service -> Project Manager | Achat -> Purchaser)
+                // Notifications in-app temps réel vers le validateur actif (Titulaire ou Adjoint délégué)
                 if ($isService) {
                     $this->notifierRole(
                         roleCible: 'project_manager',
@@ -1271,7 +1298,7 @@ class RequisitionController extends Controller
                     message: "Votre réquisition {$lockedRequisition->numero_requisition} a été approuvée par {$mentionAuteur} et redirigée vers le {$destinataire}."
                 );
 
-                return true;
+                return;
             }
 
             $lockedRequisition->update([
@@ -1298,18 +1325,9 @@ class RequisitionController extends Controller
                 roleCible: 'project_manager',
                 projectId: $lockedRequisition->project_id,
                 titre: 'Réquisition refusée par la Direction',
-                message: "La réquisition {$lockedRequisition->numero_requisition} a été refusée par la Direction : {$validated['motif_rejet']}"
+                message: "La réquisition {$lockedRequisition->numero_requisition} a été retournée au Manager de Projet par la Direction pour modification : {$validated['motif_rejet']}"
             );
-
-            return false;
         });
-
-        if ($approved) {
-            // Envoi du mail scindé (Service -> PM | Achat -> Purchaser), sans l'ancien mail générique de réquisition
-            $this->envoyerMailSplitPaymentRequest(Requisition::query()->findOrFail($requisition->getKey()));
-        } else {
-            $this->envoyerMailStatut($requisition, 'rejetée', 'Direction Générale', $validated['motif_rejet'] ?? null);
-        }
 
         $isInterim = ! $user->hasRole('director') && (bool) $user->is_director_interim;
         $isService = strtolower($requisition->nature_requisition) === 'service';
@@ -1323,155 +1341,6 @@ class RequisitionController extends Controller
                     : "Approbation finale accordée avec succès. Dossier redirigé {$cibleLabel} pour le Payment Request.")
                 : 'Dossier rejeté par la Direction et renvoyé au Manager de Projet.'
         );
-    }
-
-    public function urgentDirectorApproval(Request $request, Requisition $requisition, BudgetEngagementService $budgetService)
-    {
-        $user = $request->user();
-
-        abort_unless(
-            $user?->canApproveAsDirector(),
-            403,
-            'Action réservée à la Directrice Générale (ou intérim officiel).'
-        );
-        abort_if($requisition->is_archived || $requisition->status === 'archived_unprocessed', 403, 'Cette réquisition est archivée.');
-        abort_unless($requisition->status === 'urgent_direction', 403, 'Cette réquisition n’est pas en attente de dérogation urgente.');
-
-        $validated = $request->validate([
-            'decision' => ['sometimes', 'in:approve,reject'],
-            'observation' => ['nullable', 'string', 'max:5000'],
-            'motif_rejet' => ['required_if:decision,reject', 'nullable', 'string', 'max:5000'],
-        ]);
-        $decision = $validated['decision'] ?? 'approve';
-
-        $approved = DB::transaction(function () use ($requisition, $user, $validated, $decision, $budgetService) {
-            $lockedRequisition = Requisition::query()->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
-            abort_unless(! $lockedRequisition->is_archived && $lockedRequisition->status === 'urgent_direction', 403, 'Cette réquisition n’est plus en attente de dérogation urgente.');
-            $isInterim = ! $user->hasRole('director') && (bool) $user->is_director_interim;
-            $signataireNom = $isInterim ? ($user->name.' (P.O. / Intérim)') : $user->name;
-
-            if ($decision === 'approve') {
-                $lockedRequisition->update([
-                    'status' => 'ready_for_payment_request',
-                    'derniere_observation' => $validated['observation'] ?? null,
-                ]);
-
-                $budgetService->engageForRequisition($lockedRequisition);
-
-                $isService = strtolower($lockedRequisition->nature_requisition) === 'service';
-                $destinataire = $isService ? 'Manager de Projet' : 'Responsable des Achats (Purchaser)';
-
-                $commentaire = ! empty($validated['observation'])
-                    ? $validated['observation']
-                    : ("Approbation URGENTE accordée. Redirigée vers le {$destinataire} pour Payment Request.".($isInterim ? ' (Pour ordre / Intérim).' : '.'));
-
-                $this->enregistrerSignature(
-                    requisition: $lockedRequisition,
-                    user: $user,
-                    roleSignataire: 'director',
-                    action: 'approved',
-                    commentaire: $commentaire,
-                    nomSignataireCustom: $signataireNom
-                );
-
-                if ($isService) {
-                    $this->notifierRole(
-                        roleCible: 'project_manager',
-                        projectId: $lockedRequisition->project_id,
-                        titre: 'URGENT : Payment Request à établir (Service)',
-                        message: "La réquisition urgente {$lockedRequisition->numero_requisition} est approuvée. Créez le Payment Request.",
-                        urgent: true
-                    );
-                } else {
-                    $this->notifierRole(
-                        roleCible: 'purchaser',
-                        projectId: null,
-                        titre: 'URGENT : Payment Request à établir (Achat)',
-                        message: "La réquisition urgente {$lockedRequisition->numero_requisition} est approuvée. Créez le Payment Request.",
-                        urgent: true
-                    );
-                }
-
-                $this->notifierUtilisateur(
-                    userId: $lockedRequisition->user_id,
-                    titre: 'Réquisition urgente approuvée',
-                    message: "Votre réquisition {$lockedRequisition->numero_requisition} a été approuvée et redirigée vers le {$destinataire} pour le Payment Request."
-                );
-
-                return true;
-            }
-
-            $budgetService->releaseForRequisition($lockedRequisition);
-
-            $lockedRequisition->update([
-                'status' => 'returned_to_urgent_initiator',
-                'derniere_observation' => $validated['motif_rejet'],
-            ]);
-
-            $this->enregistrerSignature(
-                requisition: $lockedRequisition,
-                user: $user,
-                roleSignataire: 'director',
-                action: 'rejected',
-                commentaire: $validated['motif_rejet'],
-                nomSignataireCustom: $signataireNom
-            );
-            $this->notifierUtilisateur(
-                userId: $lockedRequisition->user_id,
-                titre: 'Réquisition urgente renvoyée pour correction',
-                message: "Votre réquisition urgente {$lockedRequisition->numero_requisition} a été renvoyée pour correction : {$validated['motif_rejet']}"
-            );
-
-            return false;
-        });
-
-        if ($approved) {
-            $this->envoyerMailSplitPaymentRequest(Requisition::query()->findOrFail($requisition->getKey()));
-        } else {
-            $this->envoyerMailStatut($requisition, 'rejetée', 'Direction Générale (Urgence)', $validated['motif_rejet'] ?? null);
-        }
-
-        return Redirect::back()->with(
-            $decision === 'approve' ? 'success' : 'error',
-            $decision === 'approve'
-                ? 'Réquisition urgente approuvée et redirigée pour le Payment Request.'
-                : 'Réquisition urgente renvoyée à son initiateur pour correction.'
-        );
-    }
-
-    /**
-     * Envoie le mail dédié Payment Request selon la nature (Service -> PM | Achat -> Purchaser).
-     */
-    protected function envoyerMailSplitPaymentRequest(Requisition $requisition): void
-    {
-        try {
-            dispatch(function () use ($requisition) {
-                try {
-                    $isService = strtolower($requisition->nature_requisition) === 'service';
-                    $destLabel = $isService ? 'Manager de Projet' : 'Responsable des Achats';
-
-                    if ($isService) {
-                        $recipients = User::role('project_manager')
-                            ->where('project_id', $requisition->project_id)
-                            ->get();
-
-                        if ($recipients->isEmpty()) {
-                            $recipients = User::role('project_manager')->get();
-                        }
-                    } else {
-                        $recipients = User::role('purchaser')->get();
-                    }
-
-                    foreach ($recipients->unique('id') as $recipient) {
-                        $recipient->notify(new RequisitionReadyForPaymentRequest($requisition, $destLabel));
-                    }
-                } catch (\Throwable $e) {
-                    Log::error('Erreur asynchrone mail split PaymentRequest : '.$e->getMessage());
-                }
-            })->afterResponse();
-        } catch (\Throwable $e) {
-            Log::error('Erreur préparation mail split PaymentRequest : '.$e->getMessage());
-        }
     }
 
     protected function verifierSecretSignature(User $user, ?string $secret): bool
@@ -1529,20 +1398,7 @@ class RequisitionController extends Controller
 
     protected function notifierRole(string $roleCible, ?string $projectId, string $titre, string $message, bool $urgent = false): void
     {
-        $query = User::role($roleCible);
-
-        if ($projectId) {
-            $query->where(function ($q) use ($projectId) {
-                $q->where('project_id', $projectId)
-                    ->orWhereHas('project', fn ($p) => $p->where('id', $projectId));
-            });
-        }
-
-        $users = $query->get();
-
-        if ($users->isEmpty() && $roleCible === 'project_manager') {
-            $users = User::role('project_manager')->get();
-        }
+        $users = User::activeValidatorsFor($roleCible, $projectId);
 
         foreach ($users as $u) {
             $this->notifierUtilisateur($u->id, $titre, $message, $urgent);
@@ -1572,11 +1428,12 @@ class RequisitionController extends Controller
     {
         return match ($status) {
             'draft' => 'visa_mp',
-            'urgent_direction' => 'approbation_direction',
-            'returned_to_beneficiary', 'returned_to_urgent_initiator' => 'brouillon',
+            'urgent_direction', 'returned_to_urgent_initiator' => 'visa_mp',
+            'returned_to_beneficiary' => 'brouillon',
             'returned_to_project_manager', 'returned_to_finance', 'returned_to_admin_manager' => 'visa_mp',
-            'visa_mp' => 'visa_pam',
-            'visa_pam', 'controle_finance' => 'controle_finance',
+            'visa_mp' => 'controle_finance',
+            'visa_pam' => 'visa_pam',
+            'controle_finance' => 'visa_pam',
             'visa_admin', 'approbation_direction' => 'approbation_direction',
             'ready_for_payment_request', 'pr_draft' => 'payment_request',
             'completed', 'decaisse', 'cloture' => 'cloture',
@@ -1621,48 +1478,5 @@ class RequisitionController extends Controller
         $nomFichier = 'Requisition_'.str_replace('/', '-', $requisition->numero_requisition).'.pdf';
 
         return $pdf->download($nomFichier);
-    }
-
-    protected function envoyerMailStatut(Requisition $requisition, string $action, string $etape, ?string $commentaire = null): void
-    {
-        try {
-            dispatch(function () use ($requisition, $action, $etape, $commentaire) {
-                try {
-                    $requisition->loadMissing('user');
-                    $usersToNotify = collect();
-
-                    $pm = User::role('project_manager')->where('project_id', $requisition->project_id)->first();
-                    if ($pm) {
-                        $usersToNotify->push($pm);
-                    }
-
-                    $nextRole = match ($requisition->status) {
-                        'visa_mp' => 'admin_manager',
-                        'visa_pam', 'controle_finance' => 'finance',
-                        'visa_admin', 'urgent_direction' => 'director',
-                        default => null,
-                    };
-
-                    if ($nextRole) {
-                        $nextApprovers = User::role($nextRole)->get();
-                        $usersToNotify = $usersToNotify->merge($nextApprovers);
-                    }
-
-                    $usersToNotify = $usersToNotify->unique('id');
-
-                    if ($usersToNotify->isNotEmpty()) {
-                        foreach ($usersToNotify as $userToNotify) {
-                            $userToNotify->notify(new \App\Notifications\RequisitionStatusUpdated($requisition, $action, $etape, $commentaire));
-                        }
-                    } elseif ($requisition->user) {
-                        $requisition->user->notify(new \App\Notifications\RequisitionStatusUpdated($requisition, $action, $etape, $commentaire));
-                    }
-                } catch (\Throwable $e) {
-                    Log::error('Erreur asynchrone (envoyerMailStatut) : '.$e->getMessage());
-                }
-            })->afterResponse();
-        } catch (\Throwable $e) {
-            Log::error("Erreur de préparation d'email de statut : ".$e->getMessage());
-        }
     }
 }

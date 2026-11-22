@@ -11,9 +11,9 @@
         <link rel="icon" type="image/png" href="{{ asset('assets/images/icone.png') }}">
         <link rel="apple-touch-icon" href="{{ asset('assets/images/icone.png') }}">
 
-        <!-- Fonts -->
+        <!-- Fonts : Inter (Enterprise UI) -->
         <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
+        <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700&display=swap" rel="stylesheet" />
 
         <!-- Scripts -->
         @routes
@@ -21,7 +21,7 @@
         @vite(['resources/js/app.tsx', "resources/js/Pages/{$page['component']}.tsx"])
         @inertiaHead
     </head>
-    <body class="font-sans antialiased">
+    <body class="font-sans antialiased text-slate-900 bg-surface">
         @inertia
     </body>
 </html>

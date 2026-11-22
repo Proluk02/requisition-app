@@ -24,32 +24,25 @@ class PaymentRequestService
         private BudgetEngagementService $budgetService
     ) {}
 
-    /**
-     * Vérifie si l'utilisateur a le droit de créer/modifier le PR de cette réquisition.
-     * Nature = Service -> Project Manager du projet | Nature = Achat -> Purchaser.
-     */
     public function canManagePaymentRequest(User $user, Requisition $requisition): bool
     {
         $isService = strtolower($requisition->nature_requisition) === 'service';
 
         if ($isService) {
-            return $user->hasRole('project_manager')
-                && $user->project_id !== null
-                && (string) $user->project_id === (string) $requisition->project_id;
+            return $user->canActAsRole('project_manager', $requisition->project_id);
         }
 
-        return $user->hasRole('purchaser');
+        return $user->canActAsRole('purchaser');
     }
 
-    /**
-     * Vérifie si l'utilisateur peut consulter/imprimer/télécharger le PR.
-     */
+
     public function canViewPaymentRequest(User $user, PaymentRequest $paymentRequest): bool
     {
         if (
             $user->hasRole('finance')
             || $user->hasRole('admin')
             || $user->hasRole('admin_manager')
+            || $user->hasRole('director')
             || $user->canApproveAsDirector()
         ) {
             return true;
@@ -67,9 +60,6 @@ class PaymentRequestService
         return (string) $paymentRequest->requisition?->user_id === (string) $user->id;
     }
 
-    /**
-     * Prépare les données pré-remplies depuis la réquisition (et ses imputations / caisse liée).
-     */
     public function buildInitialData(Requisition $requisition, User $actor): array
     {
         $requisition->loadMissing(['demandes.splits', 'demandes.justificatifs', 'signatures', 'project', 'user.site']);
@@ -147,11 +137,6 @@ class PaymentRequestService
         ];
     }
 
-    /**
-     * Détermine dynamiquement les 3 signataires physiques en bas du PR selon la nature :
-     * - Achat : Responsable des Achats (Procurement) + Finance Manager + BP Director
-     * - Service : Manager de Projet + Finance Manager + BP Director
-     */
     public function resolveSignatories(Requisition $requisition, ?User $actor = null): array
     {
         $requisition->loadMissing('signatures');
@@ -159,26 +144,27 @@ class PaymentRequestService
 
         if ($isService) {
             $pmSig = $requisition->signatures->where('role_signataire', 'project_manager')->where('action', 'approved')->last();
-            $pmUser = User::role('project_manager')->where('project_id', $requisition->project_id)->first();
-            $preparedName = $pmSig?->nom_signataire
-                ?? ($actor && $actor->hasRole('project_manager') ? $actor->name : ($pmUser?->name ?? 'Project Manager'));
+            $pmActive = User::activeValidatorsFor('project_manager', $requisition->project_id)->first();
+            $preparedName = ($actor && $actor->canActAsRole('project_manager', $requisition->project_id))
+                ? $actor->name
+                : ($pmSig?->nom_signataire ?? ($pmActive?->name ?? 'Project Manager'));
             $preparedPosition = 'Project Manager';
         } else {
-            $purchaserUser = ($actor && $actor->hasRole('purchaser'))
-                ? $actor
-                : User::role('purchaser')->where('status', 'active')->first();
-            $preparedName = $purchaserUser?->name ?? 'Procurement';
+            $purchaserActive = User::activeValidatorsFor('purchaser')->first();
+            $preparedName = ($actor && $actor->canActAsRole('purchaser'))
+                ? $actor->name
+                : ($purchaserActive?->name ?? 'Procurement');
             $preparedPosition = 'Procurement';
         }
 
         $financeSig = $requisition->signatures->where('role_signataire', 'finance')->where('action', 'approved')->last();
-        $financeUser = User::role('finance')->where('status', 'active')->first();
-        $reviewedName = $financeSig?->nom_signataire ?? ($financeUser?->name ?? 'Finance Manager');
+        $financeActive = User::activeValidatorsFor('finance')->first();
+        $reviewedName = $financeSig?->nom_signataire ?? ($financeActive?->name ?? 'Finance Manager');
         $reviewedPosition = 'Finance Manager';
 
         $directorSig = $requisition->signatures->where('role_signataire', 'director')->where('action', 'approved')->last();
-        $directorUser = User::role('director')->where('status', 'active')->first();
-        $approvedName = $directorSig?->nom_signataire ?? ($directorUser?->name ?? 'BP Director');
+        $directorActive = User::activeValidatorsFor('director')->first();
+        $approvedName = $directorSig?->nom_signataire ?? ($directorActive?->name ?? 'BP Director');
         $approvedPosition = 'BP Director';
 
         return [
@@ -191,9 +177,6 @@ class PaymentRequestService
         ];
     }
 
-    /**
-     * Enregistre le Payment Request en brouillon ou le valide définitivement ("pour toujours").
-     */
     public function save(
         Requisition $requisition,
         User $actor,
@@ -225,7 +208,6 @@ class PaymentRequestService
                 );
             }
 
-            // Résolution propre Fournisseur vs Staff
             $payeeType = $validated['payee_type'];
             $supplier = $payeeType === 'supplier' && ! empty($validated['supplier_id'])
                 ? Supplier::findOrFail($validated['supplier_id'])

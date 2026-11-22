@@ -1,9 +1,7 @@
-import { useState, useMemo } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { useMemo } from 'react';
+import { Head, Link } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import EmptyState from '@/Components/Director/EmptyState';
-import ConfirmDialog from '@/Components/Director/ConfirmDialog';
-import Toast, { type ToastType } from '@/Components/Director/Toast';
 import { PieChart, Activity } from 'lucide-react';
 
 interface UrgenceItem {
@@ -14,10 +12,7 @@ interface UrgenceItem {
     nature: string;
     montantTotal: number;
     devise: string;
-    status: string;
     dateSoumission: string;
-    observation: string | null;
-    needsWaiver: boolean;
     canApprove: boolean;
     statusLabel: string;
 }
@@ -29,70 +24,15 @@ interface Props {
 const fmt = (n: number, currency: string) => `${n.toLocaleString('fr-FR')} ${currency}`;
 
 export default function UrgentRequisitions({ urgences = [] }: Props) {
-    const [target, setTarget] = useState<UrgenceItem | null>(null);
-    const [rejectTarget, setRejectTarget] = useState<UrgenceItem | null>(null);
-    const [rejectionReason, setRejectionReason] = useState('');
-    const [submitting, setSubmitting] = useState(false);
-    const [toast, setToast] = useState<{ type: ToastType; message: string } | null>(null);
-
-    // Statistiques pour les graphiques
     const graphData = useMemo(() => {
         const totalUrgences = urgences.length || 1;
-        const countAttente = urgences.filter(u => u.needsWaiver).length;
-        const countAccorde = urgences.filter(u => !u.needsWaiver).length; // Ici ça représente ceux qui suivent le circuit normal
+        const countAttente = urgences.filter(u => u.canApprove).length;
+        const countEnCours = urgences.length - countAttente;
         const pctAttente = urgences.length > 0 ? Math.round((countAttente / totalUrgences) * 100) : 0;
         const maxVol = urgences.length > 0 ? Math.max(...urgences.map(u => u.montantTotal)) : 1;
 
-        return { countAttente, countAccorde, pctAttente, maxVol, isEmpty: urgences.length === 0 };
+        return { countAttente, countEnCours, pctAttente, maxVol, isEmpty: urgences.length === 0 };
     }, [urgences]);
-
-    const handleConfirm = () => {
-        if (!target) return;
-        const current = target;
-        setSubmitting(true);
-        router.patch(
-            route('requisitions.urgent-director', current.id),
-            {},
-            {
-                preserveScroll: true,
-                onSuccess: () => {
-                    setToast({
-                        type: 'success',
-                        message: `Réquisition urgente ${current.numero} approuvée et transmise directement à la Caisse.`,
-                    });
-                    setTarget(null);
-                },
-                onError: () => {
-                    setToast({ type: 'error', message: "Échec de l'opération. Veuillez réessayer." });
-                },
-                onFinish: () => setSubmitting(false),
-            }
-        );
-    };
-
-    const handleReject = (event: React.FormEvent) => {
-        event.preventDefault();
-        if (!rejectTarget || !rejectionReason.trim()) return;
-        const current = rejectTarget;
-        setSubmitting(true);
-        router.patch(
-            route('requisitions.urgent-director', current.id),
-            { decision: 'reject', motif_rejet: rejectionReason },
-            {
-                preserveScroll: true,
-                onSuccess: () => {
-                    setToast({
-                        type: 'error',
-                        message: `Réquisition urgente ${current.numero} renvoyée à son initiateur pour correction.`,
-                    });
-                    setRejectTarget(null);
-                    setRejectionReason('');
-                },
-                onError: () => setToast({ type: 'error', message: 'Échec du renvoi. Veuillez réessayer.' }),
-                onFinish: () => setSubmitting(false),
-            }
-        );
-    };
 
     return (
         <AppLayout>
@@ -116,7 +56,7 @@ export default function UrgentRequisitions({ urgences = [] }: Props) {
                             </span>
                         </div>
                         <p className="text-[12px] text-gray-500 mt-1">
-                            Vue globale des dossiers de terrain annotés comme urgents.
+                            Vue globale des dossiers urgents suivant le circuit normal d’approbation.
                         </p>
                     </div>
 
@@ -163,23 +103,23 @@ export default function UrgentRequisitions({ urgences = [] }: Props) {
                                     <span className="text-xs font-black font-mono text-[#0B192C] block">
                                         {graphData.isEmpty ? '-' : `${graphData.pctAttente}%`}
                                     </span>
-                                    <span className="text-[8px] font-bold uppercase text-gray-400 block -mt-0.5">Dérogation</span>
+                                    <span className="text-[8px] font-bold uppercase text-gray-400 block -mt-0.5">Direction</span>
                                 </div>
                             </div>
                             <div className="space-y-1.5 text-[11px] flex-1">
                                 <div className="flex items-center justify-between">
                                     <span className="flex items-center gap-1.5 text-gray-600">
                                         <span className={`w-2.5 h-2.5 rounded-full ${graphData.isEmpty ? 'bg-gray-300' : 'bg-red-600 animate-pulse'}`} />
-                                        Dérogation directe :
+                                        À l’étape Direction :
                                     </span>
                                     <strong className="font-mono text-red-700">{graphData.countAttente}</strong>
                                 </div>
                                 <div className="flex items-center justify-between pt-1 border-t border-gray-100">
                                     <span className="flex items-center gap-1.5 text-gray-600">
                                         <span className={`w-2.5 h-2.5 rounded-full ${graphData.isEmpty ? 'bg-gray-300' : 'bg-blue-500'}`} />
-                                        Circuit normal priorisé :
+                                        En cours dans le circuit :
                                     </span>
-                                    <strong className="font-mono text-blue-700">{graphData.countAccorde}</strong>
+                                    <strong className="font-mono text-blue-700">{graphData.countEnCours}</strong>
                                 </div>
                             </div>
                         </div>
@@ -205,7 +145,7 @@ export default function UrgentRequisitions({ urgences = [] }: Props) {
                             ) : (
                                 [...urgences].reverse().slice(0, 10).map((u) => {
                                     const heightPct = Math.max((u.montantTotal / graphData.maxVol) * 100, 2);
-                                    const color = u.needsWaiver ? 'bg-red-600' : 'bg-blue-500';
+                                    const color = u.canApprove ? 'bg-red-600' : 'bg-blue-500';
                                     return (
                                         <div key={u.id} className="relative group flex-1 flex flex-col items-center justify-end h-full">
                                             <div className="absolute bottom-[calc(100%+0.5rem)] mb-0 hidden group-hover:block z-10 w-max max-w-[160px] bg-gray-900 text-white text-[10px] p-2.5 rounded shadow-lg text-center animate-fade-in">
@@ -251,7 +191,7 @@ export default function UrgentRequisitions({ urgences = [] }: Props) {
                                         <th className="py-2.5 px-4">Demandeur</th>
                                         <th className="py-2.5 px-4 text-right">Montant</th>
                                         <th className="py-2.5 px-4 text-center">Étape Actuelle</th>
-                                        <th className="py-2.5 px-4 text-right">Action (Raccourci)</th>
+                                        <th className="py-2.5 px-4 text-right">Suivi</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-[#E2E8F0] text-gray-700">
@@ -265,35 +205,17 @@ export default function UrgentRequisitions({ urgences = [] }: Props) {
                                                 {fmt(u.montantTotal, u.devise)}
                                             </td>
                                             <td className="py-3 px-4 text-center whitespace-nowrap">
-                                                {u.needsWaiver ? (
-                                                    <span className="inline-flex items-center text-[10px] font-bold text-red-800 bg-red-100 border border-red-200 px-2 py-0.5 rounded uppercase tracking-wide animate-pulse">
-                                                        Dérogation requise
-                                                    </span>
-                                                ) : (
-                                                    <span className="inline-flex items-center text-[10px] font-bold text-blue-800 bg-blue-100 border border-blue-200 px-2 py-0.5 rounded uppercase tracking-wide">
-                                                        {u.statusLabel || 'En traitement'}
-                                                    </span>
-                                                )}
+                                                <span className="inline-flex items-center text-[10px] font-bold text-blue-800 bg-blue-100 border border-blue-200 px-2 py-0.5 rounded uppercase tracking-wide">
+                                                    {u.statusLabel || 'En traitement'}
+                                                </span>
                                             </td>
                                             <td className="py-3 px-4 text-right whitespace-nowrap">
-                                                {u.needsWaiver ? (
-                                                    <div className="inline-flex gap-2">
-                                                        <button type="button" onClick={() => setTarget(u)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-bold bg-[#DC2626] text-white rounded hover:bg-[#b91c1c] transition">
-                                                            Accorder (Exception)
-                                                            <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3}>
-                                                                <path d="M5 12h14M12 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
-                                                            </svg>
-                                                        </button>
-                                                        <button type="button" onClick={() => { setRejectTarget(u); setRejectionReason(''); }} className="px-3 py-1.5 text-[11.5px] font-bold border border-red-300 text-red-700 rounded hover:bg-red-50 transition">
-                                                            Refuser
-                                                        </button>
-                                                    </div>
-                                                ) : u.canApprove ? (
+                                                {u.canApprove ? (
                                                     <Link href={route('dashboard')} className="text-[11.5px] font-bold text-[#04326D] hover:underline">
-                                                        Prêt pour approbation finale &rarr;
+                                                        Ouvrir la file d’approbation &rarr;
                                                     </Link>
                                                 ) : (
-                                                    <span className="text-[11.5px] text-gray-400 italic">Dans la file d'attente normale</span>
+                                                    <span className="text-[11.5px] text-gray-400 italic">Circuit normal</span>
                                                 )}
                                             </td>
                                         </tr>
@@ -305,40 +227,6 @@ export default function UrgentRequisitions({ urgences = [] }: Props) {
                 </section>
             </div>
 
-            <ConfirmDialog
-                open={!!target}
-                title="Accorder la dérogation urgente ?"
-                description={target ? `ATTENTION: Ceci contourne les vérifications normales. La réquisition ${target.numero} (${fmt(target.montantTotal, target.devise)}) sera transmise directement à la Caisse.` : ''}
-                confirmLabel="Accorder la dérogation"
-                tone="danger"
-                loading={submitting}
-                onConfirm={handleConfirm}
-                onCancel={() => !submitting && setTarget(null)}
-            />
-
-            {rejectTarget && (
-                <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 animate-fade-in">
-                    <form onSubmit={handleReject} className="w-full max-w-lg space-y-4 rounded bg-white p-6 shadow-xl animate-slide-down">
-                        <h2 className="font-bold text-red-800">Refuser la réquisition urgente {rejectTarget.numero}</h2>
-                        <p className="text-sm text-gray-600">Le dossier sera renvoyé à son initiateur pour correction.</p>
-                        <textarea
-                            required autoFocus rows={4}
-                            value={rejectionReason}
-                            onChange={(event) => setRejectionReason(event.target.value)}
-                            placeholder="Motif strict du refus"
-                            className="w-full rounded border-red-300 p-2 text-sm focus:border-red-500 focus:ring-1 focus:ring-red-500 bg-red-50/30"
-                        />
-                        <div className="flex justify-end gap-2 pt-2">
-                            <button type="button" disabled={submitting} onClick={() => setRejectTarget(null)} className="rounded border px-4 py-2 text-sm hover:bg-gray-50">Annuler</button>
-                            <button type="submit" disabled={submitting || !rejectionReason.trim()} className="rounded bg-red-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-60 hover:bg-red-800 shadow-sm transition">
-                                {submitting ? 'Envoi…' : 'Renvoyer pour correction'}
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            )}
-
-            {toast && <Toast type={toast.type} message={toast.message} onClose={() => setToast(null)} />}
         </AppLayout>
     );
 }

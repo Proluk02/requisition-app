@@ -117,14 +117,13 @@ export default function RequisitionsIndex({
         const total = editReq.articles.reduce((acc, a) => acc + (Number(a.total) || 0), 0);
         const enLettres = numberToWordsFR(total, editReq.devise);
 
-        const resubmittedUrgent = editReq.statusCode === 'returned_to_urgent_initiator';
         const updated: RequisitionSuivi = {
             ...editReq,
             montantTotal: total,
             montantLettres: enLettres,
-            statusCode: resubmittedUrgent ? 'urgent_direction' : 'draft',
-            statusLabel: resubmittedUrgent ? 'En attente de la Directrice (urgence)' : 'En attente du Manager de Projet',
-            etapeActuelle: resubmittedUrgent ? 'approbation_direction' : 'brouillon',
+            statusCode: 'draft',
+            statusLabel: 'En attente du Manager de Projet',
+            etapeActuelle: 'brouillon',
         };
 
         router.post(
@@ -188,16 +187,17 @@ export default function RequisitionsIndex({
 
         switch (req.statusCode) {
             case 'returned_to_beneficiary':
-            case 'returned_to_urgent_initiator':
                 colorClasses = 'bg-red-100 text-red-800 border-red-200';
                 break;
             case 'returned_to_project_manager':
             case 'returned_to_finance':
             case 'returned_to_admin_manager':
+            case 'returned_to_urgent_initiator':
             case 'rejetee':
                 colorClasses = 'bg-amber-50 text-amber-800 border-amber-300';
                 break;
             case 'draft':
+            case 'urgent_direction':
                 colorClasses = 'bg-gray-100 text-gray-700 border-gray-200';
                 break;
             case 'visa_mp':
@@ -208,7 +208,6 @@ export default function RequisitionsIndex({
                 colorClasses = 'bg-purple-50 text-purple-700 border-purple-200';
                 break;
             case 'visa_admin':
-            case 'urgent_direction':
                 colorClasses = 'bg-blue-50 text-[#04326D] border-blue-200';
                 break;
             case 'ready_for_payment_request':
@@ -382,8 +381,7 @@ export default function RequisitionsIndex({
                                 ) : (
                                     filteredList.map((req) => {
                                         const canEdit = req.statusCode === 'draft'
-                                            || req.statusCode === 'returned_to_beneficiary'
-                                            || req.statusCode === 'returned_to_urgent_initiator';
+                                            || req.statusCode === 'returned_to_beneficiary';
 
                                         return (
                                             <tr key={req.id} className="hover:bg-[#F9F9FF] transition-colors">
@@ -515,7 +513,7 @@ export default function RequisitionsIndex({
                             </div>
                         </div>
 
-                        {(viewReq.statusCode === 'returned_to_beneficiary' || viewReq.statusCode === 'returned_to_urgent_initiator') && (
+                        {viewReq.statusCode === 'returned_to_beneficiary' && (
                             <div className="bg-red-50 border border-red-200 p-3.5 rounded flex gap-3 items-start shadow-sm">
                                 <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-red-600" />
                                 <div>

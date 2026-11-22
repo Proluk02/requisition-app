@@ -1,6 +1,7 @@
 export type WorkflowStep =
     | 'brouillon'
     | 'visa_mp'
+    | 'visa_pam'
     | 'controle_finance'
     | 'visa_admin'
     | 'approbation_direction'

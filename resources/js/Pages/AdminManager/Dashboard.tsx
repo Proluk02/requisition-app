@@ -419,7 +419,7 @@ export default function AdminManagerDashboard({
                     <div>
                         <nav className="text-[10px] font-bold uppercase tracking-widest text-[#B2BED6] mb-1.5 flex items-center gap-1.5">
                             <ShieldCheck className="w-3.5 h-3.5 text-[#F58F20]" />
-                            <span className="text-[#F58F20]">Étape 2 du Workflow</span>
+                            <span className="text-[#F58F20]">Étape 4 du Workflow</span>
                             <span className="mx-1">/</span>
                             <span className="text-[#04326D]">PAM (Programme Administration Manager)</span>
                         </nav>
@@ -427,7 +427,7 @@ export default function AdminManagerDashboard({
                             Supervision &amp; Contrôle Administratif (PAM)
                         </h1>
                         <p className="text-[12px] text-gray-500 mt-1">
-                            Manager Admin : <strong className="text-[#0B192C]">{user.name}</strong> • Examen administratif avant le contrôle financier.
+                            Manager Admin : <strong className="text-[#0B192C]">{user.name}</strong> • Examen administratif après le contrôle financier.
                         </p>
                     </div>
                 </header>
@@ -848,7 +848,7 @@ export default function AdminManagerDashboard({
                             <div>
                                 <span className="text-[10px] uppercase font-bold text-[#F58F20] tracking-wider flex items-center gap-1.5">
                                     <ShieldCheck className="w-3.5 h-3.5" />
-                                    VISA 2 : EXAMEN &amp; CONTRÔLE ADMINISTRATIF (PAM)
+                                    VISA 4 : EXAMEN &amp; CONTRÔLE ADMINISTRATIF (PAM)
                                 </span>
                                 <h2 className="text-base font-bold text-[#0B192C] mt-1">
                                     Réquisition N° {selected.numero} ({selected.nature})

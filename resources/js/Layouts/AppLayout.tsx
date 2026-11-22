@@ -87,16 +87,86 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
     const [showHelpModal, setShowHelpModal] = useState(false);
     const [selectedNotif, setSelectedNotif] = useState<NotificationItem | null>(null);
 
-    const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+    const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
+        (sharedNotifications ?? []).filter((n) => !n.lu)
+    );
+    const [liveToast, setLiveToast] = useState<NotificationItem | null>(null);
     const [notifSearch, setNotifSearch] = useState('');
     const [notifTab, setNotifTab] = useState<'all' | 'urgent'>('all');
 
     const notifRef = useRef<HTMLDivElement>(null);
     const profileRef = useRef<HTMLDivElement>(null);
+    const seenIdsRef = useRef<Set<string>>(new Set((sharedNotifications ?? []).map((n) => n.id)));
+    const isInitializedRef = useRef(false);
 
     useEffect(() => {
-        setNotifications((sharedNotifications ?? []).filter((n) => !n.lu));
+        const unread = (sharedNotifications ?? []).filter((n) => !n.lu);
+        setNotifications(unread);
+        unread.forEach((n) => seenIdsRef.current.add(n.id));
+        isInitializedRef.current = true;
     }, [sharedNotifications]);
+
+    // Polling dynamique silencieux toutes les 12 secondes (sans recharger la page)
+    useEffect(() => {
+        let active = true;
+
+        const fetchUnread = async () => {
+            if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+                return;
+            }
+            try {
+                const res = await fetch(route('notifications.unread'), {
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                });
+                if (!res.ok || !active) return;
+
+                const data = await res.json();
+                const incoming: NotificationItem[] = Array.isArray(data.notifications) ? data.notifications : [];
+
+                if (isInitializedRef.current) {
+                    const brandNew = incoming.find((item) => !seenIdsRef.current.has(item.id));
+                    if (brandNew) {
+                        setLiveToast(brandNew);
+                    }
+                }
+
+                incoming.forEach((item) => seenIdsRef.current.add(item.id));
+                isInitializedRef.current = true;
+                setNotifications(incoming);
+            } catch {
+                // Ignore les erreurs réseau passagères
+            }
+        };
+
+        const intervalId = window.setInterval(() => {
+            void fetchUnread();
+        }, 12000);
+
+        const handleFocusOrVisibility = () => {
+            if (document.visibilityState === 'visible') {
+                void fetchUnread();
+            }
+        };
+
+        document.addEventListener('visibilitychange', handleFocusOrVisibility);
+        window.addEventListener('focus', handleFocusOrVisibility);
+
+        return () => {
+            active = false;
+            window.clearInterval(intervalId);
+            document.removeEventListener('visibilitychange', handleFocusOrVisibility);
+            window.removeEventListener('focus', handleFocusOrVisibility);
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!liveToast) return;
+        const timer = window.setTimeout(() => setLiveToast(null), 6000);
+        return () => window.clearTimeout(timer);
+    }, [liveToast]);
 
     const silentSync = (url: string) => {
         if (typeof window !== 'undefined' && (window as any).axios) {
@@ -109,7 +179,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Accept': 'application/json',
+                Accept: 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
                 ...(token ? { 'X-CSRF-TOKEN': token } : {}),
             },
@@ -129,13 +199,14 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
 
     const handleViewNotification = (notif: NotificationItem) => {
         setSelectedNotif(notif);
+        setLiveToast(null);
         handleMarkSingleAsRead(notif.id);
     };
 
     const getIsUrgent = (n: NotificationItem) => Boolean(n.urgent || (n as any).is_urgent || (n as any).isUrgent);
 
     const filteredNotifications = useMemo(() => {
-        let result = notifications.filter((n) => {
+        const result = notifications.filter((n) => {
             const isUrg = getIsUrgent(n);
             if (notifTab === 'urgent' && !isUrg) return false;
             if (notifSearch.trim()) {
@@ -147,11 +218,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
             return true;
         });
 
-        result.sort((a, b) => {
-            const aUrg = getIsUrgent(a) ? 1 : 0;
-            const bUrg = getIsUrgent(b) ? 1 : 0;
-            return bUrg - aUrg;
-        });
+        result.sort((a, b) => (getIsUrgent(b) ? 1 : 0) - (getIsUrgent(a) ? 1 : 0));
 
         return result;
     }, [notifications, notifTab, notifSearch]);
@@ -190,26 +257,26 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
     const roleLabel = user.role?.replace('_', ' ');
 
     return (
-        <div className="flex min-h-screen bg-[#F9F9FF] font-sans antialiased text-[#101c2e]">
+        <div className="flex min-h-screen bg-surface font-sans antialiased text-slate-900">
             {/* SIDEBAR OFFICIELLE */}
             <aside
-                className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#0B192C] flex flex-col justify-between text-white border-r border-[#1B2B44] lg:translate-x-0 transition-transform duration-200 ${
+                className={`fixed inset-y-0 left-0 z-50 w-64 bg-sidebar flex flex-col justify-between text-white border-r border-slate-800 lg:translate-x-0 transition-transform duration-200 ${
                     mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
                 }`}
             >
                 <div className="flex flex-col flex-1 overflow-y-auto">
-                    <div className="h-16 flex items-center justify-between px-6 border-b border-white/10 shrink-0">
+                    <div className="h-16 flex items-center justify-between px-5 border-b border-white/10 shrink-0">
                         <Link href={route('dashboard')} className="flex items-center gap-3">
                             <img
                                 src="/assets/images/logo.png"
                                 alt="Logo Bon Pasteur"
-                                className="w-9 h-9 rounded-full object-contain bg-white p-0.5 shadow shrink-0"
+                                className="w-8 h-8 rounded-full object-contain bg-white p-0.5 shrink-0"
                             />
                             <div className="flex flex-col">
-                                <span className="font-bold text-sm leading-tight tracking-wide">
+                                <span className="font-semibold text-sm leading-tight tracking-tight">
                                     Bon Pasteur
                                 </span>
-                                <span className="text-[10px] text-[#B2BED6] uppercase tracking-wider">
+                                <span className="text-[10px] text-slate-400 uppercase tracking-wider">
                                     Kolwezi ASBL
                                 </span>
                             </div>
@@ -217,7 +284,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                         <button
                             type="button"
                             onClick={() => setMobileMenuOpen(false)}
-                            className="lg:hidden text-gray-400 hover:text-white"
+                            className="lg:hidden text-slate-400 hover:text-white"
                             aria-label="Fermer le menu"
                         >
                             <X className="w-5 h-5" />
@@ -225,25 +292,25 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                     </div>
 
                     {projetAffecte && (
-                        <div className="px-4 pt-5 pb-3 shrink-0">
-                            <div className="bg-[#04326D] p-3 rounded border border-white/10 shadow-sm">
-                                <span className="text-[9px] uppercase tracking-wider text-[#B2BED6] font-bold block">
+                        <div className="px-4 pt-4 pb-2 shrink-0">
+                            <div className="bg-primary/80 p-3 rounded border border-white/10">
+                                <span className="text-[9.5px] uppercase tracking-wider text-slate-300 font-medium block">
                                     {__('Projet')}
                                 </span>
                                 <span
-                                    className="text-xs font-bold text-white block mt-0.5 truncate"
+                                    className="text-xs font-semibold text-white block mt-0.5 truncate"
                                     title={projetAffecte}
                                 >
                                     {projetAffecte}
                                 </span>
                                 <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
                                     {roleLabel && (
-                                        <span className="inline-block px-2 py-0.5 bg-[#F58F20] text-white rounded text-[9px] font-mono font-bold uppercase tracking-wider">
+                                        <span className="inline-block px-2 py-0.5 bg-amber-600 text-white rounded text-[9.5px] font-medium uppercase tracking-wider">
                                             {roleLabel}
                                         </span>
                                     )}
                                     {isDirectorInterim && (
-                                        <span className="inline-block px-1.5 py-0.5 bg-emerald-600 text-white rounded text-[8.5px] font-bold uppercase tracking-wider">
+                                        <span className="inline-block px-1.5 py-0.5 bg-emerald-600 text-white rounded text-[9px] font-medium uppercase">
                                             Intérim DG
                                         </span>
                                     )}
@@ -253,12 +320,12 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                     )}
 
                     {(isStaff || isMP || isAdmin) && (
-                        <div className="px-4 pb-2 shrink-0">
+                        <div className="px-4 py-2 shrink-0">
                             <Link
                                 href={route('requisitions.create')}
-                                className="w-full bg-[#F58F20] hover:bg-[#d97c18] text-white py-2 px-3 rounded font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition"
+                                className="w-full bg-amber-600 hover:bg-amber-700 text-white py-2 px-3 rounded font-medium text-xs flex items-center justify-center gap-2 transition-colors"
                             >
-                                <Plus className="w-4 h-4" strokeWidth={2.5} />
+                                <Plus className="w-4 h-4" />
                                 <span>{__('Nouvelle Réquisition')}</span>
                             </Link>
                         </div>
@@ -269,13 +336,13 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                             <div className="space-y-1">
                                 <Link
                                     href={route('dashboard')}
-                                    className={`flex items-center gap-3 px-3 py-2.5 rounded transition ${
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
                                         isRouteActive('dashboard')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
-                                    {isPurchaser ? <ShoppingCart className="w-4 h-4 text-[#F58F20]" /> : <LayoutDashboard className="w-4 h-4" />}
+                                    {isPurchaser ? <ShoppingCart className="w-4 h-4 text-amber-400" /> : <LayoutDashboard className="w-4 h-4" />}
                                     <span>{isPurchaser ? 'Achats & Payment Requests' : __('Dashboard')}</span>
                                 </Link>
                             </div>
@@ -285,13 +352,13 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                             <div className="space-y-1">
                                 <Link
                                     href={route('payment-requests.index')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
                                         isRouteActive('payment-requests.*')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
-                                    <FileCheck2 className="w-4 h-4 text-[#F58F20]" />
+                                    <FileCheck2 className="w-4 h-4 text-amber-400" />
                                     <span>Suivi Payment Requests</span>
                                 </Link>
                             </div>
@@ -300,11 +367,11 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                         {canAccessDirector && (
                             <div className="space-y-1">
                                 <div className="flex items-center justify-between px-3 mb-1">
-                                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block">
+                                    <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
                                         Direction Générale
                                     </span>
                                     {isDirectorInterim && (
-                                        <span className="text-[8px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 px-1 rounded border border-emerald-500/30">
+                                        <span className="text-[9px] font-semibold uppercase bg-emerald-500/20 text-emerald-300 px-1.5 rounded border border-emerald-500/30">
                                             P.O.
                                         </span>
                                     )}
@@ -312,10 +379,10 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
 
                                 <Link
                                     href={route('director.dashboard')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
                                         isRouteActive('director.dashboard')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
                                     <FileCheck2 className="w-4 h-4 text-emerald-400" />
@@ -324,10 +391,10 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
 
                                 <Link
                                     href={route('director.projects')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
                                         isRouteActive('director.projects')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
                                     <FolderKanban className="w-4 h-4 text-blue-300" />
@@ -336,10 +403,10 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
 
                                 <Link
                                     href={route('director.urgences')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
                                         isRouteActive('director.urgences')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
                                     <AlertOctagon className="w-4 h-4 text-red-400" />
@@ -352,10 +419,10 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                             <div className="space-y-1">
                                 <Link
                                     href={route('requisitions.index')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
                                         isRouteActive('requisitions.*')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
                                     <FileText className="w-4 h-4" />
@@ -368,10 +435,10 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                             <div className="space-y-1">
                                 <Link
                                     href={route('dashboard')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
                                         isRouteActive('dashboard')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
                                     <CheckSquare className="w-4 h-4" />
@@ -380,10 +447,10 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
 
                                 <Link
                                     href={route('pm.reporting.index')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
                                         isRouteActive('pm.reporting.*')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
                                     <BarChart3 className="w-4 h-4 text-emerald-400" />
@@ -392,10 +459,10 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
 
                                 <Link
                                     href={route('requisitions.index')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
                                         isRouteActive('requisitions.*')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
                                     <FileText className="w-4 h-4" />
@@ -406,28 +473,28 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
 
                         {isFinance && (
                             <div className="space-y-1">
-                                <span className="px-3 text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">
+                                <span className="px-3 text-[10px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">
                                     Direction Financière
                                 </span>
 
                                 <Link
                                     href={route('finance.dashboard')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
                                         isRouteActive('finance.dashboard')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
-                                    <ShieldCheck className="w-4 h-4 text-primary" />
+                                    <ShieldCheck className="w-4 h-4 text-blue-300" />
                                     <span>Contrôle &amp; Visas Réquisitions</span>
                                 </Link>
 
                                 <Link
                                     href={route('finance.budgets.index')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
                                         isRouteActive('finance.budgets.index')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
                                     <PieChart className="w-4 h-4 text-emerald-400" />
@@ -436,10 +503,10 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
 
                                 <Link
                                     href={route('finance.budgets.import-form')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
                                         isRouteActive('finance.budgets.import-form')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
                                     <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
@@ -448,10 +515,10 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
 
                                 <Link
                                     href={route('finance.exchange-rates.index')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
                                         isRouteActive('finance.exchange-rates.*')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
                                     <Coins className="w-4 h-4 text-emerald-400" />
@@ -460,22 +527,22 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
 
                                 <Link
                                     href={route('finance.suppliers.index')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
                                         isRouteActive('finance.suppliers.*')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
-                                    <Building2 className="w-4 h-4 text-[#F58F20]" />
+                                    <Building2 className="w-4 h-4 text-amber-400" />
                                     <span>Fournisseurs &amp; Contrats</span>
                                 </Link>
 
                                 <Link
                                     href={route('finance.bank-accounts.index')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
                                         isRouteActive('finance.bank-accounts.*')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
                                     <Wallet className="w-4 h-4 text-blue-300" />
@@ -484,10 +551,10 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
 
                                 <Link
                                     href={route('finance.cash-registers.index')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
                                         isRouteActive('finance.cash-registers.*')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
                                     <FolderKanban className="w-4 h-4 text-amber-300" />
@@ -496,13 +563,13 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
 
                                 <Link
                                     href={route('finance.staff-members.index')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
                                         isRouteActive('finance.staff-members.*')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
-                                    <UserCheck className="w-4 h-4 text-purple-300" />
+                                    <UserCheck className="w-4 h-4 text-slate-300" />
                                     <span>Staff &amp; Matricules</span>
                                 </Link>
                             </div>
@@ -510,16 +577,16 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
 
                         {isAdmin && (
                             <div className="space-y-1">
-                                <span className="px-3 text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">
+                                <span className="px-3 text-[10px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">
                                     Administration
                                 </span>
 
                                 <Link
                                     href={route('admin.users.index')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
                                         isRouteActive('admin.users.*')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
                                     <Users className="w-4 h-4" />
@@ -528,10 +595,10 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
 
                                 <Link
                                     href={route('admin.projects.index')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
                                         isRouteActive('admin.projects.*')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
                                     <FolderKanban className="w-4 h-4 text-blue-300" />
@@ -540,10 +607,10 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
 
                                 <Link
                                     href={route('admin.sites.index')}
-                                    className={`flex items-center gap-3 px-3 py-2 rounded transition ${
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
                                         isRouteActive('admin.sites.*')
-                                            ? 'bg-white/10 text-white font-bold'
-                                            : 'text-[#B2BED6] hover:bg-white/5 hover:text-white'
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
                                     }`}
                                 >
                                     <MapPin className="w-4 h-4 text-emerald-300" />
@@ -559,16 +626,16 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                 <img
                                     src={user.avatar}
                                     alt={user.name}
-                                    className="w-8 h-8 rounded-full object-cover border border-[#04326D] shrink-0"
+                                    className="w-8 h-8 rounded-full object-cover border border-primary shrink-0"
                                 />
                             ) : (
-                                <div className="w-8 h-8 rounded-full bg-[#04326D] text-white flex items-center justify-center font-bold text-xs shrink-0">
+                                <div className="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center font-semibold text-xs shrink-0">
                                     {getInitials(user.name)}
                                 </div>
                             )}
                             <div className="truncate">
-                                <p className="text-xs font-bold text-white truncate">{user.name}</p>
-                                <p className="text-[10px] text-[#B2BED6] capitalize truncate">
+                                <p className="text-xs font-semibold text-white truncate">{user.name}</p>
+                                <p className="text-[10.5px] text-slate-400 capitalize truncate">
                                     {roleLabel} {isDirectorInterim && '(Intérim DG)'}
                                 </p>
                             </div>
@@ -578,7 +645,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                             href={route('logout')}
                             method="post"
                             as="button"
-                            className="flex items-center gap-2 text-xs font-semibold text-[#B2BED6] hover:text-red-400 w-full transition"
+                            className="flex items-center gap-2 text-xs font-medium text-slate-300 hover:text-red-400 w-full transition-colors"
                         >
                             <LogOut className="w-4 h-4" />
                             <span>{__('Déconnexion')}</span>
@@ -590,40 +657,40 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
             {mobileMenuOpen && (
                 <div
                     onClick={() => setMobileMenuOpen(false)}
-                    className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+                    className="fixed inset-0 z-40 bg-slate-900/50 lg:hidden"
                 />
             )}
 
             <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
-                <header className="h-16 bg-white border-b border-[#E2E8F0] flex items-center justify-between px-4 sm:px-8 sticky top-0 z-30 shadow-sm">
+                <header className="h-14 bg-white border-b border-slate-200 flex items-center justify-between px-4 sm:px-8 sticky top-0 z-30">
                     <div className="flex items-center gap-3">
                         <button
                             type="button"
                             onClick={() => setMobileMenuOpen(true)}
-                            className="lg:hidden p-1.5 text-gray-600 hover:text-gray-900 rounded"
+                            className="lg:hidden p-1.5 text-slate-600 hover:text-slate-900 rounded"
                             aria-label="Ouvrir le menu"
                         >
-                            <Menu className="w-6 h-6" />
+                            <Menu className="w-5 h-5" />
                         </button>
 
                         {projetAffecte && (
-                            <div className="hidden md:flex items-center gap-2 text-xs text-gray-600">
-                                <span className="w-2 h-2 rounded-full bg-[#10B981]" />
+                            <div className="hidden md:flex items-center gap-2 text-xs text-slate-600">
+                                <span className="w-2 h-2 rounded-full bg-emerald-600" />
                                 <span>{__('Projet')} :</span>
-                                <strong className="text-[#0B192C]">{projetAffecte}</strong>
+                                <strong className="text-slate-900 font-semibold">{projetAffecte}</strong>
                             </div>
                         )}
                     </div>
 
                     <div className="flex items-center gap-3">
-                        <div className="flex border border-[#B2BED6] rounded overflow-hidden text-[10px] font-bold">
+                        <div className="flex border border-slate-300 rounded overflow-hidden text-[10.5px] font-semibold">
                             <button
                                 type="button"
                                 onClick={() => switchLocale('fr')}
-                                className={`px-2 py-1 transition ${
+                                className={`px-2 py-1 transition-colors ${
                                     locale === 'fr'
-                                        ? 'bg-[#04326D] text-white'
-                                        : 'bg-white text-gray-600 hover:bg-gray-100'
+                                        ? 'bg-primary text-white'
+                                        : 'bg-white text-slate-600 hover:bg-slate-100'
                                 }`}
                             >
                                 FR
@@ -631,10 +698,10 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                             <button
                                 type="button"
                                 onClick={() => switchLocale('en')}
-                                className={`px-2 py-1 transition ${
+                                className={`px-2 py-1 transition-colors ${
                                     locale === 'en'
-                                        ? 'bg-[#04326D] text-white'
-                                        : 'bg-white text-gray-600 hover:bg-gray-100'
+                                        ? 'bg-primary text-white'
+                                        : 'bg-white text-slate-600 hover:bg-slate-100'
                                 }`}
                             >
                                 EN
@@ -644,7 +711,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                         <button
                             type="button"
                             onClick={() => setShowHelpModal(true)}
-                            className="p-1.5 text-gray-500 hover:text-[#04326D] hover:bg-gray-100 rounded-full transition"
+                            className="p-1.5 text-slate-500 hover:text-primary hover:bg-slate-100 rounded-full transition-colors"
                             title={__('Procédures financières')}
                         >
                             <HelpCircle className="w-5 h-5" />
@@ -654,26 +721,24 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                             <button
                                 type="button"
                                 onClick={() => setShowNotifications(!showNotifications)}
-                                className="relative p-1.5 text-gray-500 hover:text-[#04326D] hover:bg-gray-100 rounded-full transition"
+                                className="relative p-1.5 text-slate-500 hover:text-primary hover:bg-slate-100 rounded-full transition-colors"
                                 aria-label="Notifications"
                             >
                                 <Bell className="w-5 h-5" />
                                 {unreadCount > 0 && (
-                                    <span className="absolute top-0 right-0 w-4 h-4 bg-[#F58F20] text-white text-[9px] font-bold rounded-full flex items-center justify-center animate-scale-in">
+                                    <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 bg-amber-600 text-white text-[9.5px] font-semibold rounded-full flex items-center justify-center tabular-nums">
                                         {unreadCount}
                                     </span>
                                 )}
                             </button>
 
                             {showNotifications && (
-                                <div className="absolute right-0 mt-2 w-88 sm:w-96 bg-white border border-[#B2BED6] rounded shadow-2xl z-50 text-xs overflow-hidden animate-slide-down">
-                                    <div className="p-3 bg-[#0B192C] text-white flex items-center justify-between">
+                                <div className="absolute right-0 mt-2 w-88 sm:w-96 bg-white border border-slate-200 rounded-md shadow-dropdown z-50 text-xs overflow-hidden">
+                                    <div className="p-3 bg-sidebar text-white flex items-center justify-between">
                                         <div className="flex items-center gap-2">
-                                            <span className="font-bold">
-                                                {__('Notifications')}
-                                            </span>
+                                            <span className="font-semibold">{__('Notifications')}</span>
                                             {unreadCount > 0 && (
-                                                <span className="px-1.5 py-0.2 rounded-full bg-[#F58F20] text-white font-mono text-[10px] font-bold">
+                                                <span className="px-1.5 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-semibold tabular-nums">
                                                     {unreadCount}
                                                 </span>
                                             )}
@@ -683,7 +748,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                             <button
                                                 type="button"
                                                 onClick={handleMarkAllAsRead}
-                                                className="inline-flex items-center gap-1 text-[10px] text-[#F58F20] hover:underline font-bold"
+                                                className="inline-flex items-center gap-1 text-[10.5px] text-amber-400 hover:underline font-medium"
                                             >
                                                 <CheckCheck className="w-3.5 h-3.5" />
                                                 <span>Tout marquer comme lu</span>
@@ -691,21 +756,21 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                         )}
                                     </div>
 
-                                    <div className="p-2.5 bg-gray-50 border-b border-gray-200 space-y-2">
+                                    <div className="p-2.5 bg-slate-50 border-b border-slate-200 space-y-2">
                                         <div className="relative">
-                                            <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                                             <input
                                                 type="text"
                                                 placeholder="Filtrer les alertes..."
                                                 value={notifSearch}
                                                 onChange={(e) => setNotifSearch(e.target.value)}
-                                                className="w-full pl-8 pr-7 py-1 bg-white border border-[#B2BED6] rounded text-[11px] text-[#0B192C] focus:outline-none focus:border-[#04326D]"
+                                                className="erp-input pl-8 pr-7 py-1 text-[11px]"
                                             />
                                             {notifSearch && (
                                                 <button
                                                     type="button"
                                                     onClick={() => setNotifSearch('')}
-                                                    className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                                                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                                                 >
                                                     <X className="w-3 h-3" />
                                                 </button>
@@ -716,10 +781,10 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                             <button
                                                 type="button"
                                                 onClick={() => setNotifTab('all')}
-                                                className={`px-2.5 py-0.5 rounded text-[10px] font-bold transition ${
+                                                className={`px-2.5 py-0.5 rounded text-[10.5px] font-medium transition-colors ${
                                                     notifTab === 'all'
-                                                        ? 'bg-[#04326D] text-white'
-                                                        : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
+                                                        ? 'bg-primary text-white'
+                                                        : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
                                                 }`}
                                             >
                                                 Toutes ({notifications.length})
@@ -727,7 +792,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                             <button
                                                 type="button"
                                                 onClick={() => setNotifTab('urgent')}
-                                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[10px] font-bold transition ${
+                                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[10.5px] font-medium transition-colors ${
                                                     notifTab === 'urgent'
                                                         ? 'bg-red-600 text-white'
                                                         : 'bg-red-50 text-red-700 hover:bg-red-100'
@@ -739,10 +804,10 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                         </div>
                                     </div>
 
-                                    <div className="divide-y divide-gray-100 max-h-72 overflow-y-auto">
+                                    <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
                                         {filteredNotifications.length === 0 ? (
-                                            <div className="p-6 text-center text-gray-400">
-                                                <Bell className="w-7 h-7 mx-auto text-gray-300 mb-1" />
+                                            <div className="p-6 text-center text-slate-400">
+                                                <Bell className="w-6 h-6 mx-auto text-slate-300 mb-1" />
                                                 <p className="text-[11px]">
                                                     {notifications.length === 0
                                                         ? 'Aucune notification en attente.'
@@ -754,27 +819,27 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                                 <div
                                                     key={n.id}
                                                     onClick={() => handleViewNotification(n)}
-                                                    className="p-3 hover:bg-blue-50/50 bg-white transition cursor-pointer flex items-start justify-between gap-2.5 group"
+                                                    className="p-3 hover:bg-slate-50 bg-white transition-colors cursor-pointer flex items-start justify-between gap-2.5"
                                                 >
                                                     <div className="space-y-0.5 flex-1 min-w-0">
                                                         <div className="flex items-center justify-between gap-1">
                                                             <div className="flex items-center gap-1.5 truncate">
                                                                 {getIsUrgent(n) && (
-                                                                    <span className="w-2 h-2 rounded-full bg-red-600 shrink-0 animate-pulse" />
+                                                                    <span className="w-2 h-2 rounded-full bg-red-600 shrink-0" />
                                                                 )}
                                                                 <span
-                                                                    className={`font-bold truncate text-[11px] ${
-                                                                        getIsUrgent(n) ? 'text-red-700' : 'text-[#04326D]'
+                                                                    className={`font-semibold truncate text-[11px] ${
+                                                                        getIsUrgent(n) ? 'text-red-700' : 'text-primary'
                                                                     }`}
                                                                 >
                                                                     {n.titre}
                                                                 </span>
                                                             </div>
-                                                            <span className="text-[9.5px] text-gray-400 font-mono shrink-0">
+                                                            <span className="text-[10px] text-slate-400 tabular-nums shrink-0">
                                                                 {n.date}
                                                             </span>
                                                         </div>
-                                                        <p className="text-gray-600 text-[11px] leading-snug line-clamp-2">
+                                                        <p className="text-slate-600 text-[11px] leading-snug line-clamp-2">
                                                             {n.message}
                                                         </p>
                                                     </div>
@@ -782,7 +847,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                                     <button
                                                         type="button"
                                                         onClick={(e) => handleMarkSingleAsRead(n.id, e)}
-                                                        className="p-1 rounded text-gray-300 hover:text-emerald-700 hover:bg-emerald-50 transition shrink-0"
+                                                        className="p-1 rounded text-slate-300 hover:text-emerald-700 hover:bg-emerald-50 transition-colors shrink-0"
                                                         title="Marquer comme lu"
                                                     >
                                                         <Check className="w-3.5 h-3.5" />
@@ -799,37 +864,37 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                             <button
                                 type="button"
                                 onClick={() => setShowProfileMenu(!showProfileMenu)}
-                                className="flex items-center gap-2.5 border-l border-gray-200 pl-3 text-left hover:opacity-90"
+                                className="flex items-center gap-2.5 border-l border-slate-200 pl-3 text-left hover:opacity-90"
                             >
                                 {user.avatar ? (
                                     <img
                                         src={user.avatar}
                                         alt={user.name}
-                                        className="w-8 h-8 rounded-full object-cover border border-[#04326D]"
+                                        className="w-8 h-8 rounded-full object-cover border border-slate-300"
                                     />
                                 ) : (
-                                    <div className="w-8 h-8 rounded-full bg-[#04326D] text-white flex items-center justify-center font-bold text-xs">
+                                    <div className="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center font-semibold text-xs">
                                         {getInitials(user.name)}
                                     </div>
                                 )}
                                 <div className="hidden md:block">
-                                    <p className="text-xs font-bold text-[#101c2e] leading-tight">{user.name}</p>
-                                    <p className="text-[10px] text-gray-500 capitalize">
+                                    <p className="text-xs font-semibold text-slate-900 leading-tight">{user.name}</p>
+                                    <p className="text-[10.5px] text-slate-500 capitalize">
                                         {roleLabel} {isDirectorInterim && '(Intérim)'}
                                     </p>
                                 </div>
-                                <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
+                                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
                             </button>
 
                             {showProfileMenu && (
-                                <div className="absolute right-0 mt-2 w-52 bg-white border border-[#B2BED6] rounded shadow-xl z-50 text-xs py-1 animate-slide-down">
-                                    <div className="px-4 py-2 border-b border-gray-100 bg-gray-50">
-                                        <p className="font-bold text-gray-800">{user.name}</p>
-                                        <p className="text-[10px] text-gray-500 truncate">{user.email}</p>
+                                <div className="absolute right-0 mt-2 w-52 bg-white border border-slate-200 rounded-md shadow-dropdown z-50 text-xs py-1">
+                                    <div className="px-4 py-2 border-b border-slate-100 bg-slate-50">
+                                        <p className="font-semibold text-slate-900">{user.name}</p>
+                                        <p className="text-[10.5px] text-slate-500 truncate">{user.email}</p>
                                     </div>
                                     <Link
                                         href={route('profile.edit')}
-                                        className="block px-4 py-2 text-gray-700 hover:bg-gray-100"
+                                        className="block px-4 py-2 text-slate-700 hover:bg-slate-50"
                                     >
                                         {__('Mon Profil')}
                                     </Link>
@@ -847,19 +912,43 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                     </div>
                 </header>
 
-                <main className="p-4 sm:p-8 space-y-6 flex-1 max-w-[1440px]">
+                <main className="p-4 sm:p-7 space-y-5 flex-1 max-w-[1440px]">
                     {header && <div className="mb-2">{header}</div>}
                     {children}
                 </main>
             </div>
 
+            {/* Toast discret de notification temps réel */}
+            {liveToast && (
+                <div
+                    onClick={() => handleViewNotification(liveToast)}
+                    className="fixed bottom-5 right-5 z-[90] max-w-sm w-full bg-white border border-slate-300 border-l-4 border-l-primary rounded-md shadow-dropdown p-3.5 cursor-pointer flex items-start gap-3"
+                >
+                    <Bell className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                    <div className="flex-1 min-w-0 text-xs">
+                        <p className="font-semibold text-slate-900 truncate">{liveToast.titre}</p>
+                        <p className="text-[11px] text-slate-600 line-clamp-2 mt-0.5">{liveToast.message}</p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            setLiveToast(null);
+                        }}
+                        className="text-slate-400 hover:text-slate-600"
+                    >
+                        <X className="w-3.5 h-3.5" />
+                    </button>
+                </div>
+            )}
+
             {selectedNotif && (
-                <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4 animate-fade-in">
-                    <div className="bg-white rounded border border-[#B2BED6] shadow-2xl max-w-sm w-full p-5 space-y-3 animate-scale-in">
-                        <div className="flex items-center justify-between border-b pb-2">
+                <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/50 p-4">
+                    <div className="bg-white rounded-md border border-slate-200 shadow-modal max-w-sm w-full p-5 space-y-3">
+                        <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                             <h3
-                                className={`text-xs font-bold uppercase ${
-                                    getIsUrgent(selectedNotif) ? 'text-red-700' : 'text-[#04326D]'
+                                className={`text-xs font-semibold uppercase ${
+                                    getIsUrgent(selectedNotif) ? 'text-red-700' : 'text-primary'
                                 }`}
                             >
                                 {selectedNotif.titre}
@@ -867,23 +956,19 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                             <button
                                 type="button"
                                 onClick={() => setSelectedNotif(null)}
-                                className="text-gray-400 hover:text-gray-600 text-lg font-bold leading-none"
+                                className="text-slate-400 hover:text-slate-600"
                                 aria-label="Fermer"
                             >
                                 <X className="w-4 h-4" />
                             </button>
                         </div>
-                        <p className="text-xs text-gray-700 leading-relaxed">
-                            {selectedNotif.message}
-                        </p>
-                        <p className="text-[10px] text-gray-400">
-                            Reçue le : {selectedNotif.date}
-                        </p>
-                        <div className="flex justify-end pt-2 border-t">
+                        <p className="text-xs text-slate-700 leading-relaxed">{selectedNotif.message}</p>
+                        <p className="text-[10.5px] text-slate-400 tabular-nums">Reçue le : {selectedNotif.date}</p>
+                        <div className="flex justify-end pt-2 border-t border-slate-200">
                             <button
                                 type="button"
                                 onClick={() => setSelectedNotif(null)}
-                                className="px-3.5 py-1.5 bg-[#04326D] text-white text-xs font-bold rounded hover:bg-[#06428f] transition"
+                                className="erp-btn-primary"
                             >
                                 Fermer
                             </button>
@@ -893,58 +978,54 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
             )}
 
             {showHelpModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-fade-in">
-                    <div className="bg-white rounded border border-[#B2BED6] shadow-2xl max-w-lg w-full p-6 space-y-4 animate-scale-in">
-                        <div className="flex items-center justify-between border-b pb-3">
-                            <h3 className="text-sm font-bold text-[#0B192C] uppercase flex items-center gap-2">
-                                <HelpCircle className="w-5 h-5 text-[#04326D]" />
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+                    <div className="bg-white rounded-md border border-slate-200 shadow-modal max-w-lg w-full p-6 space-y-4">
+                        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                            <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                                <HelpCircle className="w-4 h-4 text-primary" />
                                 <span>{__('Règles Financières & Procédures')}</span>
                             </h3>
                             <button
                                 type="button"
                                 onClick={() => setShowHelpModal(false)}
-                                className="text-gray-400 hover:text-gray-600 text-xl font-bold"
+                                className="text-slate-400 hover:text-slate-600"
                                 aria-label="Fermer"
                             >
-                                <X className="w-5 h-5" />
+                                <X className="w-4 h-4" />
                             </button>
                         </div>
 
-                        <div className="space-y-3 text-xs text-gray-700">
-                            <div className="p-3 bg-blue-50 border border-blue-200 rounded">
-                                <strong className="text-[#04326D] block mb-1">
+                        <div className="space-y-3 text-xs text-slate-700">
+                            <div className="p-3 bg-slate-50 border border-slate-200 rounded">
+                                <strong className="text-primary block mb-1">
                                     1. Fenêtre de Soumission (du 20 au 25)
                                 </strong>
-                                <p className="text-[11px] text-gray-600">
+                                <p className="text-[11px] text-slate-600">
                                     Les demandes sont soumises entre le 20 et le 25 de chaque mois. En dehors de cette période, le Manager de Projet doit solliciter l&apos;ouverture d&apos;une session spéciale.
                                 </p>
                             </div>
 
-                            <div className="p-3 bg-gray-50 border border-gray-200 rounded">
-                                <strong className="text-gray-900 block mb-1">
-                                    2. Règle des 3 Devis (&gt; 150 USD)
+                            <div className="p-3 bg-slate-50 border border-slate-200 rounded">
+                                <strong className="text-slate-900 block mb-1">
+                                    2. Ordre de validation &amp; Délégation
                                 </strong>
-                                <p className="text-[11px] text-gray-600">
-                                    Toute réquisition excédant 150 USD doit obligatoirement inclure 3 devis comparatifs.
+                                <p className="text-[11px] text-slate-600">
+                                    Initiateur &rarr; Manager de Projet &rarr; Manager Finances &rarr; PAM &rarr; Direction Générale. Chaque Titulaire peut déléguer son pouvoir à son Adjoint en cas d&apos;absence.
                                 </p>
                             </div>
 
-                            <div className="p-3 bg-orange-50 border border-orange-200 rounded">
-                                <strong className="text-[#F58F20] block mb-1">
-                                    3. Validation &amp; Payment Request Physique
+                            <div className="p-3 bg-slate-50 border border-slate-200 rounded">
+                                <strong className="text-slate-900 block mb-1">
+                                    3. Payment Request Physique
                                 </strong>
-                                <p className="text-[11px] text-gray-600">
-                                    Après approbation finale de la Directrice, la réquisition génère un Payment Request (Manager de Projet pour les Services, Responsable des Achats pour les Achats) pour signature physique.
+                                <p className="text-[11px] text-slate-600">
+                                    Après approbation finale de la Directrice, le Payment Request est généré par le Manager de Projet (Services) ou le Responsable des Achats (Achats) pour signature physique.
                                 </p>
                             </div>
                         </div>
 
-                        <div className="flex justify-end pt-2 border-t">
-                            <button
-                                type="button"
-                                onClick={() => setShowHelpModal(false)}
-                                className="px-4 py-1.5 bg-[#04326D] text-white rounded text-xs font-bold"
-                            >
+                        <div className="flex justify-end pt-2 border-t border-slate-200">
+                            <button type="button" onClick={() => setShowHelpModal(false)} className="erp-btn-primary">
                                 {__('Compris')}
                             </button>
                         </div>

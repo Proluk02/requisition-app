@@ -408,7 +408,7 @@ export default function FinanceDashboard({
     const filteredRequisitions = useMemo(() => {
         return requisitions.filter((item) => {
             if (statusFilter === 'pending' && !item.canDecide) return false;
-            if (statusFilter === 'controle_finance' && item.statusCode !== 'controle_finance' && item.statusCode !== 'visa_admin') return false;
+            if (statusFilter === 'controle_finance' && !['controle_finance', 'visa_pam', 'visa_admin'].includes(item.statusCode)) return false;
             if (statusFilter === 'ready_for_payment_request' && !['ready_for_payment_request', 'pr_draft', 'decaissement_caisse'].includes(item.statusCode)) return false;
             if (statusFilter === 'completed' && !['completed', 'decaisse', 'cloture'].includes(item.statusCode)) return false;
             if (statusFilter === 'returned' && item.statusCode !== 'returned_to_project_manager') return false;
@@ -663,7 +663,7 @@ export default function FinanceDashboard({
                             Contrôle Budgétaire, Sources de Paiement &amp; Visas
                         </h1>
                         <p className="text-[12px] text-gray-500 mt-1">
-                            Financier : <strong className="text-[#0B192C]">{user.name}</strong> • Examen des dossiers après le visa du PAM.
+                            Financier : <strong className="text-[#0B192C]">{user.name}</strong> • Examen des dossiers après le visa du PM.
                         </p>
                     </div>
 
@@ -704,7 +704,7 @@ export default function FinanceDashboard({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="bg-white p-4 rounded border border-[#B2BED6] shadow-sm flex flex-col justify-between border-l-4 border-l-[#F58F20]">
                         <span className="text-[10.5px] font-bold uppercase tracking-wider text-gray-500">
-                            En attente de Visa Finance (après PAM)
+                            En attente de Visa Finance (après PM)
                         </span>
                         <p className="text-2xl font-black text-[#F58F20] mt-2">
                             {pendingCount} <span className="text-xs font-normal text-gray-500">dossier(s)</span>
@@ -972,7 +972,7 @@ export default function FinanceDashboard({
                             >
                                 <option value="all">Tous les statuts</option>
                                 <option value="pending">En attente Visa Finance</option>
-                                <option value="controle_finance">Validées Finance (Attente DG)</option>
+                                <option value="controle_finance">Validées Finance (Attente PAM)</option>
                                 <option value="ready_for_payment_request">Approuvées DG (Attente PR)</option>
                                 <option value="completed">Payment Request Validé</option>
                                 <option value="returned">Renvoyées au PM</option>
@@ -1218,7 +1218,7 @@ export default function FinanceDashboard({
                         <header className="flex items-start justify-between border-b pb-3 shrink-0">
                             <div>
                                 <span className="text-[10px] uppercase font-bold text-[#F58F20] bg-amber-50 border border-amber-200 px-2 py-0.5 rounded tracking-wider">
-                                    Étape 3 : Contrôle Budgétaire &amp; Visa Financier (Après PAM)
+                                    Étape 3 : Contrôle Budgétaire &amp; Visa Financier (Après PM)
                                 </span>
                                 <h2 className="text-base font-bold text-[#0B192C] mt-1.5">
                                     Réquisition N° {selected.numero} ({selected.nature})
@@ -1701,7 +1701,7 @@ export default function FinanceDashboard({
                             </div>
 
                             <p className="text-[10px] text-gray-400 leading-tight text-center">
-                                En signant, vous validez définitivement ces imputations et transmettez le dossier à la Direction Générale.
+                                En signant, vous validez définitivement ces imputations et transmettez le dossier au PAM.
                             </p>
 
                             <div className="flex justify-end gap-2 pt-2 border-t">

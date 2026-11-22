@@ -94,8 +94,7 @@ export default function StaffDashboard({
             requisitions.filter(
                 (r) =>
                     r.etapeWorkflow.statut === 'brouillon' ||
-                    r.statusCode === 'returned_to_beneficiary' ||
-                    r.statusCode === 'returned_to_urgent_initiator'
+                    r.statusCode === 'returned_to_beneficiary'
             ).length,
         [requisitions]
     );
@@ -298,7 +297,7 @@ export default function StaffDashboard({
                                 </tr>
                             ) : (
                                 filteredReqs.map((req) => {
-                                    const isRejected = req.statusCode === 'returned_to_beneficiary' || req.statusCode === 'returned_to_urgent_initiator';
+                                    const isRejected = req.statusCode === 'returned_to_beneficiary';
                                     const isInternalRevision = req.statusCode === 'returned_to_project_manager' || req.statusCode === 'returned_to_finance';
 
                                     return (

@@ -20,7 +20,7 @@ class UserController extends Controller
         $this->authorize('viewAny', User::class);
 
         $users = User::query()
-            ->with(['project:id,name', 'authorizedProjects:id,name', 'site:id,name', 'roles:id,name'])
+            ->with(['project:id,name', 'authorizedProjects:id,name', 'site:id,name', 'roles:id,name', 'delegatedTo:id,name'])
             ->when($request->search, function ($query, $search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('name', 'like', "%{$search}%")
@@ -72,6 +72,7 @@ class UserController extends Controller
             'password' => ['required', 'string', 'min:8'],
             'pin' => ['required', 'string', 'digits_between:4,6'],
             'role' => ['required', 'string', Rule::exists('roles', 'name')->where(fn ($q) => $q->where('name', '!=', 'cashier'))],
+            'position_rank' => ['nullable', 'in:titulaire,adjoint'],
             'status' => ['required', 'in:active,inactive'],
             'project_id' => ['nullable', 'required_if:role,project_manager,dso', 'exists:projects,id'],
             'site_id' => ['nullable', 'required_if:role,coordinator', 'exists:sites,id'],
@@ -90,8 +91,11 @@ class UserController extends Controller
         }
 
         $isInterim = $data['role'] === 'admin_manager' && $request->boolean('is_director_interim');
+        $positionRank = User::roleSupportsDelegation($data['role'])
+            ? ($data['position_rank'] ?? 'titulaire')
+            : 'titulaire';
 
-        DB::transaction(function () use ($data, $isInterim) {
+        DB::transaction(function () use ($data, $isInterim, $positionRank) {
             $user = User::create([
                 'name' => $data['name'],
                 'first_name' => $data['first_name'],
@@ -101,6 +105,7 @@ class UserController extends Controller
                 'signature_pin' => Hash::make($data['pin']),
                 'pin_set_at' => now(),
                 'role' => $data['role'],
+                'position_rank' => $positionRank,
                 'project_id' => $data['project_id'] ?? null,
                 'site_id' => $data['site_id'] ?? null,
                 'is_director_interim' => $isInterim,
@@ -135,6 +140,7 @@ class UserController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $user->role,
+                'position_rank' => $user->position_rank ?? 'titulaire',
                 'status' => $user->status,
                 'project_id' => $user->project_id,
                 'site_id' => $user->site_id,
@@ -156,6 +162,7 @@ class UserController extends Controller
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email,'.$user->id],
             'password' => ['nullable', 'string', 'min:8'],
             'role' => ['required', 'string', Rule::exists('roles', 'name')->where(fn ($q) => $q->where('name', '!=', 'cashier'))],
+            'position_rank' => ['nullable', 'in:titulaire,adjoint'],
             'status' => ['required', 'in:active,inactive'],
             'project_id' => ['nullable', 'required_if:role,project_manager,dso', 'exists:projects,id'],
             'site_id' => ['nullable', 'required_if:role,coordinator', 'exists:sites,id'],
@@ -174,17 +181,28 @@ class UserController extends Controller
         }
 
         $isInterim = $data['role'] === 'admin_manager' && $request->boolean('is_director_interim');
+        $positionRank = User::roleSupportsDelegation($data['role'])
+            ? ($data['position_rank'] ?? 'titulaire')
+            : 'titulaire';
 
-        DB::transaction(function () use ($data, $user, $isInterim) {
+        DB::transaction(function () use ($data, $user, $isInterim, $positionRank) {
             $updateData = [
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'role' => $data['role'],
+                'position_rank' => $positionRank,
                 'project_id' => $data['project_id'] ?? null,
                 'site_id' => $data['site_id'] ?? null,
                 'is_director_interim' => $isInterim,
                 'status' => $data['status'],
             ];
+
+            // Si changement de rôle ou passage à Adjoint, on réinitialise une éventuelle délégation sortante
+            if ($user->role !== $data['role'] || $positionRank !== 'titulaire') {
+                $updateData['delegated_to_user_id'] = null;
+                $updateData['delegated_at'] = null;
+                $updateData['delegation_note'] = null;
+            }
 
             if (! empty($data['password'])) {
                 $updateData['password'] = Hash::make($data['password']);

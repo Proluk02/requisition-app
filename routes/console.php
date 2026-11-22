@@ -9,5 +9,6 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('requisitions:archive-expired')->dailyAt('00:05');
+Schedule::command('requisitions:send-daily-digest')->dailyAt('07:00');
 Schedule::command('requisitions:check-delays')->dailyAt('08:00');
 Schedule::command('payment-requests:check-delays')->hourly();

@@ -35,6 +35,7 @@ interface Site {
 type UserWithAuthorizedProjects = Omit<User, 'role'> & {
     role: User['role'] | 'dso' | 'coordinator';
     authorized_projects?: Project[];
+    delegated_to?: { id: string; name: string } | null;
 };
 
 interface PaginatedUsers {
@@ -67,6 +68,8 @@ interface Props extends CustomPageProps {
     projects: Project[];
     sites: Site[];
 }
+
+const APPROVER_ROLES = ['project_manager', 'finance', 'admin_manager', 'director', 'purchaser'];
 
 export default function Index({ users, filters, roles, projects, sites }: Props) {
     const { auth, flash } = usePage<CustomPageProps>().props;
@@ -146,62 +149,51 @@ export default function Index({ users, filters, roles, projects, sites }: Props)
         <AppLayout>
             <Head title="Gestion des Utilisateurs" />
 
-            <div className="flex flex-col gap-6 relative">
+            <div className="flex flex-col gap-5 relative">
                 {flash?.error && (
-                    <div className="p-4 bg-error-soft text-error-dark rounded-lg border border-error/20 flex items-center gap-3 text-sm font-medium shadow-sm animate-in fade-in slide-in-from-top-4">
-                        <AlertTriangle className="w-5 h-5 text-error flex-shrink-0" />
+                    <div className="p-3.5 bg-red-50 text-red-800 rounded-md border border-red-200 flex items-center gap-2.5 text-xs font-medium">
+                        <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
                         <p>{flash.error}</p>
                     </div>
                 )}
 
                 {flash?.success && (
-                    <div className="p-4 bg-success-soft text-success-dark rounded-lg border border-success/20 flex items-center gap-3 text-sm font-medium shadow-sm animate-in fade-in slide-in-from-top-4">
-                        <CheckCircle className="w-5 h-5 text-success flex-shrink-0" />
+                    <div className="p-3.5 bg-emerald-50 text-emerald-800 rounded-md border border-emerald-200 flex items-center gap-2.5 text-xs font-medium">
+                        <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
                         <p>{flash.success}</p>
                     </div>
                 )}
 
-                {/* En-tête */}
-                <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center border-b border-outline-soft pb-5">
+                <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center border-b border-slate-200 pb-4">
                     <div>
-                        <h1 className="text-xl font-bold text-on-surface">Gestion des Utilisateurs</h1>
-                        <p className="text-xs text-gray-500 mt-1">
+                        <h1>Gestion des Utilisateurs</h1>
+                        <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
                             {users.total} compte{users.total > 1 ? 's' : ''} enregistré
                             {users.total > 1 ? 's' : ''} au sein de l&apos;organisation
                         </p>
                     </div>
-                    <Link
-                        href={route('admin.users.create')}
-                        className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-light hover:shadow-md transition-all active:scale-[0.98]"
-                    >
+                    <Link href={route('admin.users.create')} className="erp-btn-primary">
                         <UserPlus className="w-4 h-4" />
                         <span>Nouvel Utilisateur</span>
                     </Link>
                 </div>
 
-                {/* Grille */}
-                <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-                    {/* Tableau + filtres */}
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
                     <div className="xl:col-span-8 space-y-4">
-                        <div className="rounded-lg border border-outline-soft bg-white shadow-card overflow-hidden">
-                            {/* Filtres */}
-                            <div className="flex flex-wrap items-center gap-2.5 border-b border-outline-soft p-4 bg-white">
+                        <div className="erp-card overflow-hidden">
+                            <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3.5 bg-slate-50/70">
                                 <div className="relative min-w-[180px] flex-1">
-                                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
+                                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
                                     <input
                                         type="text"
                                         placeholder="Rechercher nom, email…"
-                                        className="w-full rounded-md border-outline-variant pl-8 pr-3 py-2 text-xs focus:border-primary focus:ring-1 focus:ring-primary/20 focus:outline-none transition"
+                                        className="erp-input pl-8"
                                         value={search}
                                         onChange={(e) => setSearch(e.target.value)}
                                     />
                                 </div>
 
-                                <select
-                                    className="rounded-md border-outline-variant py-2 pl-2.5 pr-7 text-xs text-gray-700 bg-white focus:border-primary focus:ring-1 focus:ring-primary/20 focus:outline-none transition"
-                                    value={role}
-                                    onChange={(e) => setRole(e.target.value)}
-                                >
+                                <select className="erp-input w-auto" value={role} onChange={(e) => setRole(e.target.value)}>
                                     <option value="">Tous les rôles</option>
                                     {roles.map((r) => (
                                         <option key={r.id} value={r.name}>
@@ -210,46 +202,30 @@ export default function Index({ users, filters, roles, projects, sites }: Props)
                                     ))}
                                 </select>
 
-                                <select
-                                    className="rounded-md border-outline-variant py-2 pl-2.5 pr-7 text-xs text-gray-700 bg-white focus:border-primary focus:ring-1 focus:ring-primary/20 focus:outline-none transition"
-                                    value={status}
-                                    onChange={(e) => setStatus(e.target.value)}
-                                >
+                                <select className="erp-input w-auto" value={status} onChange={(e) => setStatus(e.target.value)}>
                                     <option value="">Tous les statuts</option>
                                     <option value="active">Actif</option>
                                     <option value="inactive">Bloqué / Inactif</option>
                                 </select>
 
-                                <select
-                                    className="rounded-md border-outline-variant py-2 pl-2.5 pr-7 text-xs text-gray-700 bg-white focus:border-primary focus:ring-1 focus:ring-primary/20 focus:outline-none transition"
-                                    value={projectId}
-                                    onChange={(e) => setProjectId(e.target.value)}
-                                >
+                                <select className="erp-input w-auto" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
                                     <option value="">Tous les projets</option>
                                     {projects.map((p) => (
-                                        <option key={p.id} value={p.id}>
-                                            {p.name}
-                                        </option>
+                                        <option key={p.id} value={p.id}>{p.name}</option>
                                     ))}
                                 </select>
 
-                                <select
-                                    className="rounded-md border-outline-variant py-2 pl-2.5 pr-7 text-xs text-gray-700 bg-white focus:border-primary focus:ring-1 focus:ring-primary/20 focus:outline-none transition"
-                                    value={siteId}
-                                    onChange={(e) => setSiteId(e.target.value)}
-                                >
+                                <select className="erp-input w-auto" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
                                     <option value="">Tous les sites</option>
                                     {sites.map((s) => (
-                                        <option key={s.id} value={s.id}>
-                                            {s.name}
-                                        </option>
+                                        <option key={s.id} value={s.id}>{s.name}</option>
                                     ))}
                                 </select>
 
                                 {hasActiveFilters && (
                                     <button
                                         onClick={resetFilters}
-                                        className="inline-flex items-center gap-1 text-xs font-semibold text-error hover:bg-error-soft px-2.5 py-1.5 rounded-md transition"
+                                        className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded transition-colors"
                                     >
                                         <X className="w-3.5 h-3.5" />
                                         Effacer
@@ -257,78 +233,84 @@ export default function Index({ users, filters, roles, projects, sites }: Props)
                                 )}
                             </div>
 
-                            {/* Tableau */}
                             <div className="overflow-x-auto">
                                 <table className="w-full text-left text-xs border-collapse">
                                     <thead>
-                                        <tr className="bg-sidebar text-white uppercase text-[10px] font-bold tracking-wider">
-                                            <th className="px-4 py-3.5">Utilisateur</th>
-                                            <th className="px-4 py-3.5">Rôle</th>
-                                            <th className="px-4 py-3.5">Affectation</th>
-                                            <th className="px-4 py-3.5">Statut</th>
-                                            <th className="px-4 py-3.5 text-right">Actions</th>
+                                        <tr>
+                                            <th className="erp-table-th">Utilisateur</th>
+                                            <th className="erp-table-th">Rôle &amp; Rang</th>
+                                            <th className="erp-table-th">Affectation</th>
+                                            <th className="erp-table-th">Statut</th>
+                                            <th className="erp-table-th text-right">Actions</th>
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-outline-soft text-gray-700">
+                                    <tbody className="divide-y divide-slate-200 text-slate-700">
                                         {users.data.length === 0 ? (
                                             <tr>
                                                 <td colSpan={5} className="px-4 py-12 text-center">
-                                                    <UsersIcon className="w-10 h-10 mx-auto text-gray-300 mb-2" strokeWidth={1.5} />
-                                                    <p className="text-gray-500 text-sm font-medium">
-                                                        Aucun utilisateur trouvé
-                                                    </p>
-                                                    <p className="text-gray-400 text-[11px] mt-1">
-                                                        Modifiez vos critères de recherche.
-                                                    </p>
+                                                    <UsersIcon className="w-9 h-9 mx-auto text-slate-300 mb-2" strokeWidth={1.5} />
+                                                    <p className="text-slate-500 text-sm font-medium">Aucun utilisateur trouvé</p>
                                                 </td>
                                             </tr>
                                         ) : (
                                             users.data.map((u) => (
-                                                <tr key={u.id} className="hover:bg-primary-soft/40 transition-colors">
-                                                    <td className="px-4 py-3.5 whitespace-nowrap">
+                                                <tr key={u.id} className="hover:bg-slate-50/70 transition-colors">
+                                                    <td className="px-4 py-3 whitespace-nowrap">
                                                         <div className="flex items-center gap-3">
                                                             {u.avatar ? (
                                                                 <img
                                                                     src={u.avatar}
                                                                     alt={u.name}
-                                                                    className="h-9 w-9 rounded-full object-cover border border-primary/20"
+                                                                    className="h-8 w-8 rounded-full object-cover border border-slate-200"
                                                                 />
                                                             ) : (
-                                                                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-xs font-bold uppercase text-white">
+                                                                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-[11px] font-semibold uppercase text-white">
                                                                     {u.name.substring(0, 2)}
                                                                 </div>
                                                             )}
                                                             <div className="min-w-0">
-                                                                <div className="font-semibold text-on-surface truncate">
-                                                                    {u.name}
-                                                                </div>
-                                                                <div className="text-[10px] text-gray-500 truncate">
-                                                                    {u.email}
-                                                                </div>
+                                                                <div className="font-semibold text-slate-900 truncate">{u.name}</div>
+                                                                <div className="text-[11px] text-slate-500 truncate">{u.email}</div>
                                                             </div>
                                                         </div>
                                                     </td>
-                                                    <td className="px-4 py-3.5 whitespace-nowrap">
-                                                        <span className="rounded-md bg-primary-soft border border-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary uppercase">
-                                                            {formatRole(u.role)}
-                                                        </span>
+                                                    <td className="px-4 py-3 whitespace-nowrap">
+                                                        <div className="flex flex-col items-start gap-1">
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className="rounded bg-primary-soft border border-primary/15 px-2 py-0.5 text-[10.5px] font-medium text-primary">
+                                                                    {formatRole(u.role)}
+                                                                </span>
+                                                                {APPROVER_ROLES.includes(u.role) && (
+                                                                    <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium border ${
+                                                                        u.position_rank === 'adjoint'
+                                                                            ? 'bg-slate-100 text-slate-700 border-slate-200'
+                                                                            : 'bg-blue-50 text-blue-800 border-blue-200'
+                                                                    }`}>
+                                                                        {u.position_rank === 'adjoint' ? 'Adjoint' : 'Titulaire'}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            {u.delegated_to && (
+                                                                <span className="text-[10px] text-amber-700 font-medium">
+                                                                    Délégué &rarr; {u.delegated_to.name}
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                     </td>
-                                                    <td className="px-4 py-3.5 text-xs text-gray-600">
+                                                    <td className="px-4 py-3 text-xs text-slate-600">
                                                         {u.role === 'coordinator' ? (
                                                             u.site ? (
-                                                                <span className="inline-flex items-center gap-1 rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                                                                    <MapPin className="w-3 h-3 text-[#F58F20]" />
+                                                                <span className="inline-flex items-center gap-1 rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10.5px] font-medium text-amber-800">
+                                                                    <MapPin className="w-3 h-3" />
                                                                     Site {u.site.name}
                                                                 </span>
                                                             ) : (
-                                                                <span className="text-[10px] text-error font-semibold italic">
-                                                                    Sans site
-                                                                </span>
+                                                                <span className="text-[10.5px] text-red-600 font-medium">Sans site</span>
                                                             )
                                                         ) : u.role === 'dso' ? (
                                                             <div className="flex flex-wrap gap-1">
                                                                 {u.project?.name && (
-                                                                    <span className="rounded bg-purple-100 border border-purple-200 px-2 py-0.5 text-[10px] font-bold text-purple-900">
+                                                                    <span className="rounded bg-slate-100 border border-slate-200 px-2 py-0.5 text-[10.5px] font-medium text-slate-800">
                                                                         {u.project.name} (Principal)
                                                                     </span>
                                                                 )}
@@ -337,45 +319,37 @@ export default function Index({ users, filters, roles, projects, sites }: Props)
                                                                     .map((p) => (
                                                                         <span
                                                                             key={p.id}
-                                                                            className="rounded bg-purple-50 border border-purple-200 px-1.5 py-0.5 text-[10px] font-medium text-purple-800"
+                                                                            className="rounded bg-slate-50 border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-700"
                                                                         >
                                                                             {p.name}
                                                                         </span>
                                                                     ))}
                                                             </div>
                                                         ) : u.project?.name ? (
-                                                            <span className="font-medium text-on-surface">
-                                                                {u.project.name}
-                                                            </span>
+                                                            <span className="font-medium text-slate-900">{u.project.name}</span>
                                                         ) : u.site ? (
                                                             <span>Site {u.site.name}</span>
                                                         ) : (
                                                             '—'
                                                         )}
                                                     </td>
-                                                    <td className="px-4 py-3.5 whitespace-nowrap">
+                                                    <td className="px-4 py-3 whitespace-nowrap">
                                                         <span
-                                                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+                                                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10.5px] font-medium ${
                                                                 u.status === 'active'
-                                                                    ? 'bg-success-soft text-success-dark'
-                                                                    : 'bg-error-soft text-error-dark'
+                                                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                                                    : 'bg-red-50 text-red-700 border border-red-200'
                                                             }`}
                                                         >
-                                                            <span
-                                                                className={`h-1.5 w-1.5 rounded-full ${
-                                                                    u.status === 'active'
-                                                                        ? 'bg-success'
-                                                                        : 'bg-error'
-                                                                }`}
-                                                            />
+                                                            <span className={`h-1.5 w-1.5 rounded-full ${u.status === 'active' ? 'bg-emerald-600' : 'bg-red-600'}`} />
                                                             {u.status === 'active' ? 'Actif' : 'Bloqué'}
                                                         </span>
                                                     </td>
-                                                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                                                    <td className="px-4 py-3 text-right whitespace-nowrap">
                                                         <div className="flex items-center justify-end gap-1">
                                                             <Link
                                                                 href={route('admin.users.edit', u.id)}
-                                                                className="p-1.5 text-primary hover:bg-primary-soft rounded-md transition"
+                                                                className="p-1.5 text-slate-600 hover:text-primary hover:bg-slate-100 rounded transition-colors"
                                                                 title="Éditer"
                                                             >
                                                                 <Pencil className="w-3.5 h-3.5" />
@@ -385,19 +359,15 @@ export default function Index({ users, filters, roles, projects, sites }: Props)
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => handleToggleStatus(u)}
-                                                                        className="p-1.5 text-tertiary hover:bg-tertiary-soft rounded-md transition"
-                                                                        title={
-                                                                            u.status === 'active'
-                                                                                ? 'Désactiver'
-                                                                                : 'Activer'
-                                                                        }
+                                                                        className="p-1.5 text-slate-600 hover:text-amber-700 hover:bg-amber-50 rounded transition-colors"
+                                                                        title={u.status === 'active' ? 'Désactiver' : 'Activer'}
                                                                     >
                                                                         <Power className="w-3.5 h-3.5" />
                                                                     </button>
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => setUserToDelete(u)}
-                                                                        className="p-1.5 text-error hover:bg-error-soft rounded-md transition"
+                                                                        className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
                                                                         title="Supprimer"
                                                                     >
                                                                         <Trash2 className="w-3.5 h-3.5" />
@@ -413,13 +383,12 @@ export default function Index({ users, filters, roles, projects, sites }: Props)
                                 </table>
                             </div>
 
-                            {/* Pagination */}
                             {users.data.length > 0 && (
-                                <div className="flex items-center justify-between border-t border-outline-soft p-3 text-xs text-gray-500 bg-surface-muted/40">
-                                    <span>
-                                        Affichage de <strong className="text-on-surface">{users.from}</strong> à{' '}
-                                        <strong className="text-on-surface">{users.to}</strong> sur{' '}
-                                        <strong className="text-on-surface">{users.total}</strong>
+                                <div className="flex items-center justify-between border-t border-slate-200 p-3 text-xs text-slate-500 bg-slate-50/50">
+                                    <span className="tabular-nums">
+                                        Affichage de <strong className="text-slate-800">{users.from}</strong> à{' '}
+                                        <strong className="text-slate-800">{users.to}</strong> sur{' '}
+                                        <strong className="text-slate-800">{users.total}</strong>
                                     </span>
                                     <div className="flex gap-1">
                                         {users.links.map((link, i) => {
@@ -430,12 +399,12 @@ export default function Index({ users, filters, roles, projects, sites }: Props)
                                                     key={i}
                                                     href={link.url || '#'}
                                                     preserveScroll
-                                                    className={`inline-flex items-center justify-center rounded-md px-2.5 py-1.5 min-w-[32px] transition ${
+                                                    className={`inline-flex items-center justify-center rounded px-2.5 py-1 min-w-[30px] transition ${
                                                         link.active
-                                                            ? 'bg-primary text-white font-bold'
+                                                            ? 'bg-primary text-white font-semibold'
                                                             : link.url
-                                                              ? 'hover:bg-gray-100 text-gray-700'
-                                                              : 'cursor-not-allowed text-gray-300'
+                                                              ? 'hover:bg-slate-200 text-slate-700'
+                                                              : 'cursor-not-allowed text-slate-300'
                                                     }`}
                                                 >
                                                     {isPrev ? (
@@ -443,9 +412,7 @@ export default function Index({ users, filters, roles, projects, sites }: Props)
                                                     ) : isNext ? (
                                                         <ChevronRight className="w-3.5 h-3.5" />
                                                     ) : (
-                                                        <span
-                                                            dangerouslySetInnerHTML={{ __html: link.label }}
-                                                        />
+                                                        <span dangerouslySetInnerHTML={{ __html: link.label }} />
                                                     )}
                                                 </Link>
                                             );
@@ -456,58 +423,54 @@ export default function Index({ users, filters, roles, projects, sites }: Props)
                         </div>
                     </div>
 
-                    {/* Colonne droite */}
                     <div className="xl:col-span-4 space-y-4">
-                        <div className="bg-white border border-outline-soft rounded-lg p-5 shadow-card space-y-3">
-                            <h2 className="text-xs font-bold text-on-surface uppercase tracking-wider flex items-center gap-2 border-b border-outline-soft pb-2.5">
+                        <div className="erp-card p-5 space-y-3">
+                            <h2 className="text-xs font-semibold text-slate-900 uppercase tracking-wider flex items-center gap-2 border-b border-slate-200 pb-2.5">
                                 <Lock className="w-4 h-4 text-primary" />
                                 <span>Contrôle d&apos;Accès</span>
                             </h2>
-                            <p className="text-xs text-gray-600 leading-relaxed">
-                                Les comptes sont exclusivement créés par l&apos;Administrateur. La
-                                connexion s&apos;effectue via <strong>identifiant professionnel</strong> ou
-                                par mot de passe temporaire.
+                            <p className="text-xs text-slate-600 leading-relaxed">
+                                Chaque poste d&apos;approbateur peut disposer d&apos;un <strong>Titulaire</strong> et d&apos;un ou plusieurs <strong>Adjoints</strong> pour les délégations d&apos;intérim.
                             </p>
-                            <div className="p-3 bg-surface-muted rounded-md border border-outline-soft text-xs space-y-1">
-                                <p className="font-semibold text-on-surface flex items-center gap-1.5">
-                                    <ShieldCheck className="w-3.5 h-3.5 text-success" />
+                            <div className="p-3 bg-slate-50 rounded border border-slate-200 text-xs space-y-1">
+                                <p className="font-semibold text-slate-800 flex items-center gap-1.5">
+                                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                                     Règle de sécurité active
                                 </p>
-                                <p className="text-[11px] text-gray-500 leading-relaxed">
-                                    Pas d&apos;auto-enregistrement public. Seuls les emails inscrits dans
-                                    ce tableau sont autorisés.
+                                <p className="text-[11px] text-slate-500 leading-relaxed">
+                                    Pas d&apos;auto-enregistrement public. Seuls les emails inscrits ici sont autorisés.
                                 </p>
                             </div>
                         </div>
 
-                        <div className="bg-white border border-outline-soft rounded-lg p-5 shadow-card space-y-3">
-                            <h2 className="text-xs font-bold text-on-surface uppercase tracking-wider border-b border-outline-soft pb-2.5">
-                                Répartition des Rôles
+                        <div className="erp-card p-5 space-y-3">
+                            <h2 className="text-xs font-semibold text-slate-900 uppercase tracking-wider border-b border-slate-200 pb-2.5">
+                                Ordre du Circuit
                             </h2>
-                            <div className="space-y-2.5 text-xs">
+                            <div className="space-y-2 text-xs">
                                 <div className="flex justify-between items-center">
-                                    <span className="text-gray-600">Staff & Coordinateurs</span>
-                                    <strong className="text-on-surface text-[11px]">Initiateurs</strong>
+                                    <span className="text-slate-600">1. Staff / Cordo / DSO</span>
+                                    <span className="font-medium text-slate-900 text-[11px]">Initiateur</span>
                                 </div>
                                 <div className="flex justify-between items-center">
-                                    <span className="text-gray-600">DSO (Assistant Social)</span>
-                                    <strong className="text-purple-700 text-[11px]">Multi-projets sociaux</strong>
+                                    <span className="text-slate-600">2. Manager de Projet</span>
+                                    <span className="font-medium text-primary text-[11px]">Visa MP &amp; PR Service</span>
                                 </div>
                                 <div className="flex justify-between items-center">
-                                    <span className="text-gray-600">Manager de Projet</span>
-                                    <strong className="text-primary text-[11px]">1er Visa & PR Services</strong>
+                                    <span className="text-slate-600">3. Manager Finances</span>
+                                    <span className="font-medium text-primary text-[11px]">Visa FM &amp; Contrôle</span>
                                 </div>
                                 <div className="flex justify-between items-center">
-                                    <span className="text-gray-600">Responsable Achats</span>
-                                    <strong className="text-primary text-[11px]">PR Achats</strong>
+                                    <span className="text-slate-600">4. Manager Admin (PAM)</span>
+                                    <span className="font-medium text-primary text-[11px]">Visa PAM</span>
                                 </div>
                                 <div className="flex justify-between items-center">
-                                    <span className="text-gray-600">Manager Finances</span>
-                                    <strong className="text-primary text-[11px]">Contrôle & Référentiels</strong>
+                                    <span className="text-slate-600">5. Direction Générale</span>
+                                    <span className="font-medium text-slate-900 text-[11px]">Approbation Finale</span>
                                 </div>
                                 <div className="flex justify-between items-center">
-                                    <span className="text-gray-600">Direction Générale</span>
-                                    <strong className="text-tertiary text-[11px]">Approbation Finale</strong>
+                                    <span className="text-slate-600">6. Achats / PM</span>
+                                    <span className="font-medium text-emerald-700 text-[11px]">Payment Request</span>
                                 </div>
                             </div>
                         </div>
@@ -515,46 +478,29 @@ export default function Index({ users, filters, roles, projects, sites }: Props)
                 </div>
             </div>
 
-            {/* Modale de confirmation de suppression */}
             {userToDelete && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 transition-opacity">
-                    <div className="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden">
-                        <div className="p-6 text-center space-y-4">
-                            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-error-soft">
-                                <AlertTriangle className="h-7 w-7 text-error" />
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/50 p-4">
+                    <div className="bg-white rounded-md shadow-modal max-w-md w-full overflow-hidden border border-slate-200">
+                        <div className="p-6 text-center space-y-3">
+                            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-red-50">
+                                <AlertTriangle className="h-5 w-5 text-red-600" />
                             </div>
-                            <div>
-                                <h3 className="text-lg font-bold text-gray-900">
-                                    Supprimer l&apos;utilisateur
-                                </h3>
-                                <p className="text-sm text-gray-500 mt-2">
-                                    Êtes-vous sûr de vouloir supprimer définitivement le compte de <strong className="text-gray-800">{userToDelete.name}</strong> ? Cette action est irréversible.
-                                </p>
-                            </div>
+                            <h3 className="text-base font-semibold text-slate-900">Supprimer l&apos;utilisateur</h3>
+                            <p className="text-xs text-slate-600">
+                                Êtes-vous sûr de vouloir supprimer définitivement le compte de <strong className="text-slate-900">{userToDelete.name}</strong> ?
+                            </p>
                         </div>
-                        <div className="bg-gray-50 px-6 py-4 flex items-center justify-end gap-3 border-t border-gray-100">
-                            <button
-                                type="button"
-                                onClick={() => setUserToDelete(null)}
-                                disabled={isDeleting}
-                                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition-colors focus:outline-none"
-                            >
+                        <div className="bg-slate-50 px-6 py-3.5 flex items-center justify-end gap-2 border-t border-slate-200">
+                            <button type="button" onClick={() => setUserToDelete(null)} disabled={isDeleting} className="erp-btn-secondary">
                                 Annuler
                             </button>
                             <button
                                 type="button"
                                 onClick={confirmDelete}
                                 disabled={isDeleting}
-                                className="px-4 py-2 text-sm font-medium text-white bg-error border border-transparent rounded-md hover:bg-error-dark transition-colors focus:outline-none flex items-center gap-2"
+                                className="px-4 py-2 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded transition-colors"
                             >
-                                {isDeleting ? (
-                                    <>
-                                        <span className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin"></span>
-                                        Suppression...
-                                    </>
-                                ) : (
-                                    'Supprimer le compte'
-                                )}
+                                {isDeleting ? 'Suppression...' : 'Supprimer le compte'}
                             </button>
                         </div>
                     </div>
