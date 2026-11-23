@@ -4,241 +4,482 @@
     <meta charset="UTF-8">
     <title>{{ __('Payment Request') }} {{ $pr->voucher_number }}</title>
     <style>
-        @page { margin: 12mm 12mm; }
-        body { font-family: DejaVu Sans, sans-serif; font-size: 9.5px; color: #111827; margin: 0; }
-        table { width: 100%; border-collapse: collapse; }
-        .header-box { border: 1.5px solid #0B192C; margin-bottom: 10px; }
-        .header-box td { padding: 6px 8px; vertical-align: middle; }
-        .org-name { font-size: 11px; font-weight: bold; color: #0B192C; }
-        .org-addr { font-size: 8px; color: #374151; line-height: 1.35; }
-        .title-main { font-size: 15px; font-weight: bold; color: #04326D; text-align: center; letter-spacing: 0.5px; }
-        .title-sub { font-size: 10px; font-weight: bold; text-align: center; margin-top: 2px; }
-        .title-country { font-size: 9px; text-align: center; color: #4B5563; margin-top: 2px; }
-        .caisse-pill { border: 1px solid #04326D; background: #EFF6FF; color: #04326D; font-weight: bold; text-align: center; padding: 4px; font-size: 9px; }
+        @page {
+            size: A4 portrait;
+            margin: 10mm 12mm;
+        }
+        body {
+            font-family: 'Helvetica', 'Arial', sans-serif;
+            font-size: 9px;
+            color: #111827;
+            margin: 0;
+            padding: 0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
 
-        .meta-grid { margin-bottom: 10px; }
-        .meta-table { border: 1px solid #374151; }
-        .meta-table th { background: #0B192C; color: #FFFFFF; text-align: left; padding: 4px 6px; font-size: 9px; text-transform: uppercase; }
-        .meta-table td { border: 1px solid #D1D5DB; padding: 3.5px 6px; font-size: 9px; }
-        .lbl { font-weight: bold; width: 32%; background: #F9FAFB; color: #1F2937; }
-        .val { font-weight: normal; color: #111827; }
-        .val-mono { font-family: DejaVu Sans Mono, monospace; font-weight: bold; color: #04326D; }
+        /* --- EN-TÊTE OFFICIEL --- */
+        .header-table {
+            margin-bottom: 10px;
+        }
+        .header-table td {
+            vertical-align: middle;
+        }
+        .org-name {
+            font-size: 8.5px;
+            font-weight: bold;
+            color: #111827;
+        }
+        .org-addr {
+            font-size: 7.5px;
+            color: #111827;
+            line-height: 1.35;
+        }
+        .title-main {
+            font-size: 11px;
+            font-weight: bold;
+            color: #111827;
+            text-align: center;
+            text-transform: uppercase;
+        }
+        .title-sub {
+            font-size: 9.5px;
+            font-weight: bold;
+            text-align: center;
+            margin-top: 3px;
+        }
+        .title-country {
+            font-size: 9.5px;
+            font-weight: bold;
+            text-align: center;
+            margin-top: 3px;
+        }
+        .caisse-label {
+            font-size: 9px;
+            font-weight: bold;
+            text-align: right;
+            color: #111827;
+        }
 
-        .items-table th { background: #0B192C; color: #FFFFFF; border: 1px solid #1F2937; padding: 4px 5px; font-size: 8.5px; text-align: center; }
-        .items-table td { border: 1px solid #9CA3AF; padding: 4px 5px; font-size: 8.8px; vertical-align: top; }
+        /* --- BLOC PAYABLE TO (GAUCHE) & ACCOUNTING USE ONLY (DROITE) --- */
+        .meta-wrapper {
+            margin-bottom: 10px;
+        }
+        .payable-title {
+            color: #DC2626;
+            font-weight: bold;
+            font-size: 9.5px;
+            padding-bottom: 4px;
+        }
+        .payable-table td {
+            padding: 2.5px 4px 2.5px 0;
+            font-size: 8.8px;
+            vertical-align: bottom;
+        }
+        .payable-lbl {
+            width: 26%;
+            font-weight: bold;
+            color: #111827;
+            white-space: nowrap;
+        }
+        .payable-line {
+            border-bottom: 1px solid #374151;
+            font-weight: bold;
+            color: #111827;
+            padding-left: 4px;
+        }
+        .amount-blue {
+            color: #0284C7;
+            font-weight: bold;
+        }
+        .issuance-note {
+            padding-top: 5px;
+            font-size: 8.2px;
+            font-weight: bold;
+            color: #111827;
+        }
+
+        .accounting-table {
+            border: 1px solid #111827;
+        }
+        .accounting-table th {
+            border: 1px solid #111827;
+            text-align: center;
+            font-weight: bold;
+            font-size: 9px;
+            padding: 3.5px 6px;
+            background: #FFFFFF;
+            color: #111827;
+        }
+        .accounting-table td {
+            border-bottom: 1px solid #4B5563;
+            padding: 3px 6px;
+            font-size: 8.5px;
+        }
+        .acc-lbl {
+            width: 36%;
+            font-weight: bold;
+            color: #111827;
+            border-right: 1px solid #9CA3AF;
+        }
+        .acc-val {
+            font-weight: bold;
+            color: #111827;
+        }
+
+        /* --- TABLEAU DES LIGNES --- */
+        .items-table {
+            border: 1.5px solid #111827;
+        }
+        .items-table th {
+            border: 1px solid #111827;
+            padding: 4px 4px;
+            font-size: 8.5px;
+            font-weight: bold;
+            text-align: center;
+            background: #FFFFFF;
+            color: #111827;
+        }
+        .items-table td {
+            border: 1px solid #4B5563;
+            padding: 3px 5px;
+            font-size: 8.5px;
+            height: 15px;
+            vertical-align: middle;
+        }
         .text-right { text-align: right; }
         .text-center { text-align: center; }
-        .total-row td { background: #F3F4F6; font-weight: bold; border-top: 1.5px solid #0B192C; }
 
-        .sig-table { margin-top: 16px; }
-        .sig-box { border: 1px solid #9CA3AF; padding: 7px 9px; width: 48%; vertical-align: top; }
-        .sig-line { margin-top: 26px; border-top: 1px dashed #6B7280; padding-top: 3px; font-size: 8.5px; color: #374151; }
-        .footer-note { margin-top: 10px; font-size: 7.5px; color: #6B7280; border-top: 1px solid #E5E7EB; padding-top: 4px; }
+        /* --- LIGNE TOTAL SOUS TABLEAU --- */
+        .total-bar {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .support-note {
+            color: #DC2626;
+            font-weight: bold;
+            font-size: 8.5px;
+            padding-top: 4px;
+            vertical-align: top;
+        }
+        .total-lbl-box {
+            border: 1.5px solid #111827;
+            border-top: none;
+            font-weight: bold;
+            text-align: center;
+            padding: 3.5px 6px;
+            font-size: 9px;
+        }
+        .total-val-box {
+            border: 1.5px solid #111827;
+            border-top: none;
+            border-left: none;
+            font-weight: bold;
+            text-align: right;
+            padding: 3.5px 6px;
+            font-size: 9px;
+        }
+
+        /* --- SIGNATURES --- */
+        .sig-wrapper {
+            margin-top: 16px;
+        }
+        .sig-block td {
+            padding: 2px 0;
+            font-size: 8.5px;
+            vertical-align: bottom;
+        }
+        .sig-lbl {
+            width: 78px;
+            font-weight: bold;
+            color: #111827;
+        }
+        .sig-line-val {
+            border-bottom: 1px solid #374151;
+            font-weight: bold;
+            padding-left: 4px;
+        }
+        .sig-pos-val {
+            border-bottom: 1px solid #374151;
+            font-weight: bold;
+            color: #0284C7;
+            padding-left: 4px;
+        }
+        .sig-spacer {
+            height: 16px;
+        }
+        .footer-meta {
+            margin-top: 14px;
+            font-size: 7.2px;
+            color: #6B7280;
+            border-top: 1px solid #E5E7EB;
+            padding-top: 4px;
+        }
     </style>
 </head>
 <body>
     @php
         $logoPath = public_path('assets/images/logo.png');
         $displayCurrency = $pr->currency === 'FC' ? 'CDF' : $pr->currency;
+        $totalFormatted = number_format((float) $pr->total_amount, 2, ',', ' ');
+        $rowCount = max(16, $pr->items->count());
     @endphp
 
-    <table class="header-box">
+    <!-- 1. EN-TÊTE -->
+    <table class="header-table">
         <tr>
-            <td style="width: 12%; text-align: center;">
+            <td style="width: 11%; text-align: left;">
                 @if(file_exists($logoPath))
-                    <img src="{{ $logoPath }}" alt="Logo" style="width: 52px; height: 52px;">
+                    <img src="{{ $logoPath }}" alt="Logo" style="width: 54px; height: 54px;">
                 @endif
             </td>
-            <td style="width: 34%;">
+            <td style="width: 33%;">
                 <div class="org-name">Bon Pasteur A.S.B.L</div>
                 <div class="org-addr">
                     N° 04, Avenue Bon Pasteur contre Sendwe,<br>
                     Quartier Kanina, Commune Dilala,<br>
                     Ville de Kolwezi, Province du Lualaba/RDC<br>
-                    Référence : Concession Domaine Mariale
+                    <strong>Référence : Concession Domaine Mariale</strong>
                 </div>
             </td>
-            <td style="width: 34%;">
+            <td style="width: 36%;">
                 <div class="title-main">PAYMENT REQUEST</div>
                 <div class="title-sub">{{ $pr->voucher_type }}</div>
                 <div class="title-country">D.R. Congo BP</div>
             </td>
-            <td style="width: 20%; text-align: center;">
-                <div class="caisse-pill">{{ $pr->caisse_label ?: 'Compte Principal' }}</div>
-                <div style="margin-top: 4px;">
-                    <img src="{{ $qrDataUri }}" alt="QR" style="width: 52px; height: 52px;">
+            <td style="width: 20%; text-align: right;">
+                <div class="caisse-label">{{ $pr->caisse_label ?: 'Compte Principal' }}</div>
+            </td>
+        </tr>
+    </table>
+
+    <!-- 2. PAYABLE TO & ACCOUNTING USE ONLY -->
+    <table class="meta-wrapper">
+        <tr>
+            <td style="width: 58%; vertical-align: top; padding-right: 14px;">
+                <div class="payable-title">{{ __('Payable To:') }}</div>
+                <table class="payable-table">
+                    <tr>
+                        <td class="payable-lbl">{{ __('Name :') }}</td>
+                        <td class="payable-line">{{ $pr->payable_to_name }}</td>
+                    </tr>
+                    <tr>
+                        <td class="payable-lbl">{{ __('Matricule :') }}</td>
+                        <td class="payable-line">{{ $pr->payable_to_matricule ?: '' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="payable-lbl">{{ __('Address :') }}</td>
+                        <td class="payable-line">{{ $pr->payable_to_address ?: '' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="payable-lbl">{{ __('No Tel :') }}</td>
+                        <td class="payable-line">{{ $pr->payable_to_phone ?: '' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="payable-lbl">{{ __('Mail :') }}</td>
+                        <td class="payable-line">{{ $pr->payable_to_email ?: '' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="payable-lbl">{{ __('Invoice Date:') }}</td>
+                        <td class="payable-line">{{ $pr->invoice_date?->format('d/m/Y') ?: '' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="payable-lbl">Amount in {{ $displayCurrency }}:</td>
+                        <td style="padding-left: 4px; text-align: center;" class="amount-blue">{{ $totalFormatted }}</td>
+                    </tr>
+                </table>
+                <div class="issuance-note">
+                    {{ $pr->issuance_note ?: __('(if left blank, issuance is within 10 days of date received)') }}
                 </div>
             </td>
-        </tr>
-    </table>
 
-    <table class="meta-grid">
-        <tr>
-            <td style="width: 53%; vertical-align: top; padding-right: 6px;">
-                <table class="meta-table">
-                    <tr><th colspan="2">{{ __('Payable To :') }}</th></tr>
+            <td style="width: 42%; vertical-align: top;">
+                <table class="accounting-table">
                     <tr>
-                        <td class="lbl">{{ __('Name :') }}</td>
-                        <td class="val"><strong>{{ $pr->payable_to_name }}</strong></td>
+                        <th colspan="2">{{ __('Accounting Use Only') }}</th>
                     </tr>
                     <tr>
-                        <td class="lbl">{{ __('Matricule :') }}</td>
-                        <td class="val-mono">{{ $pr->payable_to_matricule ?: '—' }}</td>
+                        <td class="acc-lbl">{{ __('Voucher #') }}</td>
+                        <td class="acc-val">{{ $pr->voucher_number }}</td>
                     </tr>
                     <tr>
-                        <td class="lbl">{{ __('Address :') }}</td>
-                        <td class="val">{{ $pr->payable_to_address ?: '—' }}</td>
+                        <td class="acc-lbl">{{ __('Debited Acct.') }}</td>
+                        <td class="acc-val">{{ $pr->debited_account ?: '—' }}</td>
                     </tr>
                     <tr>
-                        <td class="lbl">{{ __('No Tel :') }}</td>
-                        <td class="val-mono">{{ $pr->payable_to_phone ?: '—' }}</td>
+                        <td class="acc-lbl">{{ __('Credit Acct.:') }}</td>
+                        <td class="acc-val">{{ $pr->credit_account ?: '—' }}</td>
                     </tr>
                     <tr>
-                        <td class="lbl">{{ __('Mail :') }}</td>
-                        <td class="val">{{ $pr->payable_to_email ?: '—' }}</td>
+                        <td class="acc-lbl">{{ __('Invoice #:') }}</td>
+                        <td class="acc-val">{{ $pr->invoice_number ?: '—' }}</td>
                     </tr>
                     <tr>
-                        <td class="lbl">{{ __('Invoice Date :') }}</td>
-                        <td class="val">{{ $pr->invoice_date?->format('d/m/Y') ?: '—' }}</td>
+                        <td class="acc-lbl">{{ __('Date:') }}</td>
+                        <td class="acc-val">{{ $pr->request_date?->format('j-M-y') }}</td>
                     </tr>
                     <tr>
-                        <td class="lbl">Amount in {{ $displayCurrency }} :</td>
-                        <td class="val-mono">{{ number_format($pr->total_amount, 2, ',', ' ') }}</td>
+                        <td class="acc-lbl">{{ __('Amount:') }}</td>
+                        <td class="amount-blue">{{ $totalFormatted }}</td>
                     </tr>
                     <tr>
-                        <td colspan="2" style="font-size: 7.8px; font-style: italic; color: #4B5563;">
-                            {{ $pr->issuance_note ?: __('(if left blank, issuance is within 10 days of date received)') }}
-                        </td>
-                    </tr>
-                </table>
-            </td>
-
-            <td style="width: 47%; vertical-align: top; padding-left: 6px;">
-                <table class="meta-table">
-                    <tr><th colspan="2">{{ __('Accounting Use Only') }}</th></tr>
-                    <tr>
-                        <td class="lbl">{{ __('Voucher # :') }}</td>
-                        <td class="val-mono">{{ $pr->voucher_number }}</td>
-                    </tr>
-                    <tr>
-                        <td class="lbl">{{ __('Requisition # :') }}</td>
-                        <td class="val-mono">{{ $pr->requisition?->numero_requisition ?? '—' }}</td>
-                    </tr>
-                    <tr>
-                        <td class="lbl">{{ __('Debited Acct. :') }}</td>
-                        <td class="val-mono">{{ $pr->debited_account ?: '—' }}</td>
-                    </tr>
-                    <tr>
-                        <td class="lbl">{{ __('Credit Acct. :') }}</td>
-                        <td class="val-mono">{{ $pr->credit_account ?: '—' }}</td>
-                    </tr>
-                    <tr>
-                        <td class="lbl">{{ __('Invoice # :') }}</td>
-                        <td class="val">{{ $pr->invoice_number ?: '—' }}</td>
-                    </tr>
-                    <tr>
-                        <td class="lbl">{{ __('Date :') }}</td>
-                        <td class="val">{{ $pr->request_date?->format('d-M-y') }}</td>
-                    </tr>
-                    <tr>
-                        <td class="lbl">{{ __('Amount :') }}</td>
-                        <td class="val-mono">{{ number_format($pr->total_amount, 2, ',', ' ') }}</td>
-                    </tr>
-                    <tr>
-                        <td class="lbl">{{ __('Currency :') }}</td>
-                        <td class="val"><strong>{{ $displayCurrency }}</strong></td>
+                        <td class="acc-lbl" style="border-bottom: none;">{{ __('Currency:') }}</td>
+                        <td class="amount-blue" style="border-bottom: none;">{{ $displayCurrency }}</td>
                     </tr>
                 </table>
             </td>
         </tr>
     </table>
 
+    <!-- 3. TABLEAU DES LIGNES DE PAIEMENT -->
     <table class="items-table">
         <thead>
             <tr>
-                <th rowspan="2" style="width: 30%;">{{ __('In Payment of') }}</th>
-                <th rowspan="2" style="width: 11%;">{{ __('Charge Name') }}</th>
-                <th rowspan="2" style="width: 10%;">{{ __('Donor') }}</th>
+                <th rowspan="2" style="width: 39%;">{{ __('In Payment of') }}</th>
+                <th rowspan="2" style="width: 9%;">{{ __('Charge Name') }}</th>
+                <th rowspan="2" style="width: 9%;">{{ __('Donor') }}</th>
                 <th colspan="3">{{ __('Charge Number') }}</th>
-                <th rowspan="2" style="width: 13%;">{{ __('Amount') }} ({{ $displayCurrency }})</th>
+                <th rowspan="2" style="width: 11%;">{{ __('Amount') }}</th>
             </tr>
             <tr>
-                <th style="width: 10%;">{{ __('Project') }}</th>
-                <th style="width: 11%;">{{ __('Logfram') }}</th>
-                <th style="width: 15%;">{{ __('Expenditure Type') }}</th>
+                <th style="width: 8%;">{{ __('Project') }}</th>
+                <th style="width: 10%;">{{ __('Logfram') }}</th>
+                <th style="width: 14%;">{{ __('Expenditure Type') }}</th>
             </tr>
         </thead>
         <tbody>
             @foreach($pr->items as $item)
                 <tr>
                     <td>{{ $item->description }}</td>
-                    <td class="text-center">{{ $item->charge_name ?: '—' }}</td>
-                    <td class="text-center">{{ $item->donor_code ?: '—' }}</td>
-                    <td class="text-center">{{ $item->project_code ?: '—' }}</td>
-                    <td class="text-center" style="font-family: DejaVu Sans Mono, monospace;">{{ $item->logfram_code ?: '—' }}</td>
-                    <td class="text-center">{{ $item->expenditure_type ?: '—' }}</td>
-                    <td class="text-right" style="font-family: DejaVu Sans Mono, monospace; font-weight: bold;">
-                        {{ number_format($item->amount, 2, ',', ' ') }}
-                    </td>
+                    <td class="text-center"><strong>{{ $item->charge_name ?: '' }}</strong></td>
+                    <td class="text-center"><strong>{{ $item->donor_code ?: '' }}</strong></td>
+                    <td class="text-center"><strong>{{ $item->project_code ?: '' }}</strong></td>
+                    <td class="text-center"><strong>{{ $item->logfram_code ?: '' }}</strong></td>
+                    <td class="text-center"><strong>{{ $item->expenditure_type ?: '' }}</strong></td>
+                    <td class="text-right"><strong>{{ number_format((float) $item->amount, 2, ',', ' ') }}</strong></td>
                 </tr>
             @endforeach
 
-            @for($i = $pr->items->count(); $i < 8; $i++)
+            @for($i = $pr->items->count(); $i < $rowCount; $i++)
                 <tr>
-                    <td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td>
+                    <td>&nbsp;</td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
                 </tr>
             @endfor
-
-            <tr class="total-row">
-                <td colspan="5" style="font-style: italic; font-weight: normal; color: #374151;">
-                    {{ __('Supporting documentation must be attached.') }}
-                </td>
-                <td class="text-right">{{ __('Total') }}</td>
-                <td class="text-right" style="font-family: DejaVu Sans Mono, monospace; font-size: 10px; color: #04326D;">
-                    {{ number_format($pr->total_amount, 2, ',', ' ') }} {{ $displayCurrency }}
-                </td>
-            </tr>
         </tbody>
     </table>
 
-    <table class="sig-table">
+    <!-- 4. NOTE ROUGE À GAUCHE & TOTAL ENCADRÉ À DROITE -->
+    <table class="total-bar">
         <tr>
-            <td class="sig-box">
-                <div><strong>{{ __('Prepared by :') }}</strong> {{ $pr->prepared_by_name }}</div>
-                <div style="margin-top: 2px;"><strong>{{ __('Position :') }}</strong> {{ $pr->prepared_by_position }}</div>
-                <div class="sig-line">
-                    {{ __('Signature :') }} ________________________ &nbsp;&nbsp; {{ __('Date :') }} ____________
-                </div>
+            <td class="support-note" style="width: 75%;">
+                {{ __('Supporting documentation must be attached.') }}
             </td>
-            <td style="width: 4%;"></td>
-            <td class="sig-box">
-                <div><strong>{{ __('Reviewed by :') }}</strong> {{ $pr->reviewed_by_name }}</div>
-                <div style="margin-top: 2px;"><strong>{{ __('Position :') }}</strong> {{ $pr->reviewed_by_position }}</div>
-                <div class="sig-line">
-                    {{ __('Signature :') }} ________________________ &nbsp;&nbsp; {{ __('Date :') }} ____________
-                </div>
-            </td>
-        </tr>
-        <tr><td colspan="3" style="height: 8px;"></td></tr>
-        <tr>
-            <td class="sig-box">
-                <div><strong>{{ __('Approved by :') }}</strong> {{ $pr->approved_by_name }}</div>
-                <div style="margin-top: 2px;"><strong>{{ __('Position :') }}</strong> {{ $pr->approved_by_position }}</div>
-                <div class="sig-line">
-                    {{ __('Signature :') }} ________________________ &nbsp;&nbsp; {{ __('Date :') }} ____________
-                </div>
-            </td>
-            <td colspan="2" style="vertical-align: bottom; text-align: right; font-size: 8px; color: #4B5563;">
-                {{ __('System status:') }} <strong>{{ $pr->is_locked ? __('VALIDATED & LOCKED') : __('DRAFT') }}</strong><br>
-                @if($pr->validated_at)
-                    {{ __('Recorded on') }} {{ $pr->validated_at->format('d/m/Y H:i') }}
-                @endif
-            </td>
+            <td class="total-lbl-box" style="width: 14%;">{{ __('Total') }}</td>
+            <td class="total-val-box" style="width: 11%;">{{ $totalFormatted }}</td>
         </tr>
     </table>
 
-    <div class="footer-note">
-        Document généré électroniquement depuis le système de gestion Bon Pasteur Kolwezi ASBL — Réf. interne : {{ $pr->verification_hash }}
+    <!-- 5. SIGNATURES -->
+    <div class="sig-wrapper">
+        <table>
+            <tr>
+                <td style="width: 64%; vertical-align: top; padding-right: 18px;">
+                    <table class="sig-block">
+                        <tr>
+                            <td class="sig-lbl">{{ __('Prepared by :') }}</td>
+                            <td class="sig-line-val" colspan="3">{{ $pr->prepared_by_name }}</td>
+                        </tr>
+                        <tr>
+                            <td class="sig-lbl">{{ __('Position:') }}</td>
+                            <td class="sig-pos-val" colspan="3">{{ $pr->prepared_by_position }}</td>
+                        </tr>
+                        <tr>
+                            <td colspan="4" class="sig-spacer"></td>
+                        </tr>
+                        <tr>
+                            <td class="sig-lbl">{{ __('Signature') }}</td>
+                            <td style="width: 34%; border-bottom: 1px solid #374151;"></td>
+                            <td style="width: 12%; font-weight: bold; padding-left: 8px;">{{ __('Date:') }}</td>
+                            <td style="border-bottom: 1px solid #374151;"></td>
+                        </tr>
+                    </table>
+                </td>
+
+                <td style="width: 36%; vertical-align: top;">
+                    <table class="sig-block">
+                        <tr>
+                            <td class="sig-lbl">{{ __('Reviewed by :') }}</td>
+                            <td class="sig-line-val" colspan="3">{{ $pr->reviewed_by_name }}</td>
+                        </tr>
+                        <tr>
+                            <td class="sig-lbl">{{ __('Position:') }}</td>
+                            <td class="sig-pos-val" colspan="3">{{ $pr->reviewed_by_position }}</td>
+                        </tr>
+                        <tr>
+                            <td colspan="4" class="sig-spacer"></td>
+                        </tr>
+                        <tr>
+                            <td class="sig-lbl">{{ __('Signature') }}</td>
+                            <td style="width: 34%; border-bottom: 1px solid #374151;"></td>
+                            <td style="width: 16%; font-weight: bold; padding-left: 6px;">{{ __('Date:') }}</td>
+                            <td style="border-bottom: 1px solid #374151;"></td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+
+            <tr>
+                <td colspan="2" style="height: 16px;"></td>
+            </tr>
+
+            <tr>
+                <td style="width: 64%; vertical-align: top; padding-right: 18px;">
+                    <table class="sig-block">
+                        <tr>
+                            <td class="sig-lbl">{{ __('Approved by :') }}</td>
+                            <td class="sig-line-val" colspan="3">{{ $pr->approved_by_name }}</td>
+                        </tr>
+                        <tr>
+                            <td class="sig-lbl">{{ __('Position:') }}</td>
+                            <td class="sig-pos-val" colspan="3">{{ $pr->approved_by_position }}</td>
+                        </tr>
+                        <tr>
+                            <td colspan="4" class="sig-spacer"></td>
+                        </tr>
+                        <tr>
+                            <td class="sig-lbl">{{ __('Signature') }}</td>
+                            <td style="width: 34%; border-bottom: 1px solid #374151;"></td>
+                            <td style="width: 12%; font-weight: bold; padding-left: 8px;">{{ __('Date:') }}</td>
+                            <td style="border-bottom: 1px solid #374151;"></td>
+                        </tr>
+                    </table>
+                </td>
+
+                <td style="width: 36%; vertical-align: bottom; text-align: right;">
+                    @if(!empty($qrDataUri))
+                        <img src="{{ $qrDataUri }}" alt="QR" style="width: 42px; height: 42px; display: inline-block;">
+                    @endif
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="footer-meta">
+        <span>Réquisition : <strong>{{ $pr->requisition?->numero_requisition ?? '—' }}</strong></span>
+        &nbsp;·&nbsp;
+        <span>Statut : <strong>{{ $pr->is_locked ? __('VALIDÉ & VERROUILLÉ') : __('BROUILLON') }}</strong></span>
+        @if($pr->validated_at)
+            &nbsp;·&nbsp; <span>Enregistré le {{ $pr->validated_at->format('d/m/Y H:i') }}</span>
+        @endif
+        &nbsp;·&nbsp; <span>Réf. : {{ substr($pr->verification_hash, 0, 20) }}</span>
     </div>
 </body>
 </html>

@@ -19,7 +19,6 @@ import {
     ShieldCheck,
     Ban,
     Lock,
-    Eye,
     Filter,
     Activity,
     Wallet,
@@ -27,6 +26,7 @@ import {
     Building2,
     TrendingUp,
     AlertTriangle,
+    X,
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
 
@@ -147,6 +147,10 @@ export default function AdminManagerDashboard({
 
     const [requisitions, setRequisitions] = useState<RequisitionAdmin[]>(initialRequisitions);
 
+    useEffect(() => {
+        setRequisitions(initialRequisitions);
+    }, [initialRequisitions]);
+
     const [search, setSearch] = useState('');
     const [filterNature, setFilterNature] = useState<string>('All');
     const [filterUrgency, setFilterUrgency] = useState<string>('All');
@@ -258,7 +262,7 @@ export default function AdminManagerDashboard({
 
                 setToast({
                     type: 'success',
-                    message: `Visa PAM accordé avec succès sur ${num}. Transmis au service Finance.`,
+                    message: `Visa PAM accordé avec succès sur ${num}. Transmis à la Direction Générale.`,
                 });
                 setTimeout(() => setToast(null), 5000);
             },
@@ -297,7 +301,7 @@ export default function AdminManagerDashboard({
 
                 setToast({
                     type: 'error',
-                    message: `Réquisition ${num} retournée au Chef de Projet pour arbitrage.`,
+                    message: `Réquisition ${num} retournée au Manager de Projet pour modification.`,
                 });
                 setTimeout(() => setToast(null), 5000);
             },
@@ -401,16 +405,19 @@ export default function AdminManagerDashboard({
                             </div>
                             <div>
                                 <h3 className="text-xs font-black uppercase tracking-wider text-amber-900">
-                                    {__('Intérim Direction Générale Actif (Pour Ordre / P.O.)')}{' '}</h3>
+                                    {__('Intérim Direction Générale Actif (Pour Ordre / P.O.)')}
+                                </h3>
                                 <p className="text-[11px] text-amber-800 mt-0.5">
-                                    {__('Vous disposez des prérogatives officielles d\'approbation finale pour la Direction Générale.')}{' '}</p>
+                                    {__("Vous disposez des prérogatives officielles d'approbation finale pour la Direction Générale.")}
+                                </p>
                             </div>
                         </div>
                         <Link
-                            href={route("director.dashboard")}
+                            href={route('director.dashboard')}
                             className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded shadow transition whitespace-nowrap"
                         >
-                            {__('Accéder au Dashboard Direction ?')}{' '}</Link>
+                            {__('Accéder au Dashboard Direction')} →
+                        </Link>
                     </div>
                 )}
 
@@ -418,14 +425,16 @@ export default function AdminManagerDashboard({
                     <div>
                         <nav className="text-[10px] font-bold uppercase tracking-widest text-[#B2BED6] mb-1.5 flex items-center gap-1.5">
                             <ShieldCheck className="w-3.5 h-3.5 text-[#F58F20]" />
-                            <span className="text-[#F58F20]">{__('Étape 4 du Workflow')}{' '}</span>
+                            <span className="text-[#F58F20]">{__('Étape 4 du Workflow')}</span>
                             <span className="mx-1">/</span>
-                            <span className="text-[#04326D]">{__('PAM (Programme Administration Manager)')}{' '}</span>
+                            <span className="text-[#04326D]">{__('PAM (Programme Administration Manager)')}</span>
                         </nav>
                         <h1 className="text-xl font-bold text-[#0B192C]">
-                            {__('Supervision & Contrôle Administratif (PAM)')}{' '}</h1>
+                            {__('Supervision & Contrôle Administratif (PAM)')}
+                        </h1>
                         <p className="text-[12px] text-gray-500 mt-1">
-                            {__('Manager Admin :')}{' '}<strong className="text-[#0B192C]">{user.name}</strong> {__('• Examen administratif après le contrôle financier.')}{' '}</p>
+                            {__('Manager Admin :')} <strong className="text-[#0B192C]">{user.name}</strong> {__('• Examen administratif après le contrôle financier.')}
+                        </p>
                     </div>
                 </header>
 
@@ -433,24 +442,25 @@ export default function AdminManagerDashboard({
                     <div className="bg-white border border-[#B2BED6] rounded shadow-sm p-4 flex flex-col justify-between">
                         <div className="flex justify-between items-start">
                             <div>
-                                <h3 className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">{__('Dossiers à Viser')}{' '}</h3>
-                                <div className="text-2xl font-black text-[#04326D] mt-1">{stats.pendingCount}</div>
+                                <h3 className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">{__('Dossiers à Viser')}</h3>
+                                <div className="text-2xl font-black text-[#F58F20] mt-1">{stats.pendingCount}</div>
                             </div>
-                            <div className="p-2 bg-blue-50 rounded-full">
-                                <Activity className="w-4 h-4 text-[#04326D]" />
+                            <div className="p-2 bg-amber-50 rounded-full">
+                                <Activity className="w-4 h-4 text-[#F58F20]" />
                             </div>
                         </div>
                         <div className="mt-3 text-[11px] text-gray-500 flex items-center justify-between">
-                            <span>{__('Urgences :')}{' '}</span>
+                            <span>{__('Urgences :')}</span>
                             <span className="font-bold text-red-600 bg-red-50 px-1.5 py-0.5 rounded border border-red-200">
-                                {stats.urgentCount} {__('dossier(s)')}{' '}</span>
+                                {stats.urgentCount} {__('dossier(s)')}
+                            </span>
                         </div>
                     </div>
 
                     <div className="bg-white border border-[#B2BED6] rounded shadow-sm p-4 flex flex-col justify-between">
                         <div className="flex justify-between items-start">
                             <div>
-                                <h3 className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">{__('Volume Global USD')}{' '}</h3>
+                                <h3 className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">{__('Volume Global USD')}</h3>
                                 <div className="text-lg font-black text-[#0B192C] mt-1 font-mono">
                                     {money(stats.totalUSD, 'USD')}
                                 </div>
@@ -460,7 +470,7 @@ export default function AdminManagerDashboard({
                             </div>
                         </div>
                         <div className="mt-3 text-[11px] text-gray-500 flex items-center justify-between">
-                            <span>{__('Dossiers finalisés (PR) :')}{' '}</span>
+                            <span>{__('Dossiers finalisés (PR) :')}</span>
                             <span className="font-bold text-emerald-700">
                                 {money(adminStats?.decaisse_usd ?? 0, 'USD')}
                             </span>
@@ -470,7 +480,7 @@ export default function AdminManagerDashboard({
                     <div className="bg-white border border-[#B2BED6] rounded shadow-sm p-4 flex flex-col justify-between">
                         <div className="flex justify-between items-start">
                             <div>
-                                <h3 className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">{__('Volume Global FC')}{' '}</h3>
+                                <h3 className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">{__('Volume Global FC')}</h3>
                                 <div className="text-lg font-black text-[#0B192C] mt-1 font-mono">
                                     {money(stats.totalFC, 'FC')}
                                 </div>
@@ -480,25 +490,25 @@ export default function AdminManagerDashboard({
                             </div>
                         </div>
                         <div className="mt-3 text-[11px] text-gray-500 flex items-center justify-between">
-                            <span>{__('Total réquisitions :')}{' '}</span>
-                            <span className="font-bold text-gray-700">{stats.totalDossiers} {__('dossiers')}{' '}</span>
+                            <span>{__('Total réquisitions :')}</span>
+                            <span className="font-bold text-gray-700">{stats.totalDossiers} {__('dossiers')}</span>
                         </div>
                     </div>
 
                     <div className="bg-white border border-[#B2BED6] rounded shadow-sm p-4 flex flex-col justify-between">
                         <div className="flex justify-between items-start">
                             <div>
-                                <h3 className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">{__('Flux Administratif')}{' '}</h3>
-                                <div className="text-lg font-black text-gray-800 mt-1">
-                                    {stats.valideesCount} <span className="text-xs font-normal text-gray-500">{__('visés')}{' '}</span>
+                                <h3 className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">{__('Flux Administratif')}</h3>
+                                <div className="text-lg font-black text-emerald-700 mt-1">
+                                    {stats.valideesCount} <span className="text-xs font-normal text-gray-500">{__('visés')}</span>
                                 </div>
                             </div>
-                            <div className="p-2 bg-purple-50 rounded-full">
-                                <ShieldCheck className="w-4 h-4 text-purple-600" />
+                            <div className="p-2 bg-emerald-50 rounded-full">
+                                <ShieldCheck className="w-4 h-4 text-emerald-600" />
                             </div>
                         </div>
                         <div className="mt-3 text-[11px] text-gray-500 flex items-center justify-between">
-                            <span>{__('Renvoyés au Chef de Projet :')}{' '}</span>
+                            <span>{__('Renvoyés au Chef de Projet :')}</span>
                             <span className="font-bold text-red-600 bg-red-50 px-1.5 py-0.5 rounded border border-red-200">
                                 {stats.renvoyeesPmCount}
                             </span>
@@ -507,12 +517,12 @@ export default function AdminManagerDashboard({
                 </section>
 
                 {toast && (
-                    <div className={`p-3.5 rounded text-xs font-semibold flex justify-between items-center gap-3 border shadow-sm ${toast.type === 'success' ? "bg-emerald-50 text-emerald-900 border-emerald-300" : "bg-red-50 text-red-900 border-red-300"}`}>
+                    <div className={`p-3.5 rounded text-xs font-semibold flex justify-between items-center gap-3 border shadow-sm ${toast.type === 'success' ? 'bg-emerald-50 text-emerald-900 border-emerald-300' : 'bg-red-50 text-red-900 border-red-300'}`}>
                         <div className="flex items-center gap-2">
                             {toast.type === 'success' ? <CheckCircle2 className="w-4 h-4 text-emerald-700" /> : <AlertCircle className="w-4 h-4 text-red-700" />}
                             <span>{toast.message}</span>
                         </div>
-                        <button type="button" onClick={() => setToast(null)} className="underline text-[11px] hover:text-gray-900">{__('Fermer')}{' '}</button>
+                        <button type="button" onClick={() => setToast(null)} className="underline text-[11px] hover:text-gray-900">{__('Fermer')}</button>
                     </div>
                 )}
 
@@ -521,7 +531,8 @@ export default function AdminManagerDashboard({
                     <div className="p-4 border-b border-[#E2E8F0] flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-gray-50/50">
                         <div>
                             <h2 className="text-sm font-bold text-[#0B192C] uppercase tracking-wider flex items-center gap-2">
-                                {__('Dossiers en Attente de Visa PAM')}{' '}<span className="bg-[#04326D] text-white px-2 py-0.5 rounded-full text-[10px]">{filteredRequisitions.length}</span>
+                                {__('Dossiers en Attente de Visa PAM')}
+                                <span className="bg-amber-500 text-white px-2 py-0.5 rounded-full text-[10px]">{filteredRequisitions.length}</span>
                             </h2>
                         </div>
 
@@ -533,7 +544,7 @@ export default function AdminManagerDashboard({
                                     onChange={(e) => setFilterProject(e.target.value)}
                                     className="text-xs border-none bg-transparent focus:ring-0 py-0.5 pl-1 pr-6 cursor-pointer text-gray-700 font-medium"
                                 >
-                                    <option value="All">{__('Tous Projets')}{' '}</option>
+                                    <option value="All">{__('Tous Projets')}</option>
                                     {projectOptions.map(p => (
                                         <option key={p} value={p}>{p}</option>
                                     ))}
@@ -546,9 +557,9 @@ export default function AdminManagerDashboard({
                                     onChange={(e) => setFilterNature(e.target.value)}
                                     className="text-xs border-none bg-transparent focus:ring-0 py-0.5 pl-1 pr-6 cursor-pointer text-gray-700 font-medium"
                                 >
-                                    <option value="All">{__('Toutes Natures')}{' '}</option>
-                                    <option value="Achat">{__('Achats')}{' '}</option>
-                                    <option value="Service">{__('Services')}{' '}</option>
+                                    <option value="All">{__('Toutes Natures')}</option>
+                                    <option value="Achat">{__('Achats')}</option>
+                                    <option value="Service">{__('Services')}</option>
                                 </select>
                             </div>
                             <div className="flex items-center gap-1.5 bg-white border border-[#B2BED6] rounded px-2 py-1">
@@ -558,9 +569,9 @@ export default function AdminManagerDashboard({
                                     onChange={(e) => setFilterUrgency(e.target.value)}
                                     className="text-xs border-none bg-transparent focus:ring-0 py-0.5 pl-1 pr-6 cursor-pointer text-gray-700 font-medium"
                                 >
-                                    <option value="All">{__('Toutes Urgences')}{' '}</option>
-                                    <option value="Urgent">{__('Urgents Uniquement')}{' '}</option>
-                                    <option value="Normal">{__('Normaux')}{' '}</option>
+                                    <option value="All">{__('Toutes Urgences')}</option>
+                                    <option value="Urgent">{__('Urgents Uniquement')}</option>
+                                    <option value="Normal">{__('Normaux')}</option>
                                 </select>
                             </div>
                             <div className="relative">
@@ -580,30 +591,31 @@ export default function AdminManagerDashboard({
                         <table className="w-full text-left text-xs border-collapse">
                             <thead>
                                 <tr className="bg-[#0B192C] text-white uppercase text-[10px] font-bold tracking-wider">
-                                    <th className="px-4 py-3">{__('Numéro')}{' '}</th>
-                                    <th className="px-4 py-3">{__('Demandeur')}{' '}</th>
-                                    <th className="px-4 py-3">{__('Projet')}{' '}</th>
-                                    <th className="px-4 py-3">{__('Observation')}{' '}</th>
-                                    <th className="px-4 py-3 text-right">{__('Montant')}{' '}</th>
-                                    <th className="px-4 py-3 text-center">{__('Urgence')}{' '}</th>
-                                    <th className="px-4 py-3 text-right">{__('Actions')}{' '}</th>
+                                    <th className="px-4 py-3">{__('Numéro')}</th>
+                                    <th className="px-4 py-3">{__('Demandeur')}</th>
+                                    <th className="px-4 py-3">{__('Projet')}</th>
+                                    <th className="px-4 py-3">{__('Observation')}</th>
+                                    <th className="px-4 py-3 text-right">{__('Montant')}</th>
+                                    <th className="px-4 py-3 text-center">{__('Urgence')}</th>
+                                    <th className="px-4 py-3 text-right">{__('Actions')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-[#E2E8F0] text-gray-700">
                                 {filteredRequisitions.length === 0 ? (
                                     <tr>
                                         <td colSpan={7} className="py-10 text-center text-gray-400 italic">
-                                            {__('Aucun dossier en attente de visa du PAM.')}{' '}</td>
+                                            {__('Aucun dossier en attente de visa du PAM.')}
+                                        </td>
                                     </tr>
                                 ) : (
                                     filteredRequisitions.map((item) => (
-                                        <tr key={item.id} className={`transition ${item.is_delayed ? "bg-red-50 hover:bg-red-100" : "hover:bg-[#F9F9FF]"}`}>
+                                        <tr key={item.id} className={`transition ${item.is_delayed ? 'bg-red-50 hover:bg-red-100' : 'hover:bg-[#F9F9FF]'}`}>
                                             <td className="px-4 py-3.5 whitespace-nowrap">
                                                 <div className="flex items-center gap-1.5">
                                                     {item.is_delayed && (
                                                         <AlertTriangle className="w-4 h-4 text-red-600 animate-pulse" aria-label="Délai de traitement dépassé (> 48h)" />
                                                     )}
-                                                    <span className={`font-mono font-bold ${item.is_delayed ? "text-red-700" : "text-[#04326D]"}`}>
+                                                    <span className={`font-mono font-bold ${item.is_delayed ? 'text-red-700' : 'text-[#04326D]'}`}>
                                                         {item.numero}
                                                     </span>
                                                 </div>
@@ -624,9 +636,10 @@ export default function AdminManagerDashboard({
                                             <td className="px-4 py-3.5 text-center whitespace-nowrap">
                                                 {item.is_urgent ? (
                                                     <span className="bg-red-100 text-red-800 px-2 py-0.5 rounded font-black text-[9px] uppercase shadow-sm">
-                                                        {__('URGENT')}{' '}</span>
+                                                        {__('URGENT')}
+                                                    </span>
                                                 ) : (
-                                                    <span className="text-gray-400 text-[10px] font-medium">{__('Normal')}{' '}</span>
+                                                    <span className="text-gray-400 text-[10px] font-medium">{__('Normal')}</span>
                                                 )}
                                             </td>
                                             <td className="px-4 py-3.5 text-right whitespace-nowrap">
@@ -639,7 +652,7 @@ export default function AdminManagerDashboard({
                                                                 numero: item.numero,
                                                                 nature: item.nature,
                                                                 devise: item.devise,
-                                                                caisse: item.caisseAttribuee || __('Caisse principale'),
+                                                                caisse: item.caisseAttribuee || 'Caisse principale',
                                                                 observation: item.observation,
                                                                 motifRejet: item.motifRejet,
                                                                 lignes: item.lignes.map((line) => ({
@@ -654,7 +667,8 @@ export default function AdminManagerDashboard({
                                                             })}
                                                             className="rounded border border-amber-600 px-2.5 py-1 text-[11px] font-bold text-amber-800 hover:bg-amber-50 transition"
                                                         >
-                                                            {__('Corriger')}{' '}</button>
+                                                            {__('Corriger')}
+                                                        </button>
                                                     )}
                                                     {item.canDecide && (
                                                         <button
@@ -667,9 +681,10 @@ export default function AdminManagerDashboard({
                                                             }}
                                                             className="px-2.5 py-1 bg-[#04326D] hover:bg-[#06428f] text-white rounded font-bold text-[11px] shadow-sm transition"
                                                         >
-                                                            {__('Examiner & Viser')}{' '}</button>
+                                                            {__('Examiner & Viser')}
+                                                        </button>
                                                     )}
-                                                    <div className="w-px h-4 bg-gray-300 mx-1"></div>
+                                                    <div className="w-px h-4 bg-gray-300 mx-1" />
                                                     <IconButton
                                                         title="Aperçu avant impression (Paysage)"
                                                         onClick={() => handlePrintPreview(item)}
@@ -696,18 +711,19 @@ export default function AdminManagerDashboard({
                         <div className="p-3 border-b border-[#E2E8F0] bg-gray-50 flex justify-between items-center">
                             <h3 className="text-xs font-bold text-[#0B192C] uppercase flex items-center gap-1.5">
                                 <Building2 className="w-3.5 h-3.5 text-[#04326D]" />
-                                {__('Synthèse par Projet')}{' '}</h3>
-                            <span className="text-[10px] text-gray-500 font-semibold">{projectsStats.length} {__('projets')}{' '}</span>
+                                {__('Synthèse par Projet')}
+                            </h3>
+                            <span className="text-[10px] text-gray-500 font-semibold">{projectsStats.length} {__('projets')}</span>
                         </div>
                         <div className="max-h-56 overflow-y-auto">
                             <table className="w-full text-left text-xs">
                                 <thead className="bg-[#0B192C] text-white text-[9px] uppercase font-bold sticky top-0">
                                     <tr>
-                                        <th className="px-3 py-2">{__('Projet')}{' '}</th>
-                                        <th className="px-3 py-2 text-center">{__('Dossiers')}{' '}</th>
-                                        <th className="px-3 py-2 text-center">{__('À Viser')}{' '}</th>
-                                        <th className="px-3 py-2 text-right">{__('Total USD')}{' '}</th>
-                                        <th className="px-3 py-2 text-right">{__('Total FC')}{' '}</th>
+                                        <th className="px-3 py-2">{__('Projet')}</th>
+                                        <th className="px-3 py-2 text-center">{__('Dossiers')}</th>
+                                        <th className="px-3 py-2 text-center">{__('À Viser')}</th>
+                                        <th className="px-3 py-2 text-right">{__('Total USD')}</th>
+                                        <th className="px-3 py-2 text-right">{__('Total FC')}</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100 text-gray-700 text-[11px]">
@@ -741,7 +757,8 @@ export default function AdminManagerDashboard({
                     <header className="p-4 border-b border-[#E2E8F0] flex flex-col md:flex-row justify-between items-center gap-4 bg-gray-50/50">
                         <div>
                             <h2 className="text-[13px] font-bold text-[#0B192C] uppercase tracking-wider flex items-center gap-2">
-                                {__('Historique Global des Réquisitions')}{' '}<span className="bg-gray-200 text-gray-700 px-2 py-0.5 rounded-full text-[10px]">{filteredHistory.length}</span>
+                                {__('Historique Global des Réquisitions')}
+                                <span className="bg-gray-200 text-gray-700 px-2 py-0.5 rounded-full text-[10px]">{filteredHistory.length}</span>
                             </h2>
                         </div>
 
@@ -753,10 +770,10 @@ export default function AdminManagerDashboard({
                                     onChange={(e) => setHistoryStatusFilter(e.target.value)}
                                     className="text-xs border-none bg-transparent focus:ring-0 py-0.5 pl-1 pr-6 cursor-pointer text-gray-700 font-medium"
                                 >
-                                    <option value="All">{__('Tous les statuts')}{' '}</option>
-                                    <option value="En cours">{__('En cours de traitement')}{' '}</option>
-                                    <option value="Finalisé">{__('Finalisés (PR Validé)')}{' '}</option>
-                                    <option value="Rejeté">{__('Renvoyés / Rejetés')}{' '}</option>
+                                    <option value="All">{__('Tous les statuts')}</option>
+                                    <option value="En cours">{__('En cours de traitement')}</option>
+                                    <option value="Finalisé">{__('Finalisés (PR Validé)')}</option>
+                                    <option value="Rejeté">{__('Renvoyés / Rejetés')}</option>
                                 </select>
                             </div>
                             <div className="relative">
@@ -775,12 +792,12 @@ export default function AdminManagerDashboard({
                         <table className="w-full text-left text-xs border-collapse">
                             <thead>
                                 <tr className="bg-[#0B192C] text-white uppercase text-[10px] font-bold tracking-wider">
-                                    <th className="px-4 py-3">{__('Numéro')}{' '}</th>
-                                    <th className="px-4 py-3">{__('Initiateur')}{' '}</th>
-                                    <th className="px-4 py-3">{__('Projet')}{' '}</th>
-                                    <th className="px-4 py-3 text-right">{__('Montant')}{' '}</th>
-                                    <th className="px-4 py-3">{__('Statut')}{' '}</th>
-                                    <th className="px-4 py-3 text-right">{__('Historique & PDF')}{' '}</th>
+                                    <th className="px-4 py-3">{__('Numéro')}</th>
+                                    <th className="px-4 py-3">{__('Initiateur')}</th>
+                                    <th className="px-4 py-3">{__('Projet')}</th>
+                                    <th className="px-4 py-3 text-right">{__('Montant')}</th>
+                                    <th className="px-4 py-3">{__('Statut')}</th>
+                                    <th className="px-4 py-3 text-right">{__('Historique & PDF')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-[#E2E8F0] text-gray-700">
@@ -793,12 +810,14 @@ export default function AdminManagerDashboard({
                                         <td className="px-4 py-3">
                                             <span className={`rounded px-2.5 py-1 text-[10px] font-bold border ${
                                                 item.statusCode.startsWith('returned_') || item.statusCode === 'rejetee'
-                                                    ? "bg-red-50 text-red-800 border-red-200"
+                                                    ? 'bg-red-50 text-red-800 border-red-200'
                                                     : ['completed', 'decaisse', 'cloture'].includes(item.statusCode)
-                                                      ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                                                      : "bg-blue-50 text-[#04326D] border-blue-200"
+                                                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                                      : item.statusCode === 'archived_unprocessed'
+                                                        ? 'bg-slate-100 text-slate-700 border-slate-300'
+                                                        : 'bg-amber-50 text-amber-800 border-amber-200'
                                             }`}>
-                                                {item.is_urgent ? __('URGENT ·') : ''}{item.statusLabel}
+                                                {item.is_urgent ? `${__('URGENT')} · ` : ''}{item.statusLabel}
                                             </span>
                                         </td>
                                         <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -808,8 +827,9 @@ export default function AdminManagerDashboard({
                                                     onClick={() => setHistorySelected(item)}
                                                     className="rounded border border-[#04326D] px-2.5 py-1 text-[11px] font-bold text-[#04326D] hover:bg-blue-50 transition"
                                                 >
-                                                    {__('Consulter Visas')}{' '}</button>
-                                                <div className="w-px h-4 bg-gray-300 mx-1"></div>
+                                                    {__('Consulter Visas')}
+                                                </button>
+                                                <div className="w-px h-4 bg-gray-300 mx-1" />
                                                 <IconButton
                                                     title="Télécharger le PDF"
                                                     onClick={() => handleDownloadPdf(item.id, item.numero)}
@@ -820,7 +840,7 @@ export default function AdminManagerDashboard({
                                     </tr>
                                 ))}
                                 {filteredHistory.length === 0 && (
-                                    <tr><td colSpan={6} className="py-8 text-center text-gray-400 italic">{__('Aucune réquisition dans l\'historique selon vos critères.')}{' '}</td></tr>
+                                    <tr><td colSpan={6} className="py-8 text-center text-gray-400 italic">{__("Aucune réquisition dans l'historique selon vos critères.")}</td></tr>
                                 )}
                             </tbody>
                         </table>
@@ -836,47 +856,51 @@ export default function AdminManagerDashboard({
                             <div>
                                 <span className="text-[10px] uppercase font-bold text-[#F58F20] tracking-wider flex items-center gap-1.5">
                                     <ShieldCheck className="w-3.5 h-3.5" />
-                                    {__('VISA 4 : EXAMEN & CONTRÔLE ADMINISTRATIF (PAM)')}{' '}</span>
+                                    {__('VISA 4 : EXAMEN & CONTRÔLE ADMINISTRATIF (PAM)')}
+                                </span>
                                 <h2 className="text-base font-bold text-[#0B192C] mt-1">
-                                    {__('Réquisition N°')}{' '}{selected.numero} ({selected.nature})
+                                    {__('Réquisition N°')} {selected.numero} ({selected.nature})
                                 </h2>
                                 <p className="text-[11px] text-gray-500 mt-0.5">
-                                    {__('Initiée par')}{' '}<strong className="text-gray-800">{selected.initiateurNom}</strong> {__('• Projet :')}{' '}{selected.projet} {__('• Date :')}{' '}{selected.dateSoumission}
+                                    {__('Initiée par')} <strong className="text-gray-800">{selected.initiateurNom}</strong> • {__('Projet :')} {selected.projet} • {__('Date :')} {selected.dateSoumission}
                                 </p>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setSelected(null)}
-                                className="text-gray-400 hover:text-gray-600 font-bold text-xl leading-none transition"
+                                className="text-gray-400 hover:text-gray-600 font-bold leading-none transition"
+                                aria-label={__('Fermer')}
                             >
-                                {__('?')}{' '}</button>
+                                <X className="w-5 h-5" />
+                            </button>
                         </header>
 
                         {selected.observation && (
                             <div className="p-3 bg-amber-50 border-l-4 border-[#F58F20] text-xs text-gray-800 rounded-r shadow-sm">
-                                <strong>{__('Observation / Contexte :')}{' '}</strong> {selected.observation}
+                                <strong>{__('Observation / Contexte :')}</strong> {selected.observation}
                             </div>
                         )}
 
                         {selected.derniere_observation && (
                             <div className="p-3 bg-blue-50 border-l-4 border-[#04326D] text-xs text-gray-800 rounded-r shadow-sm">
-                                <strong>{__('Dernière remarque enregistrée :')}{' '}</strong> {selected.derniere_observation}
+                                <strong>{__('Dernière remarque enregistrée :')}</strong> {selected.derniere_observation}
                             </div>
                         )}
 
                         <div>
                             <h3 className="text-xs font-bold text-[#0B192C] uppercase tracking-wider mb-2">
-                                {__('Articles & Devis Attachés (Conformité Administrative)')}{' '}</h3>
+                                {__('Articles & Devis Attachés (Conformité Administrative)')}
+                            </h3>
                             <div className="border border-[#B2BED6] rounded overflow-hidden shadow-sm">
                                 <table className="w-full text-left text-xs">
                                     <thead className="bg-[#0B192C] text-white font-bold tracking-wider uppercase text-[10px]">
                                         <tr>
-                                            <th className="p-2.5">{__('Désignation')}{' '}</th>
-                                            <th className="p-2.5">{__('Code Budget (MP)')}{' '}</th>
-                                            <th className="p-2.5 text-right">{__('Qté/Durée')}{' '}</th>
-                                            <th className="p-2.5 text-right">{__('Prix Unitaire')}{' '}</th>
-                                            <th className="p-2.5 text-right">{__('Total')}{' '}</th>
-                                            <th className="p-2.5">{__('Pièces Jointes')}{' '}</th>
+                                            <th className="p-2.5">{__('Désignation')}</th>
+                                            <th className="p-2.5">{__('Code Budget (MP)')}</th>
+                                            <th className="p-2.5 text-right">{__('Qté/Durée')}</th>
+                                            <th className="p-2.5 text-right">{__('Prix Unitaire')}</th>
+                                            <th className="p-2.5 text-right">{__('Total')}</th>
+                                            <th className="p-2.5">{__('Pièces Jointes')}</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-gray-200 text-gray-700">
@@ -897,13 +921,14 @@ export default function AdminManagerDashboard({
                                                                     <span className="truncate max-w-[120px] font-semibold" title={f.description}>{f.nom}</span>
                                                                     {f.fileUrl && (
                                                                         <a href={f.fileUrl} target="_blank" rel="noreferrer" className="underline font-bold ml-2">
-                                                                            {__('Ouvrir')}{' '}</a>
+                                                                            {__('Ouvrir')}
+                                                                        </a>
                                                                     )}
                                                                 </div>
                                                             ))}
                                                         </div>
                                                     ) : (
-                                                        <span className="text-gray-400 italic text-[10px]">{__('Aucun justificatif')}{' '}</span>
+                                                        <span className="text-gray-400 italic text-[10px]">{__('Aucun justificatif')}</span>
                                                     )}
                                                 </td>
                                             </tr>
@@ -911,11 +936,11 @@ export default function AdminManagerDashboard({
                                     </tbody>
                                     <tfoot className="bg-gray-50 font-bold border-t border-gray-200">
                                         <tr>
-                                            <td colSpan={4} className="p-2.5 text-right uppercase tracking-wider text-[10px] text-gray-500">{__('Montant Total Général :')}{' '}</td>
+                                            <td colSpan={4} className="p-2.5 text-right uppercase tracking-wider text-[10px] text-gray-500">{__('Montant Total Général :')}</td>
                                             <td className="p-2.5 text-right text-[#04326D] text-sm font-mono">
                                                 {money(selected.montantTotal, selected.devise)}
                                             </td>
-                                            <td></td>
+                                            <td />
                                         </tr>
                                     </tfoot>
                                 </table>
@@ -928,12 +953,13 @@ export default function AdminManagerDashboard({
                                     <div className="space-y-3">
                                         <div>
                                             <label className="block text-[11px] font-bold text-gray-700 mb-1">
-                                                {__('Observations du PAM (Optionnel lors de la validation) :')}{' '}</label>
+                                                {__('Observations du PAM (Optionnel lors de la validation) :')}
+                                            </label>
                                             <textarea
                                                 rows={2}
                                                 value={observationApprobation}
                                                 onChange={(e) => setObservationApprobation(e.target.value)}
-                                                placeholder="Ajouter une observation ou recommandation administrative pour la Finance et la Direction..."
+                                                placeholder="Ajouter une observation ou recommandation administrative pour la Direction Générale..."
                                                 className="w-full border border-gray-300 rounded p-2 text-xs focus:outline-none focus:border-[#04326D] focus:ring-1 focus:ring-[#04326D]"
                                             />
                                         </div>
@@ -945,7 +971,8 @@ export default function AdminManagerDashboard({
                                                 className="px-3.5 py-1.5 border border-red-300 text-red-600 hover:bg-red-50 rounded text-xs font-bold transition flex items-center gap-1.5 shadow-sm"
                                             >
                                                 <Ban className="w-3.5 h-3.5" />
-                                                {__('Rejeter / Renvoyer au Chef de Projet')}{' '}</button>
+                                                {__('Rejeter / Renvoyer au Chef de Projet')}
+                                            </button>
 
                                             <div className="flex gap-2">
                                                 <button
@@ -953,14 +980,15 @@ export default function AdminManagerDashboard({
                                                     onClick={() => setSelected(null)}
                                                     className="px-4 py-1.5 border rounded text-xs font-semibold text-gray-600 hover:bg-gray-50 transition shadow-sm"
                                                 >
-                                                    {__('Fermer')}{' '}</button>
+                                                    {__('Fermer')}
+                                                </button>
                                                 <button
                                                     type="button"
                                                     onClick={handleTriggerApprove}
                                                     className="px-4 py-1.5 bg-[#10B981] hover:bg-[#059669] text-white rounded text-xs font-bold shadow flex items-center gap-1.5 transition"
                                                 >
-                                                    <span>{__('Accorder Visa PAM')}{' '}</span>
-                                                    <span>{__('?')}{' '}</span>
+                                                    <span>{__('Accorder Visa PAM')}</span>
+                                                    <span>→</span>
                                                 </button>
                                             </div>
                                         </div>
@@ -969,13 +997,15 @@ export default function AdminManagerDashboard({
                                     <div className="bg-red-50 p-4 rounded border border-red-200 space-y-3 shadow-inner">
                                         <div className="flex justify-between items-center">
                                             <h4 className="text-xs font-bold text-red-800 uppercase flex items-center gap-1.5">
-                                                <Ban className="w-3.5 h-3.5" /> {__('Motif du Rejet Administratif (Retour au Chef de Projet) *')}{' '}</h4>
+                                                <Ban className="w-3.5 h-3.5" /> {__('Motif du Rejet Administratif (Retour au Chef de Projet) *')}
+                                            </h4>
                                             <button
                                                 type="button"
                                                 onClick={() => setRejecting(false)}
                                                 className="text-xs text-gray-500 hover:text-gray-800 font-semibold transition"
                                             >
-                                                {__('Annuler')}{' '}</button>
+                                                {__('Annuler')}
+                                            </button>
                                         </div>
                                         <textarea
                                             rows={3}
@@ -984,14 +1014,15 @@ export default function AdminManagerDashboard({
                                             placeholder="Précisez obligatoirement le motif du rejet administratif qui sera transmis au Project Manager..."
                                             className="w-full border border-red-300 rounded p-2 text-xs focus:outline-none focus:ring-1 focus:ring-red-500 bg-white shadow-sm"
                                             required
-                                        ></textarea>
+                                        />
                                         <div className="flex justify-end gap-2">
                                             <button
                                                 type="button"
                                                 onClick={() => setRejecting(false)}
                                                 className="px-3 py-1.5 border border-red-200 rounded text-xs bg-white text-gray-700 hover:bg-gray-50 transition"
                                             >
-                                                {__('Annuler')}{' '}</button>
+                                                {__('Annuler')}
+                                            </button>
                                             <button
                                                 type="button"
                                                 onClick={handleReject}
@@ -1018,15 +1049,18 @@ export default function AdminManagerDashboard({
                                 <Lock className="w-5 h-5 text-[#04326D]" />
                             </div>
                             <h3 className="text-[13px] font-black uppercase text-[#0B192C] tracking-wider">
-                                {__('Visa Administratif du PAM')}{' '}</h3>
+                                {__('Visa Administratif du PAM')}
+                            </h3>
                             <p className="text-[10px] text-gray-500 mt-1">
-                                {__('Signataire :')}{' '}<strong>{user.name}</strong> {__('(PAM)')}{' '}</p>
+                                {__('Signataire :')} <strong>{user.name}</strong> {__('(PAM)')}
+                            </p>
                         </div>
 
                         <form onSubmit={handleConfirmSignature} className="space-y-4">
                             <div>
                                 <label className="block text-[11px] font-bold text-gray-700 mb-1.5">
-                                    {__('Mot de passe pour signer le visa du PAM :')}{' '}</label>
+                                    {__('Mot de passe pour signer le visa du PAM :')}
+                                </label>
                                 <input
                                     type="password"
                                     placeholder="••••••••"
@@ -1039,7 +1073,8 @@ export default function AdminManagerDashboard({
                             </div>
 
                             <p className="text-[10px] text-gray-500 leading-tight bg-gray-50 p-2 rounded border border-gray-100">
-                                {__('Un certificat électronique unique sera apposé et la demande sera transmise au service Finance pour contrôle budgétaire.')}{' '}</p>
+                                {__('Un certificat électronique unique sera apposé et la demande sera transmise à la Direction Générale pour approbation finale.')}
+                            </p>
 
                             <div className="flex justify-end gap-2 pt-2 border-t">
                                 <button
@@ -1047,7 +1082,8 @@ export default function AdminManagerDashboard({
                                     onClick={() => setPasswordModalOpen(false)}
                                     className="px-3.5 py-1.5 border border-gray-300 rounded text-xs font-semibold text-gray-600 hover:bg-gray-50 transition shadow-sm"
                                 >
-                                    {__('Annuler')}{' '}</button>
+                                    {__('Annuler')}
+                                </button>
                                 <button
                                     type="submit"
                                     disabled={processing}
@@ -1071,7 +1107,7 @@ export default function AdminManagerDashboard({
                             setRequisitions((items) => items.filter((item) => item.id !== correcting.id));
                             setCorrecting(null);
                             setToast({
-                                type: "success",
+                                type: 'success',
                                 message: `Réquisition ${correcting.numero} corrigée et resoumise avec succès.`,
                             });
                         }}
@@ -1090,21 +1126,21 @@ export default function AdminManagerDashboard({
                     >
                         <header className="flex items-start justify-between border-b pb-3">
                             <div>
-                                <h2 className="text-base font-bold text-[#0B192C]">{__('Réquisition')}{' '}{historySelected.numero}</h2>
+                                <h2 className="text-base font-bold text-[#0B192C]">{__('Réquisition')} {historySelected.numero}</h2>
                                 <p className="mt-1 text-xs text-gray-500">
-                                    {__('Initiateur:')}{' '}<strong>{historySelected.initiateurNom}</strong> {__('· Projet:')}{' '}<strong>{historySelected.projet}</strong> {__('· Montant:')}{' '}<strong className="text-[#04326D] font-mono">{money(historySelected.montantTotal, historySelected.devise)}</strong>
+                                    {__('Initiateur:')} <strong>{historySelected.initiateurNom}</strong> · {__('Projet:')} <strong>{historySelected.projet}</strong> · {__('Montant:')} <strong className="text-[#04326D] font-mono">{money(historySelected.montantTotal, historySelected.devise)}</strong>
                                 </p>
                             </div>
-                            <button type="button" onClick={() => setHistorySelected(null)} aria-label="Fermer" className="text-gray-400 hover:text-gray-600 transition">
-                                <span className="text-2xl leading-none">{__('?')}{' '}</span>
+                            <button type="button" onClick={() => setHistorySelected(null)} aria-label={__('Fermer')} className="text-gray-400 hover:text-gray-600 transition">
+                                <X className="w-5 h-5" />
                             </button>
                         </header>
                         <div>
-                            <h3 className="mb-3 text-[11px] font-bold uppercase tracking-widest text-[#F58F20]">{__('Circuit d’approbation')}{' '}</h3>
+                            <h3 className="mb-3 text-[11px] font-bold uppercase tracking-widest text-[#F58F20]">{__('Circuit d’approbation')}</h3>
                             <WorkflowStepper statusCode={historySelected.statusCode} isUrgent={historySelected.is_urgent} />
                         </div>
                         <div>
-                            <h3 className="mb-3 text-[11px] font-bold uppercase tracking-widest text-[#F58F20]">{__('Historique des visas électroniques')}{' '}</h3>
+                            <h3 className="mb-3 text-[11px] font-bold uppercase tracking-widest text-[#F58F20]">{__('Historique des visas électroniques')}</h3>
                             <SignatureHistory signatures={historySelected.signatures} />
                         </div>
                     </div>

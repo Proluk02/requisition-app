@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Requisition;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -25,10 +26,18 @@ class RequisitionReadyForPaymentRequest extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
+        $this->requisition->loadMissing([
+            'demandes.justificatifs',
+            'demandes.splits',
+            'signatures.user',
+            'project',
+            'user',
+        ]);
+
         $nature = $this->requisition->nature_requisition;
         $montant = number_format((float) $this->requisition->montant_total, 2, ',', ' ');
 
-        return (new MailMessage)
+        $mail = (new MailMessage)
             ->subject(__('Payment Request à établir — Réquisition :numero (:nature)', [
                 'numero' => $this->requisition->numero_requisition,
                 'nature' => $nature,
@@ -49,5 +58,18 @@ class RequisitionReadyForPaymentRequest extends Notification
             ->line(__('Caisse / Source retenue : :caisse', ['caisse' => $this->requisition->caisse_decaissement]))
             ->action(__('Créer le Payment Request'), route('dashboard'))
             ->line(__('Merci de compléter les informations requises (Fournisseur ou Code Staff, Banque, Facture) puis d’imprimer le formulaire pour signature physique.'));
+
+        try {
+            $pdf = Pdf::loadView('pdf.requisition', ['requisition' => $this->requisition])
+                ->setPaper('a4', 'landscape')
+                ->output();
+
+            $fileName = 'Requisition_'.str_replace(['/', '\\'], '-', $this->requisition->numero_requisition).'.pdf';
+            $mail->attachData($pdf, $fileName, ['mime' => 'application/pdf']);
+        } catch (\Throwable $e) {
+            \Log::warning('Attachement PDF échoué dans RequisitionReadyForPaymentRequest: '.$e->getMessage());
+        }
+
+        return $mail;
     }
 }

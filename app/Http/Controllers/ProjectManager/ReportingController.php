@@ -35,7 +35,7 @@ class ReportingController extends Controller
 
         [$startDate, $endDate, $labelPeriode] = $this->calculateDateRange($typePeriode, $annee, $mois, $trimestre);
 
-        $query = Requisition::with(['user', 'demandes', 'cashier'])
+        $query = Requisition::with(['user', 'demandes', 'paymentRequest'])
             ->whereBetween('created_at', [$startDate, $endDate]);
 
         if ($project) {
@@ -47,29 +47,43 @@ class ReportingController extends Controller
 
         $allRequisitions = $query->orderBy('created_at')->get();
 
-        $totalSoumisUSD = (float) $allRequisitions->where('devise', 'USD')->sum('montant_total');
-        $totalSoumisFC = (float) $allRequisitions->where('devise', 'FC')->sum('montant_total');
-
-        $decaissees = $allRequisitions->where('status', 'decaisse');
-        $totalDecaisseUSD = (float) $decaissees->where('devise', 'USD')->sum('montant_total');
-        $totalDecaisseFC = (float) $decaissees->where('devise', 'FC')->sum('montant_total');
-
-        $enCours = $allRequisitions->whereIn('status', [
+        $finalizedStatuses = ['completed', 'decaisse', 'cloture'];
+        $rejectedStatuses = ['rejetee', 'archived_unprocessed'];
+        $inProgressStatuses = [
             'draft',
+            'urgent_direction',
+            'returned_to_beneficiary',
             'returned_to_project_manager',
             'returned_to_finance',
             'returned_to_admin_manager',
+            'returned_to_urgent_initiator',
             'visa_mp',
             'visa_pam',
             'controle_finance',
             'visa_admin',
+            'ready_for_payment_request',
+            'pr_draft',
             'decaissement_caisse',
-        ]);
-        $totalEnCoursUSD = (float) $enCours->where('devise', 'USD')->sum('montant_total');
-        $totalEnCoursFC = (float) $enCours->where('devise', 'FC')->sum('montant_total');
+        ];
 
-        $rejetees = $allRequisitions->where('status', 'rejetee');
+        $totalSoumisUSD = (float) $allRequisitions->where('devise', 'USD')->sum('montant_total');
+        $totalSoumisFC = (float) $allRequisitions->whereIn('devise', ['FC', 'CDF'])->sum('montant_total');
+        $totalSoumisEUR = (float) $allRequisitions->where('devise', 'EUR')->sum('montant_total');
+
+        $decaissees = $allRequisitions->whereIn('status', $finalizedStatuses);
+        $totalDecaisseUSD = (float) $decaissees->where('devise', 'USD')->sum('montant_total');
+        $totalDecaisseFC = (float) $decaissees->whereIn('devise', ['FC', 'CDF'])->sum('montant_total');
+        $totalDecaisseEUR = (float) $decaissees->where('devise', 'EUR')->sum('montant_total');
+
+        $enCours = $allRequisitions->whereIn('status', $inProgressStatuses);
+        $totalEnCoursUSD = (float) $enCours->where('devise', 'USD')->sum('montant_total');
+        $totalEnCoursFC = (float) $enCours->whereIn('devise', ['FC', 'CDF'])->sum('montant_total');
+        $totalEnCoursEUR = (float) $enCours->where('devise', 'EUR')->sum('montant_total');
+
+        $rejetees = $allRequisitions->whereIn('status', $rejectedStatuses);
         $totalRejeteUSD = (float) $rejetees->where('devise', 'USD')->sum('montant_total');
+        $totalRejeteFC = (float) $rejetees->whereIn('devise', ['FC', 'CDF'])->sum('montant_total');
+        $totalRejeteEUR = (float) $rejetees->where('devise', 'EUR')->sum('montant_total');
 
         $achats = $allRequisitions->where('nature_requisition', 'Achat');
         $services = $allRequisitions->where('nature_requisition', 'Service');
@@ -115,32 +129,45 @@ class ReportingController extends Controller
                 'countRejetees' => $rejetees->count(),
                 'totalSoumisUSD' => $totalSoumisUSD,
                 'totalSoumisFC' => $totalSoumisFC,
+                'totalSoumisEUR' => $totalSoumisEUR,
                 'totalDecaisseUSD' => $totalDecaisseUSD,
                 'totalDecaisseFC' => $totalDecaisseFC,
+                'totalDecaisseEUR' => $totalDecaisseEUR,
                 'totalEnCoursUSD' => $totalEnCoursUSD,
                 'totalEnCoursFC' => $totalEnCoursFC,
+                'totalEnCoursEUR' => $totalEnCoursEUR,
                 'totalRejeteUSD' => $totalRejeteUSD,
+                'totalRejeteFC' => $totalRejeteFC,
+                'totalRejeteEUR' => $totalRejeteEUR,
                 'countAchats' => $achats->count(),
                 'countServices' => $services->count(),
                 'totalAchatsUSD' => (float) $achats->where('devise', 'USD')->sum('montant_total'),
+                'totalAchatsFC' => (float) $achats->whereIn('devise', ['FC', 'CDF'])->sum('montant_total'),
+                'totalAchatsEUR' => (float) $achats->where('devise', 'EUR')->sum('montant_total'),
                 'totalServicesUSD' => (float) $services->where('devise', 'USD')->sum('montant_total'),
+                'totalServicesFC' => (float) $services->whereIn('devise', ['FC', 'CDF'])->sum('montant_total'),
+                'totalServicesEUR' => (float) $services->where('devise', 'EUR')->sum('montant_total'),
             ],
             'lignesVentilation' => $lignesVentilation,
-            'requisitions' => $allRequisitions->map(fn (Requisition $r) => [
-                'id' => $r->id,
-                'numero' => $r->numero_requisition,
-                'date' => $r->created_at->format('d/m/Y'),
-                'demandeur' => $r->user?->name ?? 'Agent',
-                'nature' => $r->nature_requisition,
-                'montant' => (float) $r->montant_total,
-                'devise' => $r->devise,
-                'caisse' => $r->caisse_decaissement,
-                'status' => $r->status,
-                'is_decaissee' => $r->status === 'decaisse',
-                'mode_paiement' => $r->mode_paiement,
-                'reference_paiement' => $r->reference_paiement,
-                'date_decaissement' => $r->date_decaissement?->format('d/m/Y'),
-            ])->values()->all(),
+            'requisitions' => $allRequisitions->map(function (Requisition $r) use ($finalizedStatuses) {
+                $pr = $r->paymentRequest;
+
+                return [
+                    'id' => $r->id,
+                    'numero' => $r->numero_requisition,
+                    'date' => $r->created_at->format('d/m/Y'),
+                    'demandeur' => $r->user?->name ?? 'Agent',
+                    'nature' => $r->nature_requisition,
+                    'montant' => (float) $r->montant_total,
+                    'devise' => $r->devise,
+                    'caisse' => $pr?->caisse_label ?: ($r->caisse_decaissement ?? 'Caisse principale'),
+                    'status' => $r->status,
+                    'is_decaissee' => in_array($r->status, $finalizedStatuses, true),
+                    'mode_paiement' => $pr?->voucher_type ?? $r->mode_paiement,
+                    'reference_paiement' => $pr?->voucher_number ?? $r->reference_paiement,
+                    'date_decaissement' => $pr?->validated_at?->format('d/m/Y') ?? $r->date_decaissement?->format('d/m/Y'),
+                ];
+            })->values()->all(),
             'availableProjects' => $availableProjects,
         ]);
     }

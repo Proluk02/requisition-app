@@ -151,18 +151,22 @@ class DashboardController extends Controller
     {
         $canManagePr = $user->canActAsRole('purchaser');
 
-        $requisitions = Requisition::with([
+        $approvedRequisitions = Requisition::with([
                 'user',
                 'project',
                 'demandes.splits',
                 'signatures.user',
                 'paymentRequest:id,requisition_id,voucher_number,status,is_locked',
             ])
-            ->where('is_archived', false)
-            ->where('nature_requisition', 'Achat')
+            ->where(function ($q) {
+                $q->where('is_archived', false)->orWhereNull('is_archived');
+            })
             ->whereIn('status', ['ready_for_payment_request', 'pr_draft', 'completed'])
             ->orderByDesc('updated_at')
-            ->get()
+            ->get();
+
+        $requisitions = $approvedRequisitions
+            ->filter(fn (Requisition $r) => strtolower(trim((string) $r->nature_requisition)) === 'achat')
             ->map(fn (Requisition $r) => [
                 'id' => (string) $r->id,
                 'numero' => $r->numero_requisition,
@@ -187,9 +191,20 @@ class DashboardController extends Controller
             ->values()
             ->all();
 
+        // Permet d'informer l'Acheteur s'il existe des dossiers "Service" approuvés (gérés par le Manager de Projet)
+        $servicePendingInfo = $approvedRequisitions
+            ->filter(fn (Requisition $r) => strtolower(trim((string) $r->nature_requisition)) === 'service' && $r->status === 'ready_for_payment_request')
+            ->map(fn (Requisition $r) => [
+                'numero' => $r->numero_requisition,
+                'projet' => $r->projet,
+            ])
+            ->values()
+            ->all();
+
         return Inertia::render('Purchaser/Dashboard', [
             'requisitions' => $requisitions,
             'canManagePr' => $canManagePr,
+            'servicePendingInfo' => $servicePendingInfo,
             'delegationInfo' => $this->buildDelegationInfo($user, 'purchaser'),
         ]);
     }

@@ -186,6 +186,7 @@ class RequisitionController extends Controller
             'articles.*.id' => ['required', 'string', 'distinct'],
             'articles.*.activite' => ['required', 'string', 'max:255'],
             'articles.*.code_all_budget' => ['nullable', 'string', 'max:255'],
+            'articles.*.code_allocation' => ['nullable', 'string', 'max:255'],
             'articles.*.nature' => ['nullable', 'string'],
             'articles.*.quantiteOuDuree' => ['required', 'numeric', 'min:0'],
             'articles.*.unite' => ['nullable', 'string', 'max:255'],
@@ -216,9 +217,15 @@ class RequisitionController extends Controller
             $montantTotal = 0;
             $observation = $validated['observation'] ?? null;
 
+            if ($resubmissionStatus === 'visa_mp') {
+                $budgetService->releaseForRequisition($lockedRequisition);
+            }
+
             foreach ($validated['articles'] as $articleIndex => $artData) {
                 $demande = $demandes->get($artData['id']);
-                if (! $demande) continue;
+                if (! $demande) {
+                    continue;
+                }
 
                 $qte = (float) $artData['quantiteOuDuree'];
                 $pu = (float) $artData['prixUnitaire'];
@@ -226,7 +233,7 @@ class RequisitionController extends Controller
                 $isService = strtolower($natureRequisition) === 'service';
                 $montantTotal += $totalLigne;
 
-                $codePrincipal = trim((string) ($artData['code_all_budget'] ?? ''));
+                $codePrincipal = trim((string) ($artData['code_all_budget'] ?? $artData['code_allocation'] ?? ''));
                 $splitsData = $artData['splits'] ?? [];
 
                 if (! empty($splitsData)) {
@@ -266,7 +273,9 @@ class RequisitionController extends Controller
 
                 foreach ($request->file("articles.{$articleIndex}.justificatifs", []) as $justificatifIndex => $fileData) {
                     $uploadedFile = is_array($fileData) ? ($fileData['file'] ?? null) : $fileData;
-                    if (! $uploadedFile instanceof UploadedFile || ! $uploadedFile->isValid()) continue;
+                    if (! $uploadedFile instanceof UploadedFile || ! $uploadedFile->isValid()) {
+                        continue;
+                    }
 
                     $metadata = $request->input("articles.{$articleIndex}.justificatifs.{$justificatifIndex}", []);
                     $path = $uploadedFile->store('requisition-attachments', 'public');
@@ -302,9 +311,12 @@ class RequisitionController extends Controller
                 $budgetService->engageForRequisition($lockedRequisition, $activeRate);
             }
 
+            $isPmCorrection = $user->canActAsRole('project_manager', $lockedRequisition->project_id)
+                && $resubmissionStatus === 'visa_mp';
+
             $correctionRole = match (true) {
-                $user->hasRole('project_manager') => 'project_manager',
-                $user->hasRole('finance') => 'finance',
+                $isPmCorrection => 'project_manager',
+                $user->canActAsRole('finance') => 'finance',
                 default => 'initiator',
             };
 
@@ -314,14 +326,23 @@ class RequisitionController extends Controller
                 : null;
             $nomCustom = $source ? "{$user->name} (P.O. / Intérim de {$source->name})" : null;
 
+            // Si le PM corrige et transmet directement aux Finances (visa_mp),
+            // on appose une signature électronique officielle 'approved' pour le visa MP.
+            $signatureAction = $isPmCorrection ? 'approved' : 'resubmitted';
+            $commentaire = $isPmCorrection
+                ? ($rejection?->commentaire
+                    ? "Visa MP après correction suite au rejet : {$rejection->commentaire}"
+                    : "Visa MP après correction (statut précédent : {$previousStatus}).")
+                : ($rejection?->commentaire
+                    ? "Correction après rejet : {$rejection->commentaire}"
+                    : "Correction enregistrée après retour au statut {$previousStatus}.");
+
             $this->enregistrerSignature(
                 requisition: $lockedRequisition,
                 user: $user,
                 roleSignataire: $correctionRole,
-                action: 'resubmitted',
-                commentaire: $rejection?->commentaire
-                    ? "Correction après rejet : {$rejection->commentaire}"
-                    : "Correction enregistrée après retour au statut {$previousStatus}.",
+                action: $signatureAction,
+                commentaire: $commentaire,
                 nomSignataireCustom: $nomCustom
             );
         });
@@ -352,11 +373,18 @@ class RequisitionController extends Controller
     {
         $isOwner = $requisition->user_id === $user->id;
 
-        if ($isOwner && $requisition->status === 'returned_to_beneficiary') return 'draft';
+        if ($isOwner && $requisition->status === 'returned_to_beneficiary') {
+            return 'draft';
+        }
         if ($user->canActAsRole('project_manager', $requisition->project_id)
             && in_array($requisition->status, ['returned_to_project_manager', 'returned_to_finance', 'returned_to_admin_manager', 'returned_to_urgent_initiator'], true)
-            && ($requisition->status !== 'returned_to_urgent_initiator' || $requisition->is_urgent)) return 'visa_mp';
-        if ($isOwner && $requisition->status === 'draft') return 'draft';
+            && ($requisition->status !== 'returned_to_urgent_initiator' || $requisition->is_urgent)) {
+            return 'visa_mp';
+        }
+        if ($isOwner && $requisition->status === 'draft') {
+            return 'draft';
+        }
+
         return null;
     }
 
@@ -511,12 +539,18 @@ class RequisitionController extends Controller
             $rawJustificatifs = $request->input("lignes.{$ligneIndex}.justificatifs", []);
             $uploadedJustificatifs = $request->file("lignes.{$ligneIndex}.justificatifs", []);
 
-            if (! is_array($rawJustificatifs)) $rawJustificatifs = [$rawJustificatifs];
-            if (! is_array($uploadedJustificatifs)) $uploadedJustificatifs = [$uploadedJustificatifs];
+            if (! is_array($rawJustificatifs)) {
+                $rawJustificatifs = [$rawJustificatifs];
+            }
+            if (! is_array($uploadedJustificatifs)) {
+                $uploadedJustificatifs = [$uploadedJustificatifs];
+            }
 
             foreach ($rawJustificatifs as $justifIndex => $justifData) {
                 $uploadedFile = $uploadedJustificatifs[$justifIndex]['file'] ?? ($uploadedJustificatifs[$justifIndex] ?? null);
-                if (! $uploadedFile || ! $uploadedFile instanceof UploadedFile || ! $uploadedFile->isValid()) continue;
+                if (! $uploadedFile || ! $uploadedFile instanceof UploadedFile || ! $uploadedFile->isValid()) {
+                    continue;
+                }
 
                 $fileMeta = is_array($justifData) ? $justifData : [];
                 $path = $uploadedFile->store('requisition-attachments', 'public');
@@ -620,7 +654,9 @@ class RequisitionController extends Controller
                     if (! empty($validated['articles'])) {
                         foreach ($validated['articles'] as $artData) {
                             $demande = $demandes->get($artData['id']);
-                            if (! $demande) continue;
+                            if (! $demande) {
+                                continue;
+                            }
 
                             $qte = (float) $artData['quantiteOuDuree'];
                             $pu = (float) $artData['prixUnitaire'];
@@ -762,11 +798,11 @@ class RequisitionController extends Controller
                     return;
                 }
 
-                // Libère tout engagement flottant éventuel avant le renvoi au PM (règle conservée de votre version)
+                // Rejet par le Manager de Projet : libère l'engagement éventuel et retourne à l'initiateur
                 $budgetService->releaseForRequisition($lockedRequisition);
 
                 $lockedRequisition->update([
-                    'status' => 'returned_to_project_manager',
+                    'status' => 'returned_to_beneficiary',
                     'derniere_observation' => $validated['motif_rejet'],
                 ]);
 
@@ -779,11 +815,10 @@ class RequisitionController extends Controller
                     nomSignataireCustom: $signataireNom
                 );
 
-                $this->notifierRole(
-                    roleCible: 'project_manager',
-                    projectId: $lockedRequisition->project_id,
-                    titre: 'Réquisition à modifier par le Manager de Projet',
-                    message: "La réquisition {$lockedRequisition->numero_requisition} a été retournée pour modification : {$validated['motif_rejet']}"
+                $this->notifierUtilisateur(
+                    userId: $lockedRequisition->user_id,
+                    titre: 'Réquisition retournée pour correction',
+                    message: "Votre réquisition {$lockedRequisition->numero_requisition} a été retournée par le Manager de Projet : {$validated['motif_rejet']}"
                 );
             });
         } catch (\RuntimeException $e) {
@@ -797,13 +832,13 @@ class RequisitionController extends Controller
             $validated['decision'] === 'approve' ? 'success' : 'error',
             $validated['decision'] === 'approve'
                 ? 'Visa Manager de Projet accordé avec engagement budgétaire. Dossier transmis aux Finances.'
-                : 'Réquisition retournée au Manager de Projet pour correction.'
+                : 'Réquisition retournée à l’initiateur pour correction.'
         );
     }
 
     private function isAwaitingProjectManagerDecision(Requisition $requisition): bool
     {
-        return in_array($requisition->status, ['draft', 'returned_to_project_manager'], true)
+        return in_array($requisition->status, ['draft', 'returned_to_project_manager', 'returned_to_finance', 'returned_to_admin_manager'], true)
             || ($requisition->is_urgent && $requisition->status === 'urgent_direction');
     }
 
@@ -878,13 +913,13 @@ class RequisitionController extends Controller
                 $this->notifierUtilisateur(
                     userId: $user->id,
                     titre: 'Visa PAM accordé',
-                    message: "Vous avez visé administrativement la réquisition {$lockedRequisition->numero_requisition}."
+                    message: "Vous avez visé administrativement la réquisition {$lockedRequisition->numero_requisition} et transmis le dossier à la Direction Générale."
                 );
 
                 $this->notifierUtilisateur(
                     userId: $lockedRequisition->user_id,
                     titre: 'Visa Administratif (PAM) accordé',
-                    message: "Votre réquisition {$lockedRequisition->numero_requisition} a été visée par le PAM et transmise à la Direction."
+                    message: "Votre réquisition {$lockedRequisition->numero_requisition} a été visée par le PAM et transmise à la Direction Générale."
                 );
 
                 $this->notifierRole(
@@ -929,7 +964,7 @@ class RequisitionController extends Controller
         return Redirect::back()->with(
             $validated['decision'] === 'approve' ? 'success' : 'error',
             $validated['decision'] === 'approve'
-                ? 'Visa administratif (PAM) accordé avec succès. Transmis à la Direction.'
+                ? 'Visa administratif (PAM) accordé avec succès. Transmis à la Direction Générale.'
                 : 'Dossier renvoyé au Manager de Projet pour modification.'
         );
     }
@@ -1020,7 +1055,9 @@ class RequisitionController extends Controller
                     if (! empty($validated['articles'])) {
                         foreach ($validated['articles'] as $artData) {
                             $demande = $demandes->get($artData['id']);
-                            if (! $demande) continue;
+                            if (! $demande) {
+                                continue;
+                            }
 
                             $qte = (float) $artData['quantiteOuDuree'];
                             $pu = (float) $artData['prixUnitaire'];

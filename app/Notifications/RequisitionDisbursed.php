@@ -20,7 +20,7 @@ class RequisitionDisbursed extends Notification
 
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return [];
     }
 
     public function toMail(object $notifiable): MailMessage

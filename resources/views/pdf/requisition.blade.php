@@ -6,7 +6,7 @@
     <style>
         @page {
             size: A4 landscape;
-            margin: 30px 40px 40px 40px; /* Marges confortables */
+            margin: 30px 40px 40px 40px;
         }
 
         body {
@@ -22,7 +22,6 @@
             border-collapse: collapse;
         }
 
-        /* --- EN-TÊTE --- */
         .header-table {
             margin-bottom: 12px;
             border-bottom: 2px solid #000;
@@ -33,7 +32,6 @@
             height: auto;
         }
 
-        /* --- INFO BOX --- */
         .info-box {
             margin-bottom: 15px;
             font-size: 10px;
@@ -52,7 +50,6 @@
             text-transform: uppercase;
         }
 
-        /* --- TABLEAU DES ARTICLES --- */
         .data-table th, .data-table td {
             border: 1px solid #000;
             padding: 5px;
@@ -64,7 +61,6 @@
             text-align: center;
         }
 
-        /* --- TOTAL LETTRES --- */
         .total-letters {
             border: 1px solid #000;
             background-color: #f9fafb;
@@ -73,15 +69,13 @@
             font-size: 11px;
         }
 
-        /* --- ESPACE FLEXIBLE : empêche de coller les signatures direct après le total --- */
         .flex-spacer {
-            height: 30px; 
+            height: 30px;
         }
 
-        /* --- SIGNATURES --- */
         .signatures-wrapper {
             width: 100%;
-            page-break-inside: avoid; /* Cette règle DomPDF empêche les signatures de se couper sur 2 pages */
+            page-break-inside: avoid;
             margin-top: 10px;
         }
         .signatures-box {
@@ -92,7 +86,7 @@
             border: 1px solid #000;
             padding: 8px;
             vertical-align: top;
-            height: 110px; /* Hauteur ajustée pour un meilleur rendu paysage */
+            height: 110px;
             width: 25%;
         }
         .sig-header {
@@ -115,7 +109,6 @@
             margin-top: 30px;
         }
 
-        /* --- STAMP PAID --- */
         .stamp-paid {
             position: absolute;
             right: 40px;
@@ -152,15 +145,24 @@
         ? ($requisition->date_paiement ? \Carbon\Carbon::parse($requisition->date_paiement)->format('d/m/Y') : '......../......../202.....')
         : ($requisition->date_livraison ? \Carbon\Carbon::parse($requisition->date_livraison)->format('d/m/Y') : '......../......../202.....');
 
-    // NOUVEL ORDRE DES SIGNATURES
-    $sigMP = $requisition->signatures->where('role_signataire', 'project_manager')->where('action', 'approved')->first();
-    $sigAdmin = $requisition->signatures->where('role_signataire', 'admin_manager')->where('action', 'approved')->first();
-    $sigFinance = $requisition->signatures->where('role_signataire', 'finance')->where('action', 'approved')->first();
-    $sigDirectrice = $requisition->signatures->where('role_signataire', 'director')->where('action', 'approved')->first();
+    // Dernière signature valide par rôle (inclut les signatures post-correction)
+    $sigMP = $requisition->signatures
+        ->where('role_signataire', 'project_manager')
+        ->whereIn('action', ['approved', 'resubmitted'])
+        ->last();
+    $sigFinance = $requisition->signatures
+        ->where('role_signataire', 'finance')
+        ->where('action', 'approved')
+        ->last();
+    $sigAdmin = $requisition->signatures
+        ->where('role_signataire', 'admin_manager')
+        ->where('action', 'approved')
+        ->last();
+    $sigDirectrice = $requisition->signatures
+        ->where('role_signataire', 'director')
+        ->where('action', 'approved')
+        ->last();
 
-    // ---------------------------------------------------------------------
-    // GÉNÉRATION D'UN VRAI QR CODE (endroid/qr-code)
-    // ---------------------------------------------------------------------
     if (!function_exists('renderRealQr')) {
         function renderRealQr(string $hash): string {
             try {
@@ -186,9 +188,6 @@
         }
     }
 
-    // ---------------------------------------------------------------------
-    // BLOC SIGNATURE COMPLET avec vrai QR
-    // ---------------------------------------------------------------------
     if (!function_exists('renderSignature')) {
         function renderSignature($sig, $roleTitle, $pendingLabel) {
             if (!$sig) {
@@ -234,7 +233,6 @@
     }
 @endphp
 
-<!-- SCEAU PAID OFFICIEL (Affiche uniquement si décaissé) -->
 @if($requisition->status === 'decaisse')
     <div class="stamp-paid">
         <div style="font-size: 24px; font-weight: 900; letter-spacing: 2px;">PAID / PAYÉ</div>
@@ -247,7 +245,6 @@
     </div>
 @endif
 
-<!-- 1. EN-TÊTE -->
 <table class="header-table">
     <tr>
         <td style="width: 90px; vertical-align: top;">
@@ -281,7 +278,6 @@
     </tr>
 </table>
 
-<!-- 2. INFO BOX -->
 <table class="info-box">
     <tr>
         <td style="width: 50%;">
@@ -309,7 +305,6 @@
     </tr>
 </table>
 
-<!-- 3. TABLEAU DES ARTICLES -->
 <table class="data-table">
     <thead>
         <tr>
@@ -342,14 +337,13 @@
                 $puEUR = $isEUR ? $art->frais_unitaire : 0;
                 $puUSD = $isUSD ? $art->frais_unitaire : 0;
                 $puCDF = $isCDF ? $art->frais_unitaire : 0;
-                
+
                 $qte = $art->quantite > 0 ? $art->quantite : $art->duree;
             @endphp
             <tr class="text-center">
                 <td class="font-mono" style="vertical-align: top;">{{ $index + 1 }}</td>
                 <td class="font-mono" style="vertical-align: top;">{{ $art->code_activite ?? '—' }}</td>
-                
-                <!-- GESTION DE LA VENTILATION (SPLITTING) -->
+
                 <td class="font-mono text-left" style="vertical-align: top; padding: 2px 4px;">
                     @if($art->splits->count() > 0)
                         <div style="font-size: 8.5px; color: #6b7280; font-weight: bold; border-bottom: 1px solid #d1d5db; padding-bottom: 2px; margin-bottom: 2px;">
@@ -371,17 +365,15 @@
                 <td class="text-left font-medium" style="vertical-align: top;">{{ $art->activite }}</td>
                 <td class="font-bold font-mono" style="vertical-align: top;">{{ $qte }}</td>
                 <td style="vertical-align: top;">{{ $art->unite ?? '—' }}</td>
-                
-                <!-- P.U -->
+
                 <td class="text-right font-mono" style="vertical-align: top;">{{ $puEUR > 0 ? number_format($puEUR, 2, ',', ' ') : '—' }}</td>
                 <td class="text-right font-mono" style="vertical-align: top;">{{ $puUSD > 0 ? number_format($puUSD, 2, ',', ' ') : '—' }}</td>
                 <td class="text-right font-mono" style="vertical-align: top;">{{ $puCDF > 0 ? number_format($puCDF, 2, ',', ' ') : '—' }}</td>
-                
-                <!-- P.T -->
+
                 <td class="text-right font-mono font-bold" style="vertical-align: top;">{{ $montantEUR > 0 ? number_format($montantEUR, 2, ',', ' ') : '—' }}</td>
                 <td class="text-right font-mono font-bold" style="vertical-align: top;">{{ $montantUSD > 0 ? number_format($montantUSD, 2, ',', ' ') : '—' }}</td>
                 <td class="text-right font-mono font-bold" style="vertical-align: top;">{{ $montantCDF > 0 ? number_format($montantCDF, 2, ',', ' ') : '—' }}</td>
-                
+
                 <td style="font-size: 8px; color: #4b5563; vertical-align: top;">{{ $art->justificatifs->count() > 0 ? $art->justificatifs->count() . ' devis' : '—' }}</td>
             </tr>
         @endforeach
@@ -395,7 +387,6 @@
     </tbody>
 </table>
 
-<!-- 4. TOTAL LETTRES -->
 <table style="width: 100%; margin-top: 15px;">
     <tr>
         <td class="total-letters" style="width: 60%; margin-top: 0;">
@@ -413,10 +404,8 @@
     </tr>
 </table>
 
-<!-- 5. ESPACE FLEXIBLE (pousse les signatures vers le bas de page en évitant les coupures) -->
 <div class="flex-spacer"></div>
 
-<!-- 6. SIGNATURES (Ordre ajusté) -->
 <div class="signatures-wrapper">
     <table class="signatures-box">
         <tr>
@@ -426,16 +415,16 @@
                 {!! renderSignature($sigMP, __('Manager de Projet'), __('En attente visa MP')) !!}
             </td>
 
-            <!-- VISA PAM -->
+            <!-- VISA FINANCES -->
             <td class="sig-cell">
-                <div class="sig-header">{{ __('2. Administration (PAM)') }}</div>
-                {!! renderSignature($sigAdmin, __("Manager d'Administration (PAM)"), __('En attente visa PAM')) !!}
+                <div class="sig-header">{{ __('2. Manager Finances') }}</div>
+                {!! renderSignature($sigFinance, __('Manager des Finances'), __('En attente visa financier')) !!}
             </td>
 
-            <!-- VISA FINANCE -->
+            <!-- VISA PAM -->
             <td class="sig-cell">
-                <div class="sig-header">{{ __('3. Manager Finances') }}</div>
-                {!! renderSignature($sigFinance, __('Manager des Finances'), __('En attente visa financier')) !!}
+                <div class="sig-header">{{ __('3. Administration (PAM)') }}</div>
+                {!! renderSignature($sigAdmin, __("Manager d'Administration (PAM)"), __('En attente visa PAM')) !!}
             </td>
 
             <!-- VISA DIRECTRICE -->

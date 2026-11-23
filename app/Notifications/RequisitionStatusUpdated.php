@@ -4,6 +4,12 @@ namespace App\Notifications;
 
 use App\Models\Requisition;
 use App\Models\User;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Endroid\QrCode\Encoding\Encoding;
+use Endroid\QrCode\ErrorCorrectionLevel;
+use Endroid\QrCode\QrCode;
+use Endroid\QrCode\RoundBlockSizeMode;
+use Endroid\QrCode\Writer\PngWriter;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -23,11 +29,25 @@ class RequisitionStatusUpdated extends Notification
 
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return [];
     }
 
     public function toMail(object $notifiable): MailMessage
     {
+        $this->requisition->loadMissing([
+            'demandes.justificatifs',
+            'demandes.splits',
+            'signatures.user',
+            'project',
+            'user',
+            'paymentRequest.items',
+            'paymentRequest.attachments',
+            'paymentRequest.bankAccount',
+            'paymentRequest.supplier',
+            'paymentRequest.staffMember',
+            'paymentRequest.project',
+        ]);
+
         $initiateur = $this->requisition->user;
 
         $mail = (new MailMessage)
@@ -67,6 +87,40 @@ class RequisitionStatusUpdated extends Notification
             $initiateur->email !== $notifiable->email
         ) {
             $mail->bcc($initiateur->email, $initiateur->name);
+        }
+
+        if (in_array($this->requisition->status, ['ready_for_payment_request', 'pr_draft', 'completed', 'decaisse', 'cloture'], true)) {
+            try {
+                $reqPdf = Pdf::loadView('pdf.requisition', ['requisition' => $this->requisition])
+                    ->setPaper('a4', 'landscape')
+                    ->output();
+                $reqName = 'Requisition_'.str_replace(['/', '\\'], '-', $this->requisition->numero_requisition).'.pdf';
+                $mail->attachData($reqPdf, $reqName, ['mime' => 'application/pdf']);
+
+                $pr = $this->requisition->paymentRequest;
+                if ($pr && ($pr->is_locked || $pr->status === 'validated')) {
+                    $payload = "BP-PR:{$pr->voucher_number}|{$pr->verification_hash}";
+                    $qrCode = new QrCode(
+                        data: $payload,
+                        encoding: new Encoding('UTF-8'),
+                        errorCorrectionLevel: ErrorCorrectionLevel::Medium,
+                        size: 90,
+                        margin: 1,
+                        roundBlockSizeMode: RoundBlockSizeMode::Margin,
+                    );
+                    $qrDataUri = (new PngWriter)->write($qrCode)->getDataUri();
+
+                    $prPdf = Pdf::loadView('pdf.payment-request', [
+                        'pr' => $pr,
+                        'qrDataUri' => $qrDataUri,
+                    ])->setPaper('a4', 'portrait')->output();
+
+                    $prName = 'PaymentRequest_'.str_replace(['/', '\\'], '-', $pr->voucher_number).'.pdf';
+                    $mail->attachData($prPdf, $prName, ['mime' => 'application/pdf']);
+                }
+            } catch (\Throwable $e) {
+                \Log::warning('Attachement PDF échoué dans RequisitionStatusUpdated: '.$e->getMessage());
+            }
         }
 
         return $mail;

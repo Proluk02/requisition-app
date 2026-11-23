@@ -35,7 +35,6 @@ class PaymentRequestService
         return $user->canActAsRole('purchaser');
     }
 
-
     public function canViewPaymentRequest(User $user, PaymentRequest $paymentRequest): bool
     {
         if (
@@ -70,6 +69,16 @@ class PaymentRequestService
 
         $linkedBank = $caisse?->bankAccount;
 
+        // Si aucune banque n'est directement liée à la caisse et qu'un seul compte actif existe dans la devise, on le pré-sélectionne
+        if (! $linkedBank) {
+            $matchingBanks = BankAccount::where('is_active', true)
+                ->where('currency', $requisition->devise)
+                ->get();
+            if ($matchingBanks->count() === 1) {
+                $linkedBank = $matchingBanks->first();
+            }
+        }
+
         $items = [];
         $chargeNameDefault = $requisition->user?->site?->name
             ? 'BP-'.strtoupper(substr($requisition->user->site->name, 0, 3))
@@ -85,7 +94,7 @@ class PaymentRequestService
                         'demande_id' => (string) $demande->id,
                         'description' => $demande->activite,
                         'charge_name' => $chargeNameDefault,
-                        'donor_code' => $donorCode,
+                        'donor_code' => $donorCode ?? '',
                         'project_code' => $projectLabel,
                         'logfram_code' => $split->code_allocation,
                         'expenditure_type' => '',
@@ -99,9 +108,9 @@ class PaymentRequestService
                     'demande_id' => (string) $demande->id,
                     'description' => $demande->activite,
                     'charge_name' => $chargeNameDefault,
-                    'donor_code' => $donorCode,
+                    'donor_code' => $donorCode ?? '',
                     'project_code' => $projectLabel,
-                    'logfram_code' => $code,
+                    'logfram_code' => $code ?? '',
                     'expenditure_type' => '',
                     'amount' => (float) $demande->total_ligne,
                 ];
@@ -131,7 +140,7 @@ class PaymentRequestService
             'credit_account' => '',
             'currency' => $requisition->devise,
             'total_amount' => (float) $requisition->montant_total,
-            'issuance_note' => '',
+            'issuance_note' => $requisition->observation ?? '',
             'items' => $items,
             'signatories' => $signatories,
         ];
@@ -143,7 +152,10 @@ class PaymentRequestService
         $isService = strtolower($requisition->nature_requisition) === 'service';
 
         if ($isService) {
-            $pmSig = $requisition->signatures->where('role_signataire', 'project_manager')->where('action', 'approved')->last();
+            $pmSig = $requisition->signatures
+                ->where('role_signataire', 'project_manager')
+                ->whereIn('action', ['approved', 'resubmitted'])
+                ->last();
             $pmActive = User::activeValidatorsFor('project_manager', $requisition->project_id)->first();
             $preparedName = ($actor && $actor->canActAsRole('project_manager', $requisition->project_id))
                 ? $actor->name
@@ -216,14 +228,35 @@ class PaymentRequestService
                 ? StaffMember::findOrFail($validated['staff_member_id'])
                 : null;
 
-            $payableName = $validated['payable_to_name'] ?: ($supplier?->raison_sociale ?? $staff?->full_name ?? '');
+            $supplierCreditAccount = null;
+            if ($supplier) {
+                if (! empty($supplier->numero_compte_bancaire)) {
+                    $supplierCreditAccount = $supplier->nom_banque
+                        ? "{$supplier->nom_banque} — {$supplier->numero_compte_bancaire}"
+                        : $supplier->numero_compte_bancaire;
+                } elseif (! empty($supplier->compte_mobile_money)) {
+                    $supplierCreditAccount = "Mobile Money — {$supplier->compte_mobile_money}";
+                }
+            }
+
+            $payableName = ! empty($validated['payable_to_name'])
+                ? $validated['payable_to_name']
+                : ($supplier?->raison_sociale ?? $staff?->full_name ?? '');
             $payableMatricule = $payeeType === 'staff'
-                ? ($validated['payable_to_matricule'] ?: $staff?->matricule)
+                ? (! empty($validated['payable_to_matricule']) ? $validated['payable_to_matricule'] : $staff?->matricule)
                 : null;
-            $payableAddress = $validated['payable_to_address'] ?? ($supplier?->adresse_physique ?? $staff?->address);
-            $payablePhone = $validated['payable_to_phone'] ?? ($supplier?->telephone_principal ?? $staff?->phone);
-            $payableEmail = $validated['payable_to_email'] ?? ($supplier?->email ?? $staff?->email);
-            $creditAccount = $validated['credit_account'] ?? ($supplier?->numero_compte_bancaire ?? $staff?->bank_account_number);
+            $payableAddress = ! empty($validated['payable_to_address'])
+                ? $validated['payable_to_address']
+                : ($supplier ? trim($supplier->adresse_physique.($supplier->ville ? " — {$supplier->ville}" : '')) : $staff?->address);
+            $payablePhone = ! empty($validated['payable_to_phone'])
+                ? $validated['payable_to_phone']
+                : ($supplier?->telephone_principal ?? $staff?->phone);
+            $payableEmail = ! empty($validated['payable_to_email'])
+                ? $validated['payable_to_email']
+                : ($supplier?->email ?? $staff?->email);
+            $creditAccount = ! empty($validated['credit_account'])
+                ? $validated['credit_account']
+                : ($supplierCreditAccount ?? $staff?->bank_account_number);
 
             $totalAmount = round(array_sum(array_column($validated['items'], 'amount')), 2);
             $signatories = $this->resolveSignatories($lockedReq, $actor);
@@ -231,7 +264,7 @@ class PaymentRequestService
             $payload = [
                 'project_id' => $lockedReq->project_id,
                 'voucher_type' => $validated['voucher_type'],
-                'caisse_label' => $bankAccount?->label ?: ($validated['caisse_label'] ?? $lockedReq->caisse_decaissement),
+                'caisse_label' => $bankAccount?->label ?: (! empty($validated['caisse_label']) ? $validated['caisse_label'] : $lockedReq->caisse_decaissement),
                 'payee_type' => $payeeType,
                 'supplier_id' => $supplier?->id,
                 'staff_member_id' => $staff?->id,

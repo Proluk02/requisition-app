@@ -1,5 +1,5 @@
 import { PropsWithChildren, useState, useRef, useEffect, useMemo, ReactNode } from 'react';
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { PageProps, User } from '@/types';
 import { useTranslation } from '@/lib/i18n';
 import {
@@ -33,6 +33,7 @@ import {
     Coins,
     UserCheck,
     ShoppingCart,
+    UserCog,
 } from 'lucide-react';
 
 interface NotificationItem {
@@ -44,15 +45,37 @@ interface NotificationItem {
     urgent?: boolean;
 }
 
+interface DelegationUser {
+    id: string;
+    name: string;
+    email?: string;
+    role?: string;
+    position_rank?: string;
+    delegated_at?: string;
+    delegation_note?: string | null;
+}
+
+interface DelegationInfo {
+    is_titulaire: boolean;
+    is_adjoint: boolean;
+    can_act_currently: boolean;
+    current_delegate: DelegationUser | null;
+    delegated_at?: string | null;
+    delegation_note?: string | null;
+    delegated_from: DelegationUser[];
+    available_delegates: DelegationUser[];
+}
+
 interface AppLayoutProps extends PropsWithChildren {
     header?: ReactNode;
 }
 
 export default function AppLayout({ header, children }: AppLayoutProps) {
-    const { auth, notifications: sharedNotifications, flash } = usePage<
+    const { auth, notifications: sharedNotifications, flash, delegationInfo } = usePage<
         PageProps & {
             notifications?: NotificationItem[];
             flash?: { success?: string; error?: string };
+            delegationInfo?: DelegationInfo | null;
         }
     >().props;
     const { __, locale, switchLocale } = useTranslation();
@@ -90,6 +113,10 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
     const [showNotifications, setShowNotifications] = useState(false);
     const [showProfileMenu, setShowProfileMenu] = useState(false);
     const [showHelpModal, setShowHelpModal] = useState(false);
+    const [showDelegationModal, setShowDelegationModal] = useState(false);
+    const [selectedDelegateId, setSelectedDelegateId] = useState('');
+    const [delegationNote, setDelegationNote] = useState('');
+    const [delegationSaving, setDelegationSaving] = useState(false);
     const [selectedNotif, setSelectedNotif] = useState<NotificationItem | null>(null);
 
     const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
@@ -243,6 +270,38 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
         handleMarkSingleAsRead(notif.id);
     };
 
+    const handleDelegateSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!selectedDelegateId) return;
+        setDelegationSaving(true);
+        router.post(
+            route('delegation.delegate'),
+            { delegate_id: selectedDelegateId, note: delegationNote.trim() || null },
+            {
+                preserveScroll: true,
+                onFinish: () => setDelegationSaving(false),
+                onSuccess: () => {
+                    setShowDelegationModal(false);
+                    setSelectedDelegateId('');
+                    setDelegationNote('');
+                },
+            }
+        );
+    };
+
+    const handleRevokeDelegation = () => {
+        setDelegationSaving(true);
+        router.post(
+            route('delegation.revoke'),
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setDelegationSaving(false),
+                onSuccess: () => setShowDelegationModal(false),
+            }
+        );
+    };
+
     const getIsUrgent = (n: NotificationItem) => Boolean(n.urgent || (n as any).is_urgent || (n as any).isUrgent);
 
     const filteredNotifications = useMemo(() => {
@@ -295,6 +354,9 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
     };
 
     const roleLabel = user.role?.replace('_', ' ');
+    const showDelegationButton = Boolean(
+        delegationInfo && (delegationInfo.is_titulaire || (delegationInfo.delegated_from && delegationInfo.delegated_from.length > 0))
+    );
 
     return (
         <div className="flex min-h-screen bg-surface font-sans antialiased text-slate-900">
@@ -723,6 +785,30 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                     </div>
 
                     <div className="flex items-center gap-3">
+                        {showDelegationButton && delegationInfo && (
+                            <button
+                                type="button"
+                                onClick={() => setShowDelegationModal(true)}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-[11px] font-semibold transition-colors ${
+                                    delegationInfo.current_delegate
+                                        ? 'bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100'
+                                        : delegationInfo.delegated_from.length > 0
+                                          ? 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100'
+                                          : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                                }`}
+                                title="Gérer la délégation de validation vers l'adjoint"
+                            >
+                                <UserCog className="w-3.5 h-3.5" />
+                                <span className="hidden sm:inline">
+                                    {delegationInfo.current_delegate
+                                        ? `Délégué à ${delegationInfo.current_delegate.name}`
+                                        : delegationInfo.delegated_from.length > 0
+                                          ? 'Délégation active'
+                                          : __('Déléguer')}
+                                </span>
+                            </button>
+                        )}
+
                         {/* Sélecteur langue instantané */}
                         <div className="flex border border-slate-300 rounded overflow-hidden text-[10.5px] font-semibold">
                             <button
@@ -939,6 +1025,18 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                     >
                                         {__('Mon Profil')}
                                     </Link>
+                                    {showDelegationButton && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setShowProfileMenu(false);
+                                                setShowDelegationModal(true);
+                                            }}
+                                            className="w-full text-left px-4 py-2 text-slate-700 hover:bg-slate-50"
+                                        >
+                                            Délégation de signature
+                                        </button>
+                                    )}
                                     <Link
                                         href={route('logout')}
                                         method="post"
@@ -1007,6 +1105,144 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                     >
                         <X className="w-3.5 h-3.5" />
                     </button>
+                </div>
+            )}
+
+            {/* MODALE DÉLÉGATION TITULAIRE -> ADJOINT */}
+            {showDelegationModal && delegationInfo && (
+                <div className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-900/50 p-4">
+                    <div className="bg-white rounded-md border border-slate-200 shadow-modal max-w-md w-full p-6 space-y-4 text-xs">
+                        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                            <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                                <UserCog className="w-4 h-4 text-primary" />
+                                <span>Délégation de pouvoir de validation</span>
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setShowDelegationModal(false)}
+                                className="text-slate-400 hover:text-slate-600"
+                                aria-label={__('Fermer')}
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        {delegationInfo.delegated_from.length > 0 && (
+                            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded space-y-1">
+                                <strong className="text-emerald-900 block">Mandats reçus (actif) :</strong>
+                                {delegationInfo.delegated_from.map((src) => (
+                                    <p key={src.id} className="text-[11px] text-emerald-800">
+                                        • Par intérim de <strong>{src.name}</strong> ({src.role})
+                                        {src.delegation_note ? ` — « ${src.delegation_note} »` : ''}
+                                    </p>
+                                ))}
+                            </div>
+                        )}
+
+                        {delegationInfo.is_titulaire && (
+                            <>
+                                {delegationInfo.current_delegate ? (
+                                    <div className="space-y-3">
+                                        <div className="p-3 bg-amber-50 border border-amber-200 rounded space-y-1">
+                                            <strong className="text-amber-900 block">Délégation actuellement active</strong>
+                                            <p className="text-[11px] text-amber-800">
+                                                Votre pouvoir de validation est transféré à <strong>{delegationInfo.current_delegate.name}</strong> ({delegationInfo.current_delegate.email}).
+                                            </p>
+                                            {delegationInfo.delegated_at && (
+                                                <p className="text-[10.5px] text-amber-700">Depuis le {delegationInfo.delegated_at}</p>
+                                            )}
+                                            {delegationInfo.delegation_note && (
+                                                <p className="text-[11px] italic text-amber-900">Motif : {delegationInfo.delegation_note}</p>
+                                            )}
+                                        </div>
+
+                                        <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowDelegationModal(false)}
+                                                className="px-3 py-1.5 border border-slate-300 rounded text-slate-700 hover:bg-slate-50"
+                                            >
+                                                {__('Fermer')}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                disabled={delegationSaving}
+                                                onClick={handleRevokeDelegation}
+                                                className="px-4 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded font-semibold disabled:opacity-50"
+                                            >
+                                                {delegationSaving ? 'Révocation...' : 'Reprendre mes droits (Révoquer)'}
+                                            </button>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <form onSubmit={handleDelegateSubmit} className="space-y-3">
+                                        <p className="text-[11px] text-slate-600">
+                                            En cas d’absence, vous pouvez autoriser votre adjoint à viser et valider les réquisitions à votre place (avec mention P.O. / Intérim).
+                                        </p>
+
+                                        {delegationInfo.available_delegates.length === 0 ? (
+                                            <div className="p-3 bg-slate-50 border border-slate-200 rounded text-[11px] text-slate-600">
+                                                Aucun adjoint actif n’est rattaché à votre poste pour le moment. Contactez l’administrateur pour configurer un utilisateur au rang « Adjoint ».
+                                            </div>
+                                        ) : (
+                                            <>
+                                                <div>
+                                                    <label className="block font-semibold text-slate-700 mb-1">
+                                                        Adjoint délégataire *
+                                                    </label>
+                                                    <select
+                                                        value={selectedDelegateId}
+                                                        onChange={(e) => setSelectedDelegateId(e.target.value)}
+                                                        className="erp-input w-full"
+                                                        required
+                                                    >
+                                                        <option value="">— Sélectionner un adjoint —</option>
+                                                        {delegationInfo.available_delegates.map((d) => (
+                                                            <option key={d.id} value={d.id}>
+                                                                {d.name} ({d.email})
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+
+                                                <div>
+                                                    <label className="block font-semibold text-slate-700 mb-1">
+                                                        Motif / Note (Optionnel)
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Ex: Mission de terrain du 24 au 28..."
+                                                        value={delegationNote}
+                                                        onChange={(e) => setDelegationNote(e.target.value)}
+                                                        className="erp-input w-full"
+                                                    />
+                                                </div>
+                                            </>
+                                        )}
+
+                                        <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowDelegationModal(false)}
+                                                className="px-3 py-1.5 border border-slate-300 rounded text-slate-700 hover:bg-slate-50"
+                                            >
+                                                {__('Annuler')}
+                                            </button>
+                                            {delegationInfo.available_delegates.length > 0 && (
+                                                <button
+                                                    type="submit"
+                                                    disabled={delegationSaving || !selectedDelegateId}
+                                                    className="erp-btn-primary disabled:opacity-50"
+                                                >
+                                                    {delegationSaving ? 'Enregistrement...' : 'Autoriser l’adjoint'}
+                                                </button>
+                                            )}
+                                        </div>
+                                    </form>
+                                )}
+                            </>
+                        )}
+                    </div>
                 </div>
             )}
 
