@@ -46,4 +46,19 @@ class Project extends Model
     {
         return $this->hasMany(BudgetLine::class);
     }
+
+    /**
+     * Indique si ce projet est géré directement par le PAM (double rôle PAM + Manager de Projet, ex : Oussama Mizibora).
+     */
+    public function isManagedByPam(): bool
+    {
+        return User::query()
+            ->where('status', 'active')
+            ->where('project_id', $this->id)
+            ->where(function ($q) {
+                $q->where('role', 'admin_manager')
+                    ->orWhereHas('roles', fn ($r) => $r->where('name', 'admin_manager'));
+            })
+            ->exists();
+    }
 }
