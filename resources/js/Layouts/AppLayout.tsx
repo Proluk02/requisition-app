@@ -105,6 +105,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
 
     const isDirectorInterim = isAdminManager && Boolean(user.is_director_interim);
     const canAccessDirector = isDirector || isDirectorInterim;
+    const isDualPamManager = isAdminManager && Boolean(user.project?.name);
 
     const projetAffecte =
         user.project?.name || (user.site ? `${__('Site')} ${user.site.name}` : '');
@@ -421,7 +422,7 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                         </div>
                     )}
 
-                    {(isStaff || isMP || isAdmin) && (
+                    {(isStaff || isMP || isAdmin || isDualPamManager) && (
                         <div className="px-4 py-2 shrink-0">
                             <Link
                                 href={route('requisitions.create')}
@@ -569,6 +570,38 @@ export default function AppLayout({ header, children }: AppLayoutProps) {
                                 >
                                     <FileText className="w-4 h-4" />
                                     <span>{__('Mes Réquisitions Projet')}</span>
+                                </Link>
+                            </div>
+                        )}
+
+                        {isDualPamManager && !isMP && (
+                            <div className="space-y-1">
+                                <span className="px-3 text-[10px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">
+                                    {__('Projet')} {user.project?.name}
+                                </span>
+
+                                <Link
+                                    href={route('pm.reporting.index')}
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
+                                        isRouteActive('pm.reporting.*')
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                                    }`}
+                                >
+                                    <BarChart3 className="w-4 h-4 text-emerald-400" />
+                                    <span>{__('Rapports & Synthèse')}</span>
+                                </Link>
+
+                                <Link
+                                    href={route('requisitions.index')}
+                                    className={`flex items-center gap-3 px-3 py-2 rounded transition-colors ${
+                                        isRouteActive('requisitions.*')
+                                            ? 'bg-white/10 text-white font-semibold'
+                                            : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                                    }`}
+                                >
+                                    <FileText className="w-4 h-4" />
+                                    <span>{__('Mes Réquisitions')}</span>
                                 </Link>
                             </div>
                         )}

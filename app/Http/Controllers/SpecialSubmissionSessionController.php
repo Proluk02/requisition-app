@@ -16,20 +16,38 @@ use Illuminate\Support\Str;
 class SpecialSubmissionSessionController extends Controller
 {
     /**
-     * Le Manager de Projet demande à la Directrice l'ouverture d'une session spéciale hors délai.
+     * Le Manager de Projet (ou le PAM gérant le projet) demande à la Directrice l'ouverture d'une session spéciale hors délai.
      */
     public function request(Request $request)
     {
         $user = $request->user();
-        abort_unless($user?->hasRole('project_manager'), 403, 'Action réservée au Manager de Projet.');
-        abort_unless($user->project_id !== null, 403, 'Aucun projet n’est rattaché à votre profil.');
+        abort_unless($user !== null, 403);
+
+        $projectId = $user->managedPamProjectId();
+
+        if ($projectId === null && ($user->hasRole('project_manager') || $user->role === 'project_manager')) {
+            $projectId = $user->project_id ? (string) $user->project_id : null;
+        }
+
+        if ($projectId === null) {
+            $pmSource = $user->delegationSourceForRole('project_manager');
+            if ($pmSource && ! empty($pmSource->project_id)) {
+                $projectId = (string) $pmSource->project_id;
+            }
+        }
+
+        abort_unless(
+            $projectId !== null && $user->canActAsRole('project_manager', $projectId),
+            403,
+            'Action réservée au Manager de Projet actif (ou au PAM gérant ce projet).'
+        );
 
         $validated = $request->validate([
             'reason' => ['required', 'string', 'min:5', 'max:2000'],
             'allowed_target_month' => ['nullable', 'regex:/^\d{4}-\d{2}$/'],
         ]);
 
-        $project = Project::findOrFail($user->project_id);
+        $project = Project::findOrFail($projectId);
 
         $existingPendingOrActive = SpecialSubmissionSession::query()
             ->where('project_id', $project->id)
@@ -56,9 +74,12 @@ class SpecialSubmissionSessionController extends Controller
             'allowed_target_month' => $validated['allowed_target_month'] ?? now()->format('Y-m'),
         ]);
 
-        // Notifications in-app + Email à la Directrice (et PAM en intérim)
-        $directors = User::role('director')->get();
-        $interims = User::role('admin_manager')->where('is_director_interim', true)->get();
+        // Notifications in-app à la Directrice (titulaire / déléguée + PAM en intérim)
+        $directors = User::activeValidatorsFor('director');
+        $interims = User::role('admin_manager')
+            ->where('status', 'active')
+            ->where('is_director_interim', true)
+            ->get();
         $recipients = $directors->merge($interims)->unique('id');
 
         foreach ($recipients as $recipient) {
@@ -84,7 +105,7 @@ class SpecialSubmissionSessionController extends Controller
             Log::error('Erreur préparation mail SpecialSessionRequested : '.$e->getMessage());
         }
 
-        return Redirect::back()->with('success', "Demande d'ouverture de session spéciale transmise par mail à la Directrice pour le projet {$project->name}.");
+        return Redirect::back()->with('success', "Demande d'ouverture de session spéciale transmise à la Directrice pour le projet {$project->name}.");
     }
 
     /**
@@ -112,7 +133,7 @@ class SpecialSubmissionSessionController extends Controller
                 'director_comment' => $validated['director_comment'] ?? null,
             ]);
 
-            foreach (User::role('finance')->get() as $financeUser) {
+            foreach (User::activeValidatorsFor('finance') as $financeUser) {
                 $this->notifyInApp(
                     $financeUser->id,
                     "Session spéciale autorisée par la Directrice — {$session->project?->name}",
@@ -157,7 +178,7 @@ class SpecialSubmissionSessionController extends Controller
     public function openByFinance(Request $request)
     {
         $user = $request->user();
-        abort_unless($user?->hasRole('finance'), 403, 'Action réservée au Département des Finances.');
+        abort_unless($user?->canActAsRole('finance'), 403, 'Action réservée au Département des Finances.');
 
         $validated = $request->validate([
             'session_id' => ['nullable', 'exists:special_submission_sessions,id'],
@@ -246,11 +267,10 @@ class SpecialSubmissionSessionController extends Controller
         );
     }
 
-
     public function close(Request $request, SpecialSubmissionSession $session)
     {
         $user = $request->user();
-        abort_unless($user?->hasRole('finance'), 403, 'Action réservée au Département des Finances.');
+        abort_unless($user?->canActAsRole('finance'), 403, 'Action réservée au Département des Finances.');
 
         $session->update([
             'status' => 'closed',

@@ -175,6 +175,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             $projectsList = $user->project_id
                 ? Project::where('id', $user->project_id)->get(['id', 'name', 'full_name'])
                 : collect();
+        } elseif ($pamProjectId = $user->managedPamProjectId()) {
+            $projectsList = Project::where('id', $pamProjectId)->get(['id', 'name', 'full_name']);
         } else {
             $projectsList = Project::orderBy('name')->get(['id', 'name', 'full_name']);
         }

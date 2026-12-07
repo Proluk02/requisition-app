@@ -128,6 +128,10 @@ class User extends Authenticatable
                 : collect();
         }
 
+        if ($pamProjectId = $this->managedPamProjectId()) {
+            return Project::where('id', $pamProjectId)->get(['id', 'name', 'full_name']);
+        }
+
         return Project::orderBy('name')->get(['id', 'name', 'full_name']);
     }
 
@@ -174,10 +178,39 @@ class User extends Authenticatable
         return $this->position_rank === 'adjoint';
     }
 
+    /**
+     * Retourne l'ID du projet géré en tant que double rôle PAM + Project Manager (ex : Oussama Mizibora),
+     * soit directement par le titulaire PAM, soit par son adjoint en cas de délégation active.
+     */
+    public function managedPamProjectId(): ?string
+    {
+        if (! $this->isActive()) {
+            return null;
+        }
+
+        $isPamRole = $this->hasRole('admin_manager') || $this->role === 'admin_manager';
+
+        if ($isPamRole && $this->isTitulaire() && empty($this->delegated_to_user_id) && ! empty($this->project_id)) {
+            return (string) $this->project_id;
+        }
+
+        $pamSource = $this->delegationSourceForRole('admin_manager');
+        if ($pamSource && ! empty($pamSource->project_id)) {
+            return (string) $pamSource->project_id;
+        }
+
+        return null;
+    }
+
     public function canActAsRole(string $role, ?string $projectId = null): bool
     {
         if (! $this->isActive()) {
             return false;
+        }
+
+        // Un PAM affecté à un projet spécifique (ex: Oussama Mizibora) agit également comme Manager de ce projet
+        if ($role === 'project_manager' && $projectId !== null && $this->managedPamProjectId() === (string) $projectId) {
+            return true;
         }
 
         $hasTargetRole = $this->hasRole($role) || $this->role === $role;
@@ -218,7 +251,7 @@ class User extends Authenticatable
 
     public function delegationSourceForRole(string $role, ?string $projectId = null): ?User
     {
-        return self::query()
+        $source = self::query()
             ->where('status', 'active')
             ->where('position_rank', 'titulaire')
             ->where('delegated_to_user_id', $this->id)
@@ -226,6 +259,20 @@ class User extends Authenticatable
                 $q->where('role', $role)->orWhereHas('roles', fn ($r) => $r->where('name', $role));
             })
             ->when($role === 'project_manager' && $projectId !== null, fn ($q) => $q->where('project_id', $projectId))
+            ->first();
+
+        if ($source || $role !== 'project_manager' || $projectId === null) {
+            return $source;
+        }
+
+        return self::query()
+            ->where('status', 'active')
+            ->where('position_rank', 'titulaire')
+            ->where('delegated_to_user_id', $this->id)
+            ->where('project_id', $projectId)
+            ->where(function ($q) {
+                $q->where('role', 'admin_manager')->orWhereHas('roles', fn ($r) => $r->where('name', 'admin_manager'));
+            })
             ->first();
     }
 
@@ -252,6 +299,19 @@ class User extends Authenticatable
             ->when($projectId !== null && $role === 'project_manager', fn ($q) => $q->where('project_id', $projectId))
             ->with('delegatedTo')
             ->get();
+
+        if ($role === 'project_manager' && $projectId !== null) {
+            $pamManagers = self::role('admin_manager')
+                ->where('status', 'active')
+                ->where('project_id', $projectId)
+                ->where(function ($q) {
+                    $q->where('position_rank', 'titulaire')->orWhereNull('position_rank');
+                })
+                ->with('delegatedTo')
+                ->get();
+
+            $titulaires = $titulaires->merge($pamManagers);
+        }
 
         $active = collect();
 

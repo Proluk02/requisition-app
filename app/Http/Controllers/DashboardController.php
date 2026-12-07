@@ -630,17 +630,21 @@ class DashboardController extends Controller
     private function renderAdminManagerDashboard(User $user)
     {
         $canActPam = $user->canActAsRole('admin_manager');
+        $managedProjectId = $user->managedPamProjectId();
+        $managedProject = $managedProjectId ? Project::find($managedProjectId) : null;
 
         $allRequisitions = Requisition::with(['user', 'demandes.justificatifs', 'demandes.splits', 'signatures.user', 'project'])
             ->orderByDesc('created_at')
             ->get();
 
+        // Exclut les réquisitions du projet géré directement par le PAM de la file standard PAM (elles sont traitées dans sa file Projet MP+PAM)
         $requisitions = Requisition::with(['user', 'demandes.justificatifs', 'demandes.splits', 'signatures.user', 'project'])
             ->where('is_archived', false)
             ->where(function ($query) {
                 $query->where('status', 'visa_pam')
                     ->orWhere('status', 'returned_to_admin_manager');
             })
+            ->when($managedProjectId, fn ($q) => $q->where('project_id', '!=', $managedProjectId))
             ->orderByDesc('created_at')
             ->get();
 
@@ -684,6 +688,64 @@ class DashboardController extends Controller
             'budget_initial' => (float) $b->budget_initial,
         ])->all();
 
+        // Données de gestion de projet si la PAM est également Manager d'un projet (ex: Oussama Mizibora)
+        $pmRequisitions = [];
+        $pmBudgetLines = [];
+        $pmStats = null;
+        $pmSpecialSessions = [];
+        $canManagedProjectSubmitNow = false;
+
+        if ($managedProject) {
+            $pmReqsModels = Requisition::with([
+                'user.site',
+                'demandes.justificatifs',
+                'demandes.splits',
+                'signatures.user',
+                'project',
+                'paymentRequest:id,requisition_id,voucher_number,status,is_locked',
+            ])
+                ->where('project_id', $managedProject->id)
+                ->orderByDesc('created_at')
+                ->get();
+
+            $pmLinesByCode = BudgetLine::query()
+                ->where('project_id', $managedProject->id)
+                ->get(['id', 'project_id', 'code', 'libelle', 'solde', 'devise', 'budget_initial', 'montant_engage', 'montant_decaisse'])
+                ->keyBy(fn (BudgetLine $line) => BudgetLine::normalizeCode($line->code));
+
+            $pmRequisitions = $this->buildProjectManagerRequisitionList($pmReqsModels, $user, $pmLinesByCode, $canActPam);
+
+            $pmBudgetLines = $pmLinesByCode->values()->map(fn (BudgetLine $line) => [
+                'id' => $line->id,
+                'project_id' => $line->project_id,
+                'code' => $line->code,
+                'libelle' => $line->libelle,
+                'normalizedCode' => BudgetLine::normalizeCode($line->code),
+                'solde' => (float) $line->solde,
+                'montant_engage' => (float) $line->montant_engage,
+                'montant_decaisse' => (float) $line->montant_decaisse,
+                'devise' => $line->devise,
+                'budget_initial' => (float) $line->budget_initial,
+            ])->all();
+
+            $activePmReqs = $pmReqsModels->where('is_archived', false);
+            $pmStats = [
+                'req_en_attente' => $activePmReqs->whereIn('status', ['draft', 'returned_to_project_manager', 'returned_to_finance', 'returned_to_admin_manager', 'urgent_direction', 'returned_to_urgent_initiator'])->count(),
+                'req_validees' => $activePmReqs->whereNotIn('status', ['draft', 'returned_to_project_manager', 'returned_to_finance', 'returned_to_admin_manager', 'rejetee', 'returned_to_beneficiary', 'returned_to_urgent_initiator', 'urgent_direction', 'archived_unprocessed'])->count(),
+                'req_a_corriger' => $activePmReqs->whereIn('status', ['returned_to_project_manager', 'returned_to_finance', 'returned_to_admin_manager', 'returned_to_urgent_initiator'])->count(),
+                'pr_service_a_creer' => $activePmReqs->filter(fn ($r) => strtolower($r->nature_requisition) === 'service' && in_array($r->status, ['ready_for_payment_request', 'pr_draft'], true))->count(),
+            ];
+
+            $canManagedProjectSubmitNow = $this->windowService->canProjectSubmit((string) $managedProject->id);
+            $pmSpecialSessions = SpecialSubmissionSession::with(['project:id,name', 'requester:id,name', 'director:id,name', 'financeUser:id,name'])
+                ->where('project_id', $managedProject->id)
+                ->latest()
+                ->take(10)
+                ->get()
+                ->map(fn (SpecialSubmissionSession $s) => $this->formatSpecialSession($s))
+                ->all();
+        }
+
         return Inertia::render('AdminManager/Dashboard', [
             'isInterim' => (bool) $user->is_director_interim || $user->delegationSourceForRole('director') !== null,
             'delegationInfo' => $this->buildDelegationInfo($user, 'admin_manager'),
@@ -692,6 +754,17 @@ class DashboardController extends Controller
             'projects' => Project::orderBy('name')->get(['id', 'name', 'full_name']),
             'cashRegisters' => CashRegister::where('is_active', true)->orderBy('name')->get(['id', 'name', 'devise']),
             'allBudgetLines' => $allBudgetLines,
+            'managedProject' => $managedProject ? [
+                'id' => (string) $managedProject->id,
+                'name' => $managedProject->name,
+                'full_name' => $managedProject->full_name,
+            ] : null,
+            'pmRequisitions' => $pmRequisitions,
+            'pmBudgetLines' => $pmBudgetLines,
+            'pmStats' => $pmStats,
+            'submissionWindow' => $this->windowService->getWindowInfo(),
+            'canManagedProjectSubmitNow' => $canManagedProjectSubmitNow,
+            'pmSpecialSessions' => $pmSpecialSessions,
             'historyRequisitions' => $allRequisitions->map(fn ($r) => [
                 'id' => (string) $r->id,
                 'numero' => $r->numero_requisition,

@@ -7,6 +7,12 @@ import RequisitionCorrectionForm, { type RequisitionCorrectionData } from '@/Com
 import SignatureHistory from '@/Components/Director/SignatureHistory';
 import WorkflowStepper from '@/Components/Director/WorkflowStepper';
 import OfficialPrintSheet from '@/Components/OfficialPrintSheet';
+import PmManagedProjectSection, {
+    type PmBudgetLineOption,
+    type PmRequisitionItem,
+    type PmStatsInfo,
+} from '@/Components/AdminManager/PmManagedProjectSection';
+import type { SpecialSessionItem, SubmissionWindowProp } from '@/Components/SpecialSessionPanel';
 import { numberToWordsFR } from '@/lib/numberToWords';
 import { openPrintPreview } from '@/lib/printPreview';
 import type { RequisitionSuivi } from '@/types/requisitionsList';
@@ -129,6 +135,14 @@ interface Props extends PageProps {
     adminStats?: AdminStats;
     projectsStats?: ProjectStat[];
     isInterim?: boolean;
+    managedProject?: { id: string; name: string; full_name?: string | null } | null;
+    pmRequisitions?: PmRequisitionItem[];
+    pmBudgetLines?: PmBudgetLineOption[];
+    pmStats?: PmStatsInfo | null;
+    cashRegisters?: { id: string; name: string; devise: string }[];
+    submissionWindow?: SubmissionWindowProp;
+    canManagedProjectSubmitNow?: boolean;
+    pmSpecialSessions?: SpecialSessionItem[];
 }
 
 const money = (amount: number, currency: string) =>
@@ -140,6 +154,14 @@ export default function AdminManagerDashboard({
     adminStats,
     projectsStats = [],
     isInterim = false,
+    managedProject = null,
+    pmRequisitions = [],
+    pmBudgetLines = [],
+    pmStats = null,
+    cashRegisters = [],
+    submissionWindow,
+    canManagedProjectSubmitNow = false,
+    pmSpecialSessions = [],
 }: Props) {
     const { __ } = useTranslation();
     const { auth } = usePage<PageProps>().props;
@@ -433,7 +455,10 @@ export default function AdminManagerDashboard({
                             {__('Supervision & Contrôle Administratif (PAM)')}
                         </h1>
                         <p className="text-[12px] text-gray-500 mt-1">
-                            {__('Manager Admin :')} <strong className="text-[#0B192C]">{user.name}</strong> {__('• Examen administratif après le contrôle financier.')}
+                            {__('Manager Admin :')} <strong className="text-[#0B192C]">{user.name}</strong>{' '}
+                            {managedProject
+                                ? `• PAM & Manager du projet ${managedProject.name}`
+                                : __('• Examen administratif après le contrôle financier.')}
                         </p>
                     </div>
                 </header>
@@ -526,12 +551,33 @@ export default function AdminManagerDashboard({
                     </div>
                 )}
 
-                {/* TABLE PRINCIPALE : DOSSIERS EN ATTENTE DE VISA PAM */}
+                {/* SECTION PROJET GÉRÉ EN DOUBLE RÔLE MP + PAM (ex: Oussama Mizibora) */}
+                {managedProject && (
+                    <PmManagedProjectSection
+                        managedProject={managedProject}
+                        requisitions={pmRequisitions}
+                        budgetLines={pmBudgetLines}
+                        cashRegisters={cashRegisters}
+                        pmStats={pmStats}
+                        submissionWindow={submissionWindow}
+                        canSubmitNow={canManagedProjectSubmitNow}
+                        specialSessions={pmSpecialSessions}
+                        userName={user.name}
+                        onToast={(type, message) => {
+                            setToast({ type, message });
+                            setTimeout(() => setToast(null), 5000);
+                        }}
+                    />
+                )}
+
+                {/* TABLE PRINCIPALE : DOSSIERS DES AUTRES PROJETS EN ATTENTE DE VISA PAM */}
                 <div className="bg-white border border-[#B2BED6] rounded shadow-sm overflow-hidden">
                     <div className="p-4 border-b border-[#E2E8F0] flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-gray-50/50">
                         <div>
                             <h2 className="text-sm font-bold text-[#0B192C] uppercase tracking-wider flex items-center gap-2">
-                                {__('Dossiers en Attente de Visa PAM')}
+                                {managedProject
+                                    ? __('Autres Projets — Dossiers en Attente de Visa PAM')
+                                    : __('Dossiers en Attente de Visa PAM')}
                                 <span className="bg-amber-500 text-white px-2 py-0.5 rounded-full text-[10px]">{filteredRequisitions.length}</span>
                             </h2>
                         </div>

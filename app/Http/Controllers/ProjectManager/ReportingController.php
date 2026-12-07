@@ -19,8 +19,11 @@ class ReportingController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
-        abort_unless($user->hasRole('project_manager') || $user->hasRole('admin'), 403, 'Accès réservé aux Chefs de Projet.');
-
+       abort_unless(
+            $user->hasRole('project_manager') || $user->hasRole('admin') || $user->managedPamProjectId() !== null,
+            403,
+            'Accès réservé aux Chefs de Projet.'
+        );
         $currentYear = (int) now()->format('Y');
         $annee = (int) $request->input('annee', $currentYear);
         $typePeriode = $request->input('type_periode', 'monthly'); // monthly, quarterly, annual

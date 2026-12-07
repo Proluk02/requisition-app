@@ -206,7 +206,7 @@ class RequisitionController extends Controller
         $natureRequisition = $validated['nature_requisition'] ?? $requisition->nature_requisition;
 
         DB::transaction(function () use ($validated, $requisition, $natureRequisition, $user, $resubmissionStatus, $request, $budgetService) {
-            $lockedRequisition = Requisition::query()->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
+            $lockedRequisition = Requisition::query()->with('project')->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
             abort_unless(
                 ! $lockedRequisition->is_archived && $this->correctionResubmissionStatus($user, $lockedRequisition) === $resubmissionStatus,
                 403,
@@ -326,8 +326,6 @@ class RequisitionController extends Controller
                 : null;
             $nomCustom = $source ? "{$user->name} (P.O. / Intérim de {$source->name})" : null;
 
-            // Si le PM corrige et transmet directement aux Finances (visa_mp),
-            // on appose une signature électronique officielle 'approved' pour le visa MP.
             $signatureAction = $isPmCorrection ? 'approved' : 'resubmitted';
             $commentaire = $isPmCorrection
                 ? ($rejection?->commentaire
@@ -345,6 +343,21 @@ class RequisitionController extends Controller
                 commentaire: $commentaire,
                 nomSignataireCustom: $nomCustom
             );
+
+            // Si c'est la PAM qui corrige pour son projet géré (ex: Oussama Mizibora), on ré-appose également son visa PAM
+            if ($isPmCorrection && $this->isDualPamProjectManager($user, $lockedRequisition)) {
+                $pamSource = $user->delegationSourceForRole('admin_manager');
+                $pamNomCustom = $pamSource ? "{$user->name} (P.O. / Intérim de {$pamSource->name})" : $user->name;
+
+                $this->enregistrerSignature(
+                    requisition: $lockedRequisition,
+                    user: $user,
+                    roleSignataire: 'admin_manager',
+                    action: 'approved',
+                    commentaire: 'Visa PAM apposé conjointement après correction (Manager de projet & PAM).',
+                    nomSignataireCustom: $pamNomCustom
+                );
+            }
         });
 
         $nextRole = match ($resubmissionStatus) {
@@ -424,14 +437,22 @@ class RequisitionController extends Controller
 
         $project = Project::where('name', $validated['projet'])->firstOrFail();
         $user = $request->user();
+        $pamProjectId = $user->managedPamProjectId();
+
         abort_unless(
-            $user->hasRole('beneficiary') || $user->hasRole('coordinator') || $user->hasRole('project_manager') || $user->hasRole('dso'),
+            $user->hasRole('beneficiary')
+                || $user->hasRole('coordinator')
+                || $user->hasRole('project_manager')
+                || $user->hasRole('dso')
+                || $pamProjectId !== null,
             403,
             'Seuls un bénéficiaire, un coordinateur, un DSO ou un Manager de Projet peut créer une réquisition.'
         );
 
         if ($user->hasRole('project_manager')) {
             abort_unless($user->project_id !== null && $user->project_id === $project->id, 403, 'Vous ne pouvez créer une réquisition que pour votre projet.');
+        } elseif ($pamProjectId !== null && ! $user->hasRole('beneficiary') && ! $user->hasRole('coordinator') && ! $user->hasRole('dso')) {
+            abort_unless($pamProjectId === (string) $project->id, 403, 'Vous ne pouvez créer une réquisition que pour le projet que vous gérez.');
         }
 
         if ($user->hasRole('coordinator')) {
@@ -619,9 +640,11 @@ class RequisitionController extends Controller
             }
         }
 
+        $wasDualPamSigned = false;
+
         try {
-            DB::transaction(function () use ($validated, $requisition, $user, $budgetService) {
-                $lockedRequisition = Requisition::query()->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
+            DB::transaction(function () use ($validated, $requisition, $user, $budgetService, &$wasDualPamSigned) {
+                $lockedRequisition = Requisition::query()->with('project')->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
 
                 abort_unless(
                     ! $lockedRequisition->is_archived
@@ -773,17 +796,45 @@ class RequisitionController extends Controller
                         nomSignataireCustom: $signataireNom
                     );
 
+                    // LOGIQUE SPÉCIALE PAM = MANAGER DU PROJET (ex : Oussama Mizibora) :
+                    // Elle signe en tant que Project Manager ET directement en tant que PAM avant l'envoi aux Finances.
+                    $wasDualPamSigned = $this->isDualPamProjectManager($user, $lockedRequisition);
+
+                    if ($wasDualPamSigned) {
+                        $pamDelegationSource = $user->delegationSourceForRole('admin_manager');
+                        $pamSignataireNom = $pamDelegationSource
+                            ? "{$user->name} (P.O. / Intérim de {$pamDelegationSource->name})"
+                            : $user->name;
+
+                        $pamComment = ! empty($validated['observation'])
+                            ? $validated['observation']
+                            : "Visa PAM apposé conjointement avec le Visa MP (Projet {$lockedRequisition->projet}).";
+
+                        $this->enregistrerSignature(
+                            requisition: $lockedRequisition,
+                            user: $user,
+                            roleSignataire: 'admin_manager',
+                            action: 'approved',
+                            commentaire: $pamComment,
+                            nomSignataireCustom: $pamSignataireNom
+                        );
+                    }
+
                     $this->notifierUtilisateur(
                         userId: $user->id,
-                        titre: 'Visa MP accordé',
-                        message: "Vous avez apposé votre signature certifiée sur la réquisition {$lockedRequisition->numero_requisition}."
+                        titre: $wasDualPamSigned ? 'Visas MP & PAM accordés' : 'Visa MP accordé',
+                        message: $wasDualPamSigned
+                            ? "Vous avez apposé vos signatures certifiées (MP + PAM) sur la réquisition {$lockedRequisition->numero_requisition}. Transmise aux Finances."
+                            : "Vous avez apposé votre signature certifiée sur la réquisition {$lockedRequisition->numero_requisition}."
                     );
 
                     if ($lockedRequisition->user_id !== $user->id) {
                         $this->notifierUtilisateur(
                             userId: $lockedRequisition->user_id,
-                            titre: 'Visa Manager de Projet accordé',
-                            message: "Votre réquisition {$lockedRequisition->numero_requisition} a été visée par le MP et transmise aux Finances."
+                            titre: $wasDualPamSigned ? 'Visas MP & PAM accordés' : 'Visa Manager de Projet accordé',
+                            message: $wasDualPamSigned
+                                ? "Votre réquisition {$lockedRequisition->numero_requisition} a été visée (MP + PAM) et transmise aux Finances."
+                                : "Votre réquisition {$lockedRequisition->numero_requisition} a été visée par le MP et transmise aux Finances."
                         );
                     }
 
@@ -791,7 +842,9 @@ class RequisitionController extends Controller
                         roleCible: 'finance',
                         projectId: null,
                         titre: (bool) $lockedRequisition->is_urgent ? 'URGENT : Réquisition pour visa financier' : 'Nouvelle réquisition pour contrôle financier',
-                        message: "La réquisition {$lockedRequisition->numero_requisition} ({$lockedRequisition->projet}) est en attente de visa des Finances.",
+                        message: $wasDualPamSigned
+                            ? "La réquisition {$lockedRequisition->numero_requisition} ({$lockedRequisition->projet}) attend le visa des Finances (Visas MP & PAM déjà apposés)."
+                            : "La réquisition {$lockedRequisition->numero_requisition} ({$lockedRequisition->projet}) est en attente de visa des Finances.",
                         urgent: (bool) $lockedRequisition->is_urgent
                     );
 
@@ -831,9 +884,24 @@ class RequisitionController extends Controller
         return Redirect::back()->with(
             $validated['decision'] === 'approve' ? 'success' : 'error',
             $validated['decision'] === 'approve'
-                ? 'Visa Manager de Projet accordé avec engagement budgétaire. Dossier transmis aux Finances.'
+                ? ($wasDualPamSigned
+                    ? 'Visas Manager de Projet & PAM accordés avec engagement budgétaire. Dossier transmis aux Finances.'
+                    : 'Visa Manager de Projet accordé avec engagement budgétaire. Dossier transmis aux Finances.')
                 : 'Réquisition retournée à l’initiateur pour correction.'
         );
+    }
+
+    private function isDualPamProjectManager(User $user, Requisition $requisition): bool
+    {
+        if (! $user->canActAsRole('admin_manager')) {
+            return false;
+        }
+
+        if ($user->managedPamProjectId() === (string) $requisition->project_id) {
+            return true;
+        }
+
+        return (bool) $requisition->project?->isManagedByPam();
     }
 
     private function isAwaitingProjectManagerDecision(Requisition $requisition): bool
@@ -1022,9 +1090,11 @@ class RequisitionController extends Controller
             }
         }
 
+        $skippedToDirector = false;
+
         try {
-            DB::transaction(function () use ($validated, $requisition, $user, $budgetService) {
-                $lockedRequisition = Requisition::query()->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
+            DB::transaction(function () use ($validated, $requisition, $user, $budgetService, &$skippedToDirector) {
+                $lockedRequisition = Requisition::query()->with('project')->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
 
                 abort_unless(
                     ! $lockedRequisition->is_archived && $lockedRequisition->status === 'visa_mp',
@@ -1149,8 +1219,23 @@ class RequisitionController extends Controller
 
                     $conversion = DailyExchangeRate::convertToEur($nouveauMontantTotal, $lockedRequisition->devise, $activeRate);
 
+                    // Si le visa PAM a déjà été apposé conjointement avec le visa MP (ex: projet Oussama Mizibora)
+                    // après un éventuel rejet précédent, on passe directement à l'approbation de la Directrice (visa_admin).
+                    $lastRejectionAt = $lockedRequisition->signatures()
+                        ->where('action', 'rejected')
+                        ->max('signed_at');
+
+                    $hasPamVisaAlready = $lockedRequisition->signatures()
+                        ->where('role_signataire', 'admin_manager')
+                        ->where('action', 'approved')
+                        ->when($lastRejectionAt, fn ($q) => $q->where('signed_at', '>=', $lastRejectionAt))
+                        ->exists();
+
+                    $skippedToDirector = $hasPamVisaAlready;
+                    $nextStatus = $skippedToDirector ? 'visa_admin' : 'visa_pam';
+
                     $lockedRequisition->update([
-                        'status' => 'visa_pam',
+                        'status' => $nextStatus,
                         'caisse_decaissement' => $caisseChoisie,
                         'montant_total' => $nouveauMontantTotal,
                         'montant_total_eur' => $conversion['montant_eur'],
@@ -1177,22 +1262,36 @@ class RequisitionController extends Controller
                     $this->notifierUtilisateur(
                         userId: $user->id,
                         titre: 'Visa Financier accordé',
-                        message: "Vous avez validé {$lockedRequisition->numero_requisition} avec succès."
+                        message: $skippedToDirector
+                            ? "Vous avez validé {$lockedRequisition->numero_requisition} avec succès. Transmise directement à la Direction Générale (visa PAM déjà apposé)."
+                            : "Vous avez validé {$lockedRequisition->numero_requisition} avec succès."
                     );
 
                     $this->notifierUtilisateur(
                         userId: $lockedRequisition->user_id,
                         titre: 'Visa Financier accordé',
-                        message: "Le visa financier a été accordé pour votre réquisition {$lockedRequisition->numero_requisition}. Transmise au PAM."
+                        message: $skippedToDirector
+                            ? "Le visa financier a été accordé pour votre réquisition {$lockedRequisition->numero_requisition}. Transmise directement à la Direction Générale."
+                            : "Le visa financier a été accordé pour votre réquisition {$lockedRequisition->numero_requisition}. Transmise au PAM."
                     );
 
-                    $this->notifierRole(
-                        roleCible: 'admin_manager',
-                        projectId: null,
-                        titre: (bool) $lockedRequisition->is_urgent ? 'URGENT : Réquisition en attente de visa administratif' : 'Réquisition en attente de visa administratif (PAM)',
-                        message: "La réquisition {$lockedRequisition->numero_requisition} ({$lockedRequisition->montant_total} {$lockedRequisition->devise}) est prête pour votre examen administratif.",
-                        urgent: (bool) $lockedRequisition->is_urgent
-                    );
+                    if ($skippedToDirector) {
+                        $this->notifierRole(
+                            roleCible: 'director',
+                            projectId: null,
+                            titre: (bool) $lockedRequisition->is_urgent ? 'URGENT : Réquisition pour approbation finale' : 'Nouvelle réquisition pour approbation finale',
+                            message: "La réquisition {$lockedRequisition->numero_requisition} ({$lockedRequisition->montant_total} {$lockedRequisition->devise}) est prête pour votre approbation finale.",
+                            urgent: (bool) $lockedRequisition->is_urgent
+                        );
+                    } else {
+                        $this->notifierRole(
+                            roleCible: 'admin_manager',
+                            projectId: null,
+                            titre: (bool) $lockedRequisition->is_urgent ? 'URGENT : Réquisition en attente de visa administratif' : 'Réquisition en attente de visa administratif (PAM)',
+                            message: "La réquisition {$lockedRequisition->numero_requisition} ({$lockedRequisition->montant_total} {$lockedRequisition->devise}) est prête pour votre examen administratif.",
+                            urgent: (bool) $lockedRequisition->is_urgent
+                        );
+                    }
 
                     return;
                 }
@@ -1234,7 +1333,9 @@ class RequisitionController extends Controller
         return Redirect::back()->with(
             $validated['decision'] === 'approve' ? 'success' : 'error',
             $validated['decision'] === 'approve'
-                ? 'Visa financier accordé avec ajustements comptables enregistrés. Dossier transmis au PAM.'
+                ? ($skippedToDirector
+                    ? 'Visa financier accordé (Visa PAM déjà apposé). Dossier transmis directement à la Direction Générale.'
+                    : 'Visa financier accordé avec ajustements comptables enregistrés. Dossier transmis au PAM.')
                 : 'Dossier renvoyé au Manager de Projet pour arbitrage.'
         );
     }
@@ -1308,7 +1409,6 @@ class RequisitionController extends Controller
                     nomSignataireCustom: $signataireNom
                 );
 
-                // Notifications in-app temps réel vers le validateur actif (Titulaire ou Adjoint délégué)
                 if ($isService) {
                     $this->notifierRole(
                         roleCible: 'project_manager',
