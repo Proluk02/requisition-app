@@ -55,6 +55,7 @@ class DailyWorkflowReportNotification extends Notification
 
     private function attachValidatedDocuments(MailMessage $mail): void
     {
+        // Uniquement les dossiers présents dans LA situation de cet utilisateur
         $reqIds = collect($this->approvedUpdates)
             ->flatMap(fn ($item) => [
                 $item['requisition_id'] ?? null,
@@ -86,53 +87,50 @@ class DailyWorkflowReportNotification extends Notification
             ->values();
 
         $finalStatuses = ['ready_for_payment_request', 'pr_draft', 'completed', 'decaisse', 'cloture'];
+        $attachedPrIds = collect();
 
-        $requisitions = Requisition::with([
-            'demandes.justificatifs',
-            'demandes.splits',
-            'signatures.user',
-            'project',
-            'user',
-            'paymentRequest.items',
-            'paymentRequest.attachments',
-            'paymentRequest.bankAccount',
-            'paymentRequest.supplier',
-            'paymentRequest.staffMember',
-            'paymentRequest.project',
-        ])
-            ->whereIn('status', $finalStatuses)
-            ->when(
-                $reqIds->isNotEmpty() || $reqNumbers->isNotEmpty(),
-                fn ($q) => $q->where(function ($sub) use ($reqIds, $reqNumbers) {
+        if ($reqIds->isNotEmpty() || $reqNumbers->isNotEmpty()) {
+            $requisitions = Requisition::with([
+                'demandes.justificatifs',
+                'demandes.splits',
+                'signatures.user',
+                'project',
+                'user',
+                'paymentRequest.items',
+                'paymentRequest.attachments',
+                'paymentRequest.bankAccount',
+                'paymentRequest.supplier',
+                'paymentRequest.staffMember',
+                'paymentRequest.project',
+            ])
+                ->whereIn('status', $finalStatuses)
+                ->where(function ($sub) use ($reqIds, $reqNumbers) {
                     if ($reqIds->isNotEmpty()) {
                         $sub->whereIn('id', $reqIds);
                     }
                     if ($reqNumbers->isNotEmpty()) {
                         $sub->orWhereIn('numero_requisition', $reqNumbers);
                     }
-                }),
-                fn ($q) => $q->where('updated_at', '>=', now()->subDay())
-            )
-            ->limit(10)
-            ->get();
+                })
+                ->limit(10)
+                ->get();
 
-        $attachedPrIds = collect();
+            foreach ($requisitions as $req) {
+                try {
+                    $reqPdf = Pdf::loadView('pdf.requisition', ['requisition' => $req])
+                        ->setPaper('a4', 'landscape')
+                        ->output();
 
-        foreach ($requisitions as $req) {
-            try {
-                $reqPdf = Pdf::loadView('pdf.requisition', ['requisition' => $req])
-                    ->setPaper('a4', 'landscape')
-                    ->output();
+                    $reqFilename = 'Requisition_'.str_replace(['/', '\\'], '-', $req->numero_requisition).'.pdf';
+                    $mail->attachData($reqPdf, $reqFilename, ['mime' => 'application/pdf']);
 
-                $reqFilename = 'Requisition_'.str_replace(['/', '\\'], '-', $req->numero_requisition).'.pdf';
-                $mail->attachData($reqPdf, $reqFilename, ['mime' => 'application/pdf']);
-
-                if ($req->paymentRequest && ($req->paymentRequest->is_locked || $req->paymentRequest->status === 'validated')) {
-                    $this->attachSinglePaymentRequest($mail, $req->paymentRequest);
-                    $attachedPrIds->push((string) $req->paymentRequest->id);
+                    if ($req->paymentRequest && ($req->paymentRequest->is_locked || $req->paymentRequest->status === 'validated')) {
+                        $this->attachSinglePaymentRequest($mail, $req->paymentRequest);
+                        $attachedPrIds->push((string) $req->paymentRequest->id);
+                    }
+                } catch (\Throwable $e) {
+                    \Log::warning('Rapport quotidien: échec attachement PDF réquisition '.$req->numero_requisition.': '.$e->getMessage());
                 }
-            } catch (\Throwable $e) {
-                \Log::warning('Rapport quotidien: échec attachement PDF réquisition '.$req->numero_requisition.': '.$e->getMessage());
             }
         }
 
