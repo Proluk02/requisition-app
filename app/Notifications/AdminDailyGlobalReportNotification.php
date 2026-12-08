@@ -36,28 +36,24 @@ class AdminDailyGlobalReportNotification extends Notification
         return ['mail'];
     }
 
-    public function toMail(object $notifiable): MailMessage
+public function toMail(object $notifiable): MailMessage
     {
-        $delayedCount = (int) ($this->globalStats['delayed_count'] ?? 0);
-        $subjectPrefix = $delayedCount > 0 ? "[{$delayedCount} Hors Délai] " : '';
-
-        $mail = (new MailMessage)
-            ->subject("{$subjectPrefix}Rapport Global Admin Bon Pasteur — {$this->reportDate}")
-            ->view('emails.admin-daily-digest', [
-                'adminName' => $this->adminName,
-                'reportDate' => $this->reportDate,
-                'globalStats' => $this->globalStats,
-                'delayedRequisitions' => $this->delayedRequisitions,
-                'allPendingRequisitions' => $this->allPendingRequisitions,
-                'treatedRequisitions24h' => $this->treatedRequisitions24h,
-                'paymentRequestsSummary' => $this->paymentRequestsSummary,
-                'dispatchLog' => $this->dispatchLog,
-                'dashboardUrl' => route('dashboard'),
-            ]);
-
-        $this->attachRecentValidatedPdfs($mail);
-
-        return $mail;
+        return (new MailMessage)
+            ->subject("Rapport Global d'Administration — Bon Pasteur Kolwezi ({$this->reportDate})")
+            ->view(
+                ['emails.admin-daily-digest', 'emails.admin-daily-digest-text'],
+                [
+                    'adminName' => $this->adminName,
+                    'reportDate' => $this->reportDate,
+                    'globalStats' => $this->globalStats,
+                    'delayedRequisitions' => $this->delayedRequisitions,
+                    'allPendingRequisitions' => $this->allPendingRequisitions,
+                    'treatedRequisitions24h' => $this->treatedRequisitions24h,
+                    'paymentRequestsSummary' => $this->paymentRequestsSummary,
+                    'dispatchLog' => $this->dispatchLog,
+                    'dashboardUrl' => route('dashboard'),
+                ]
+            );
     }
 
     private function attachRecentValidatedPdfs(MailMessage $mail): void
