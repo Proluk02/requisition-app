@@ -55,13 +55,13 @@ class SendDailyWorkflowDigest extends Command
 
     private function getPendingForUser(User $user): array
     {
-        $query = Requisition::with('user:id,name')
-            ->where('is_archived', false)
-            ->orderByDesc('is_urgent')
-            ->orderBy('created_at');
+        $matched = collect();
 
-        if ($user->canActAsRole('project_manager', $user->project_id)) {
-            $query->where('project_id', $user->project_id)
+        $pmProjectId = $user->managedPamProjectId() ?? ($user->project_id ? (string) $user->project_id : null);
+        if ($pmProjectId !== null && $user->canActAsRole('project_manager', $pmProjectId)) {
+            $pmItems = Requisition::with('user:id,name')
+                ->where('is_archived', false)
+                ->where('project_id', $pmProjectId)
                 ->where(function ($q) {
                     $q->whereIn('status', [
                         'draft',
@@ -71,24 +71,63 @@ class SendDailyWorkflowDigest extends Command
                         'returned_to_admin_manager',
                         'returned_to_urgent_initiator',
                     ])->orWhere(function ($prQ) {
-                        $prQ->where('nature_requisition', 'Service')
+                        $prQ->whereRaw('LOWER(TRIM(nature_requisition)) = ?', ['service'])
                             ->whereIn('status', ['ready_for_payment_request', 'pr_draft']);
                     });
-                });
-        } elseif ($user->canActAsRole('finance')) {
-            $query->where('status', 'visa_mp');
-        } elseif ($user->canActAsRole('admin_manager')) {
-            $query->whereIn('status', ['visa_pam', 'controle_finance']);
-        } elseif ($user->canApproveAsDirector()) {
-            $query->where('status', 'visa_admin');
-        } elseif ($user->canActAsRole('purchaser')) {
-            $query->where('nature_requisition', 'Achat')
-                ->whereIn('status', ['ready_for_payment_request', 'pr_draft']);
-        } else {
-            return [];
+                })
+                ->get();
+
+            $matched = $matched->merge($pmItems);
         }
 
-        return $query->get()->map(fn (Requisition $r) => $this->formatRequisitionRow($r))->values()->all();
+        if ($user->canActAsRole('finance')) {
+            $matched = $matched->merge(
+                Requisition::with('user:id,name')
+                    ->where('is_archived', false)
+                    ->where('status', 'visa_mp')
+                    ->get()
+            );
+        }
+
+        if ($user->canActAsRole('admin_manager')) {
+            $pamProjectId = $user->managedPamProjectId();
+            $matched = $matched->merge(
+                Requisition::with('user:id,name')
+                    ->where('is_archived', false)
+                    ->whereIn('status', ['visa_pam', 'controle_finance'])
+                    ->when($pamProjectId, fn ($q) => $q->where('project_id', '!=', $pamProjectId))
+                    ->get()
+            );
+        }
+
+        if ($user->canApproveAsDirector()) {
+            $matched = $matched->merge(
+                Requisition::with('user:id,name')
+                    ->where('is_archived', false)
+                    ->where('status', 'visa_admin')
+                    ->get()
+            );
+        }
+
+        if ($user->canActAsRole('purchaser')) {
+            $matched = $matched->merge(
+                Requisition::with('user:id,name')
+                    ->where('is_archived', false)
+                    ->whereRaw('LOWER(TRIM(nature_requisition)) = ?', ['achat'])
+                    ->whereIn('status', ['ready_for_payment_request', 'pr_draft'])
+                    ->get()
+            );
+        }
+
+        return $matched
+            ->unique('id')
+            ->sortBy([
+                ['is_urgent', 'desc'],
+                ['created_at', 'asc'],
+            ])
+            ->map(fn (Requisition $r) => $this->formatRequisitionRow($r))
+            ->values()
+            ->all();
     }
 
     private function getApprovedUpdatesForUser(User $user, $since): array
@@ -116,7 +155,16 @@ class SendDailyWorkflowDigest extends Command
         } elseif ($user->hasRole('finance')) {
             $query->whereIn('status', ['visa_pam', 'controle_finance', 'visa_admin', 'ready_for_payment_request', 'pr_draft', 'completed']);
         } elseif ($user->hasRole('admin_manager')) {
-            $query->whereIn('status', ['visa_admin', 'ready_for_payment_request', 'pr_draft', 'completed']);
+            $pamProjectId = $user->managedPamProjectId();
+            $query->where(function ($q) use ($pamProjectId) {
+                $q->whereIn('status', ['visa_admin', 'ready_for_payment_request', 'pr_draft', 'completed']);
+                if ($pamProjectId) {
+                    $q->orWhere(function ($sub) use ($pamProjectId) {
+                        $sub->where('project_id', $pamProjectId)
+                            ->whereIn('status', ['visa_mp', 'visa_pam', 'controle_finance', 'visa_admin', 'ready_for_payment_request', 'pr_draft', 'completed']);
+                    });
+                }
+            });
         } elseif ($user->hasRole('director')) {
             $query->whereIn('status', ['ready_for_payment_request', 'pr_draft', 'completed']);
         } elseif ($user->hasRole('purchaser')) {
@@ -189,6 +237,10 @@ class SendDailyWorkflowDigest extends Command
         if (User::roleSupportsDelegation($user->role)) {
             $base .= $user->isAdjoint() ? ' — Adjoint' : ' — Titulaire';
         }
+        if ($user->managedPamProjectId() !== null) {
+            $base .= ' & Manager Projet';
+        }
+
         return $base;
     }
 }
