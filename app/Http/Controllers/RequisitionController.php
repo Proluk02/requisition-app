@@ -205,160 +205,172 @@ class RequisitionController extends Controller
 
         $natureRequisition = $validated['nature_requisition'] ?? $requisition->nature_requisition;
 
-        DB::transaction(function () use ($validated, $requisition, $natureRequisition, $user, $resubmissionStatus, $request, $budgetService) {
-            $lockedRequisition = Requisition::query()->with('project')->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
-            abort_unless(
-                ! $lockedRequisition->is_archived && $this->correctionResubmissionStatus($user, $lockedRequisition) === $resubmissionStatus,
-                403,
-                'Cette réquisition n’est plus disponible pour correction.'
-            );
-            $previousStatus = $lockedRequisition->status;
-            $demandes = $lockedRequisition->demandes()->lockForUpdate()->get()->keyBy('id');
-            $montantTotal = 0;
-            $observation = $validated['observation'] ?? null;
+        try {
+            DB::transaction(function () use ($validated, $requisition, $natureRequisition, $user, $resubmissionStatus, $request, $budgetService) {
+                $lockedRequisition = Requisition::query()->with('project')->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
+                abort_unless(
+                    ! $lockedRequisition->is_archived && $this->correctionResubmissionStatus($user, $lockedRequisition) === $resubmissionStatus,
+                    403,
+                    'Cette réquisition n’est plus disponible pour correction.'
+                );
+                $previousStatus = $lockedRequisition->status;
+                $demandes = $lockedRequisition->demandes()->lockForUpdate()->get()->keyBy('id');
+                $montantTotal = 0;
+                $observation = $validated['observation'] ?? null;
 
-            if ($resubmissionStatus === 'visa_mp') {
-                $budgetService->releaseForRequisition($lockedRequisition);
-            }
-
-            foreach ($validated['articles'] as $articleIndex => $artData) {
-                $demande = $demandes->get($artData['id']);
-                if (! $demande) {
-                    continue;
+                if ($resubmissionStatus === 'visa_mp') {
+                    $budgetService->releaseForRequisition($lockedRequisition);
                 }
 
-                $qte = (float) $artData['quantiteOuDuree'];
-                $pu = (float) $artData['prixUnitaire'];
-                $totalLigne = round($qte * $pu, 2);
-                $isService = strtolower($natureRequisition) === 'service';
-                $montantTotal += $totalLigne;
-
-                $codePrincipal = trim((string) ($artData['code_all_budget'] ?? $artData['code_allocation'] ?? ''));
-                $splitsData = $artData['splits'] ?? [];
-
-                if (! empty($splitsData)) {
-                    $demande->splits()->delete();
-                    foreach ($splitsData as $split) {
-                        $codeNorm = BudgetLine::normalizeCode($split['code_allocation']);
-                        $libelle = BudgetLine::where('project_id', $lockedRequisition->project_id)
-                            ->whereRaw('LOWER(TRIM(code)) = ?', [$codeNorm])
-                            ->value('libelle') ?? 'Ventilation';
-
-                        DemandeSplit::create([
-                            'demande_id' => $demande->id,
-                            'code_allocation' => trim($split['code_allocation']),
-                            'libelle_allocation' => $libelle,
-                            'montant' => (float) $split['montant'],
-                        ]);
-                    }
-                    $codePrincipal = $splitsData[0]['code_allocation'];
-                } else {
-                    $demande->splits()->delete();
-                }
-
-                $demande->update([
-                    'activite' => $artData['activite'],
-                    'code_all_budget' => $codePrincipal,
-                    'code_allocation' => $codePrincipal,
-                    'libelle_allocation' => BudgetLine::where('project_id', $lockedRequisition->project_id)
-                        ->whereRaw('LOWER(TRIM(code)) = ?', [BudgetLine::normalizeCode($codePrincipal)])
-                        ->value('libelle') ?? $demande->libelle_allocation,
-                    'nature' => $artData['nature'] ?? $demande->nature,
-                    'quantite' => $isService ? 0 : $qte,
-                    'duree' => $isService ? $qte : 0,
-                    'unite' => $artData['unite'] ?? $demande->unite,
-                    'frais_unitaire' => $pu,
-                    'total_ligne' => $totalLigne,
-                ]);
-
-                foreach ($request->file("articles.{$articleIndex}.justificatifs", []) as $justificatifIndex => $fileData) {
-                    $uploadedFile = is_array($fileData) ? ($fileData['file'] ?? null) : $fileData;
-                    if (! $uploadedFile instanceof UploadedFile || ! $uploadedFile->isValid()) {
+                foreach ($validated['articles'] as $articleIndex => $artData) {
+                    $demande = $demandes->get($artData['id']);
+                    if (! $demande) {
                         continue;
                     }
 
-                    $metadata = $request->input("articles.{$articleIndex}.justificatifs.{$justificatifIndex}", []);
-                    $path = $uploadedFile->store('requisition-attachments', 'public');
+                    $qte = (float) $artData['quantiteOuDuree'];
+                    $pu = (float) $artData['prixUnitaire'];
+                    $totalLigne = round($qte * $pu, 2);
+                    $isService = strtolower($natureRequisition) === 'service';
+                    $montantTotal += $totalLigne;
 
-                    DemandeJustificatif::create([
-                        'demande_id' => $demande->id,
-                        'description' => $metadata['description'] ?? $uploadedFile->getClientOriginalName(),
-                        'date' => $metadata['date'] ?? now()->toDateString(),
-                        'montant' => (float) ($metadata['montant'] ?? 0),
-                        'file_path' => $path,
-                        'original_name' => $uploadedFile->getClientOriginalName(),
-                        'mime_type' => $uploadedFile->getClientMimeType(),
+                    $codePrincipal = trim((string) ($artData['code_all_budget'] ?? $artData['code_allocation'] ?? ''));
+                    $splitsData = $artData['splits'] ?? [];
+
+                    if (! empty($splitsData)) {
+                        $sommeSplits = round(array_sum(array_column($splitsData, 'montant')), 2);
+                        if (abs($sommeSplits - $totalLigne) > 0.05) {
+                            throw new \RuntimeException(
+                                "Erreur de ventilation sur « {$demande->activite} » : La somme des montants ventilés ({$sommeSplits} {$validated['devise']}) doit être exactement égale au total de la ligne ({$totalLigne} {$validated['devise']})."
+                            );
+                        }
+
+                        $demande->splits()->delete();
+                        foreach ($splitsData as $split) {
+                            $codeNorm = BudgetLine::normalizeCode($split['code_allocation']);
+                            $libelle = BudgetLine::where('project_id', $lockedRequisition->project_id)
+                                ->whereRaw('LOWER(TRIM(code)) = ?', [$codeNorm])
+                                ->value('libelle') ?? 'Ventilation';
+
+                            DemandeSplit::create([
+                                'demande_id' => $demande->id,
+                                'code_allocation' => trim($split['code_allocation']),
+                                'libelle_allocation' => $libelle,
+                                'montant' => (float) $split['montant'],
+                            ]);
+                        }
+                        $codePrincipal = $splitsData[0]['code_allocation'];
+                    } else {
+                        $demande->splits()->delete();
+                    }
+
+                    $demande->update([
+                        'activite' => $artData['activite'],
+                        'code_all_budget' => $codePrincipal,
+                        'code_allocation' => $codePrincipal,
+                        'libelle_allocation' => BudgetLine::where('project_id', $lockedRequisition->project_id)
+                            ->whereRaw('LOWER(TRIM(code)) = ?', [BudgetLine::normalizeCode($codePrincipal)])
+                            ->value('libelle') ?? $demande->libelle_allocation,
+                        'nature' => $artData['nature'] ?? $demande->nature,
+                        'quantite' => $isService ? 0 : $qte,
+                        'duree' => $isService ? $qte : 0,
+                        'unite' => $artData['unite'] ?? $demande->unite,
+                        'frais_unitaire' => $pu,
+                        'total_ligne' => $totalLigne,
                     ]);
+
+                    foreach ($request->file("articles.{$articleIndex}.justificatifs", []) as $justificatifIndex => $fileData) {
+                        $uploadedFile = is_array($fileData) ? ($fileData['file'] ?? null) : $fileData;
+                        if (! $uploadedFile instanceof UploadedFile || ! $uploadedFile->isValid()) {
+                            continue;
+                        }
+
+                        $metadata = $request->input("articles.{$articleIndex}.justificatifs.{$justificatifIndex}", []);
+                        $path = $uploadedFile->store('requisition-attachments', 'public');
+
+                        DemandeJustificatif::create([
+                            'demande_id' => $demande->id,
+                            'description' => $metadata['description'] ?? $uploadedFile->getClientOriginalName(),
+                            'date' => $metadata['date'] ?? now()->toDateString(),
+                            'montant' => (float) ($metadata['montant'] ?? 0),
+                            'file_path' => $path,
+                            'original_name' => $uploadedFile->getClientOriginalName(),
+                            'mime_type' => $uploadedFile->getClientMimeType(),
+                        ]);
+                    }
                 }
-            }
 
-            $activeRate = DailyExchangeRate::getActiveRate();
-            $conversion = DailyExchangeRate::convertToEur($montantTotal, $validated['devise'], $activeRate);
+                $activeRate = DailyExchangeRate::getActiveRate();
+                $conversion = DailyExchangeRate::convertToEur($montantTotal, $validated['devise'], $activeRate);
 
-            $lockedRequisition->update([
-                'caisse_decaissement' => $validated['caisse_decaissement'],
-                'nature_requisition' => $natureRequisition,
-                'devise' => $validated['devise'],
-                'observation' => $observation,
-                'montant_total' => $montantTotal,
-                'montant_total_eur' => $conversion['montant_eur'],
-                'taux_eur_usd' => $conversion['taux_eur_usd'],
-                'taux_eur_cdf' => $conversion['taux_eur_cdf'],
-                'status' => $resubmissionStatus,
-            ]);
+                $lockedRequisition->update([
+                    'caisse_decaissement' => $validated['caisse_decaissement'],
+                    'nature_requisition' => $natureRequisition,
+                    'devise' => $validated['devise'],
+                    'observation' => $observation,
+                    'montant_total' => $montantTotal,
+                    'montant_total_eur' => $conversion['montant_eur'],
+                    'taux_eur_usd' => $conversion['taux_eur_usd'],
+                    'taux_eur_cdf' => $conversion['taux_eur_cdf'],
+                    'status' => $resubmissionStatus,
+                ]);
 
-            if ($resubmissionStatus === 'visa_mp') {
-                $budgetService->engageForRequisition($lockedRequisition, $activeRate);
-            }
+                if ($resubmissionStatus === 'visa_mp') {
+                    $budgetService->engageForRequisition($lockedRequisition, $activeRate);
+                }
 
-            $isPmCorrection = $user->canActAsRole('project_manager', $lockedRequisition->project_id)
-                && $resubmissionStatus === 'visa_mp';
+                $isPmCorrection = $user->canActAsRole('project_manager', $lockedRequisition->project_id)
+                    && $resubmissionStatus === 'visa_mp';
 
-            $correctionRole = match (true) {
-                $isPmCorrection => 'project_manager',
-                $user->canActAsRole('finance') => 'finance',
-                default => 'initiator',
-            };
+                $correctionRole = match (true) {
+                    $isPmCorrection => 'project_manager',
+                    $user->canActAsRole('finance') => 'finance',
+                    default => 'initiator',
+                };
 
-            $rejection = $lockedRequisition->signatures()->where('action', 'rejected')->latest('signed_at')->first();
-            $source = $correctionRole === 'project_manager'
-                ? $user->delegationSourceForRole('project_manager', $lockedRequisition->project_id)
-                : null;
-            $nomCustom = $source ? "{$user->name} (P.O. / Intérim de {$source->name})" : null;
+                $rejection = $lockedRequisition->signatures()->where('action', 'rejected')->latest('signed_at')->first();
+                $source = $correctionRole === 'project_manager'
+                    ? $user->delegationSourceForRole('project_manager', $lockedRequisition->project_id)
+                    : null;
+                $nomCustom = $source ? "{$user->name} (P.O. / Intérim de {$source->name})" : null;
 
-            $signatureAction = $isPmCorrection ? 'approved' : 'resubmitted';
-            $commentaire = $isPmCorrection
-                ? ($rejection?->commentaire
-                    ? "Visa MP après correction suite au rejet : {$rejection->commentaire}"
-                    : "Visa MP après correction (statut précédent : {$previousStatus}).")
-                : ($rejection?->commentaire
-                    ? "Correction après rejet : {$rejection->commentaire}"
-                    : "Correction enregistrée après retour au statut {$previousStatus}.");
-
-            $this->enregistrerSignature(
-                requisition: $lockedRequisition,
-                user: $user,
-                roleSignataire: $correctionRole,
-                action: $signatureAction,
-                commentaire: $commentaire,
-                nomSignataireCustom: $nomCustom
-            );
-
-            // Si c'est la PAM qui corrige pour son projet géré (ex: Oussama Mizibora), on ré-appose également son visa PAM
-            if ($isPmCorrection && $this->isDualPamProjectManager($user, $lockedRequisition)) {
-                $pamSource = $user->delegationSourceForRole('admin_manager');
-                $pamNomCustom = $pamSource ? "{$user->name} (P.O. / Intérim de {$pamSource->name})" : $user->name;
+                $signatureAction = $isPmCorrection ? 'approved' : 'resubmitted';
+                $commentaire = $isPmCorrection
+                    ? ($rejection?->commentaire
+                        ? "Visa MP après correction suite au rejet : {$rejection->commentaire}"
+                        : "Visa MP après correction (statut précédent : {$previousStatus}).")
+                    : ($rejection?->commentaire
+                        ? "Correction après rejet : {$rejection->commentaire}"
+                        : "Correction enregistrée après retour au statut {$previousStatus}.");
 
                 $this->enregistrerSignature(
                     requisition: $lockedRequisition,
                     user: $user,
-                    roleSignataire: 'admin_manager',
-                    action: 'approved',
-                    commentaire: 'Visa PAM apposé conjointement après correction (Manager de projet & PAM).',
-                    nomSignataireCustom: $pamNomCustom
+                    roleSignataire: $correctionRole,
+                    action: $signatureAction,
+                    commentaire: $commentaire,
+                    nomSignataireCustom: $nomCustom
                 );
-            }
-        });
+
+                if ($isPmCorrection && $this->isDualPamProjectManager($user, $lockedRequisition)) {
+                    $pamSource = $user->delegationSourceForRole('admin_manager');
+                    $pamNomCustom = $pamSource ? "{$user->name} (P.O. / Intérim de {$pamSource->name})" : $user->name;
+
+                    $this->enregistrerSignature(
+                        requisition: $lockedRequisition,
+                        user: $user,
+                        roleSignataire: 'admin_manager',
+                        action: 'approved',
+                        commentaire: 'Visa PAM apposé conjointement après correction (Manager de projet & PAM).',
+                        nomSignataireCustom: $pamNomCustom
+                    );
+                }
+            });
+        } catch (\RuntimeException $e) {
+            return Redirect::back()->withErrors([
+                'general' => $e->getMessage(),
+            ]);
+        }
 
         $nextRole = match ($resubmissionStatus) {
             'draft' => 'project_manager',
@@ -496,6 +508,14 @@ class RequisitionController extends Controller
             ]);
         }
 
+        try {
+            $conversion = DailyExchangeRate::convertToEur((float) $validated['montant_total'], $validated['devise']);
+        } catch (\RuntimeException $e) {
+            return Redirect::back()->withErrors([
+                'devise' => $e->getMessage(),
+            ]);
+        }
+
         $initialesProjet = strtoupper(substr($project->name, 0, 2));
         $moisCourant = now()->format('m');
         $anneeCourante = now()->year;
@@ -507,8 +527,6 @@ class RequisitionController extends Controller
 
         $numeroChronologique = sprintf('%s/%s/%03d', $initialesProjet, $moisCourant, $ordre);
         $isUrgent = $request->boolean('is_urgent');
-
-        $conversion = DailyExchangeRate::convertToEur((float) $validated['montant_total'], $validated['devise']);
 
         $requisition = Requisition::create([
             'user_id' => $user->id,
@@ -675,6 +693,14 @@ class RequisitionController extends Controller
                     $activeRate = DailyExchangeRate::getActiveRate();
 
                     if (! empty($validated['articles'])) {
+                        $this->validateCumulativeBudgetOverdraft(
+                            lockedRequisition: $lockedRequisition,
+                            articles: $validated['articles'],
+                            demandes: $demandes,
+                            budgetService: $budgetService,
+                            activeRate: $activeRate
+                        );
+
                         foreach ($validated['articles'] as $artData) {
                             $demande = $demandes->get($artData['id']);
                             if (! $demande) {
@@ -690,30 +716,6 @@ class RequisitionController extends Controller
                             $splitsData = $artData['splits'] ?? [];
 
                             if (! empty($splitsData)) {
-                                $sommeSplits = round(array_sum(array_column($splitsData, 'montant')), 2);
-                                if (abs($sommeSplits - $totalLigne) > 0.05) {
-                                    throw new \RuntimeException(
-                                        "Erreur de ventilation sur « {$demande->activite} » : La somme des montants ventilés ({$sommeSplits} {$lockedRequisition->devise}) doit être exactement égale au total de la ligne ({$totalLigne} {$lockedRequisition->devise})."
-                                    );
-                                }
-
-                                foreach ($splitsData as $split) {
-                                    $codeNorm = BudgetLine::normalizeCode($split['code_allocation']);
-                                    $bLine = BudgetLine::where('project_id', $lockedRequisition->project_id)
-                                        ->whereRaw('LOWER(TRIM(code)) = ?', [$codeNorm])
-                                        ->lockForUpdate()
-                                        ->first();
-
-                                    if ($bLine) {
-                                        $needed = $budgetService->convertToLineCurrency((float) $split['montant'], $lockedRequisition->devise, $bLine->devise ?: 'EUR', $activeRate);
-                                        if ($needed > (float) $bLine->solde) {
-                                            throw new \RuntimeException(
-                                                "Dépassement sur code ventilé {$bLine->code} : Nécessite {$needed} {$bLine->devise} ({$split['montant']} {$lockedRequisition->devise}), solde dispo : {$bLine->solde} {$bLine->devise}."
-                                            );
-                                        }
-                                    }
-                                }
-
                                 $demande->splits()->delete();
                                 foreach ($splitsData as $split) {
                                     $codeNorm = BudgetLine::normalizeCode($split['code_allocation']);
@@ -732,23 +734,6 @@ class RequisitionController extends Controller
                                 $codePrincipal = $splitsData[0]['code_allocation'];
                             } else {
                                 $demande->splits()->delete();
-
-                                if (! empty($codePrincipal)) {
-                                    $codeNorm = BudgetLine::normalizeCode($codePrincipal);
-                                    $bLine = BudgetLine::where('project_id', $lockedRequisition->project_id)
-                                        ->whereRaw('LOWER(TRIM(code)) = ?', [$codeNorm])
-                                        ->lockForUpdate()
-                                        ->first();
-
-                                    if ($bLine) {
-                                        $needed = $budgetService->convertToLineCurrency($totalLigne, $lockedRequisition->devise, $bLine->devise ?: 'EUR', $activeRate);
-                                        if ($needed > (float) $bLine->solde) {
-                                            throw new \RuntimeException(
-                                                "Dépassement sur {$bLine->code} : Nécessite {$needed} {$bLine->devise} ({$totalLigne} {$lockedRequisition->devise}), solde dispo : {$bLine->solde} {$bLine->devise}."
-                                            );
-                                        }
-                                    }
-                                }
                             }
 
                             $isService = strtolower($lockedRequisition->nature_requisition) === 'service';
@@ -796,8 +781,6 @@ class RequisitionController extends Controller
                         nomSignataireCustom: $signataireNom
                     );
 
-                    // LOGIQUE SPÉCIALE PAM = MANAGER DU PROJET (ex : Oussama Mizibora) :
-                    // Elle signe en tant que Project Manager ET directement en tant que PAM avant l'envoi aux Finances.
                     $wasDualPamSigned = $this->isDualPamProjectManager($user, $lockedRequisition);
 
                     if ($wasDualPamSigned) {
@@ -851,7 +834,6 @@ class RequisitionController extends Controller
                     return;
                 }
 
-                // Rejet par le Manager de Projet : libère l'engagement éventuel et retourne à l'initiateur
                 $budgetService->releaseForRequisition($lockedRequisition);
 
                 $lockedRequisition->update([
@@ -889,6 +871,86 @@ class RequisitionController extends Controller
                     : 'Visa Manager de Projet accordé avec engagement budgétaire. Dossier transmis aux Finances.')
                 : 'Réquisition retournée à l’initiateur pour correction.'
         );
+    }
+
+    /**
+     * Valide la ventilation des splits et le cumul des montants par code budgétaire
+     * après conversion dans la devise de chaque ligne budgétaire.
+     *
+     * @throws \RuntimeException
+     */
+    private function validateCumulativeBudgetOverdraft(
+        Requisition $lockedRequisition,
+        array $articles,
+        $demandes,
+        BudgetEngagementService $budgetService,
+        ?DailyExchangeRate $activeRate
+    ): void {
+        $totalsByCode = [];
+
+        foreach ($articles as $artData) {
+            $demande = $demandes->get($artData['id']);
+            if (! $demande) {
+                continue;
+            }
+
+            $qte = (float) $artData['quantiteOuDuree'];
+            $pu = (float) $artData['prixUnitaire'];
+            $totalLigne = round($qte * $pu, 2);
+
+            $codePrincipal = trim((string) ($artData['code_allocation'] ?? ''));
+            $splitsData = $artData['splits'] ?? [];
+
+            if (! empty($splitsData)) {
+                $sommeSplits = round(array_sum(array_column($splitsData, 'montant')), 2);
+                if (abs($sommeSplits - $totalLigne) > 0.05) {
+                    throw new \RuntimeException(
+                        "Erreur de ventilation sur « {$demande->activite} » : La somme des montants ventilés ({$sommeSplits} {$lockedRequisition->devise}) doit être exactement égale au total de la ligne ({$totalLigne} {$lockedRequisition->devise})."
+                    );
+                }
+
+                foreach ($splitsData as $split) {
+                    $codeNorm = BudgetLine::normalizeCode($split['code_allocation']);
+                    if ($codeNorm === '') {
+                        continue;
+                    }
+                    $totalsByCode[$codeNorm] = ($totalsByCode[$codeNorm] ?? 0.0) + (float) $split['montant'];
+                }
+            } elseif ($codePrincipal !== '') {
+                $codeNorm = BudgetLine::normalizeCode($codePrincipal);
+                $totalsByCode[$codeNorm] = ($totalsByCode[$codeNorm] ?? 0.0) + $totalLigne;
+            }
+        }
+
+        foreach ($totalsByCode as $codeNorm => $rawAmount) {
+            if ($rawAmount <= 0) {
+                continue;
+            }
+
+            $bLine = BudgetLine::where('project_id', $lockedRequisition->project_id)
+                ->whereRaw('LOWER(TRIM(code)) = ?', [$codeNorm])
+                ->lockForUpdate()
+                ->first();
+
+            if (! $bLine) {
+                continue;
+            }
+
+            $lineDevise = $bLine->devise ?: 'EUR';
+            $needed = $budgetService->convertToLineCurrency(
+                $rawAmount,
+                $lockedRequisition->devise,
+                $lineDevise,
+                $activeRate
+            );
+
+            $soldeDispo = round((float) $bLine->solde, 2);
+            if ($needed > $soldeDispo + 0.01) {
+                throw new \RuntimeException(
+                    "Dépassement budgétaire sur {$bLine->code} : nécessite {$needed} {$lineDevise} (équivalent de {$rawAmount} {$lockedRequisition->devise}), solde disponible : {$soldeDispo} {$lineDevise}."
+                );
+            }
+        }
     }
 
     private function isDualPamProjectManager(User $user, Requisition $requisition): bool
@@ -1123,6 +1185,14 @@ class RequisitionController extends Controller
                     $activeRate = DailyExchangeRate::getActiveRate();
 
                     if (! empty($validated['articles'])) {
+                        $this->validateCumulativeBudgetOverdraft(
+                            lockedRequisition: $lockedRequisition,
+                            articles: $validated['articles'],
+                            demandes: $demandes,
+                            budgetService: $budgetService,
+                            activeRate: $activeRate
+                        );
+
                         foreach ($validated['articles'] as $artData) {
                             $demande = $demandes->get($artData['id']);
                             if (! $demande) {
@@ -1138,30 +1208,6 @@ class RequisitionController extends Controller
                             $splitsData = $artData['splits'] ?? [];
 
                             if (! empty($splitsData)) {
-                                $sommeSplits = round(array_sum(array_column($splitsData, 'montant')), 2);
-                                if (abs($sommeSplits - $totalLigne) > 0.05) {
-                                    throw new \RuntimeException(
-                                        "Erreur de ventilation sur « {$demande->activite} » : La somme des montants ventilés ({$sommeSplits} {$lockedRequisition->devise}) doit être exactement égale au total de la ligne ({$totalLigne} {$lockedRequisition->devise})."
-                                    );
-                                }
-
-                                foreach ($splitsData as $split) {
-                                    $codeNorm = BudgetLine::normalizeCode($split['code_allocation']);
-                                    $bLine = BudgetLine::where('project_id', $lockedRequisition->project_id)
-                                        ->whereRaw('LOWER(TRIM(code)) = ?', [$codeNorm])
-                                        ->lockForUpdate()
-                                        ->first();
-
-                                    if ($bLine) {
-                                        $needed = $budgetService->convertToLineCurrency((float) $split['montant'], $lockedRequisition->devise, $bLine->devise ?: 'EUR', $activeRate);
-                                        if ($needed > (float) $bLine->solde) {
-                                            throw new \RuntimeException(
-                                                "Dépassement sur code ventilé {$bLine->code} : Nécessite {$needed} {$bLine->devise} ({$split['montant']} {$lockedRequisition->devise}), solde dispo : {$bLine->solde} {$bLine->devise}."
-                                            );
-                                        }
-                                    }
-                                }
-
                                 $demande->splits()->delete();
                                 foreach ($splitsData as $split) {
                                     $codeNorm = BudgetLine::normalizeCode($split['code_allocation']);
@@ -1180,23 +1226,6 @@ class RequisitionController extends Controller
                                 $codePrincipal = $splitsData[0]['code_allocation'];
                             } else {
                                 $demande->splits()->delete();
-
-                                if (! empty($codePrincipal)) {
-                                    $codeNorm = BudgetLine::normalizeCode($codePrincipal);
-                                    $bLine = BudgetLine::where('project_id', $lockedRequisition->project_id)
-                                        ->whereRaw('LOWER(TRIM(code)) = ?', [$codeNorm])
-                                        ->lockForUpdate()
-                                        ->first();
-
-                                    if ($bLine) {
-                                        $needed = $budgetService->convertToLineCurrency($totalLigne, $lockedRequisition->devise, $bLine->devise ?: 'EUR', $activeRate);
-                                        if ($needed > (float) $bLine->solde) {
-                                            throw new \RuntimeException(
-                                                "Dépassement sur {$bLine->code} : Nécessite {$needed} {$bLine->devise} ({$totalLigne} {$lockedRequisition->devise}), solde dispo : {$bLine->solde} {$bLine->devise}."
-                                            );
-                                        }
-                                    }
-                                }
                             }
 
                             $isService = strtolower($lockedRequisition->nature_requisition) === 'service';
@@ -1219,8 +1248,6 @@ class RequisitionController extends Controller
 
                     $conversion = DailyExchangeRate::convertToEur($nouveauMontantTotal, $lockedRequisition->devise, $activeRate);
 
-                    // Si le visa PAM a déjà été apposé conjointement avec le visa MP (ex: projet Oussama Mizibora)
-                    // après un éventuel rejet précédent, on passe directement à l'approbation de la Directrice (visa_admin).
                     $lastRejectionAt = $lockedRequisition->signatures()
                         ->where('action', 'rejected')
                         ->max('signed_at');

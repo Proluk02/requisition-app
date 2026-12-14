@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\DailyExchangeRate;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -26,7 +27,6 @@ class HandleInertiaRequests extends Middleware
             ]);
         }
 
-        // CHARGEMENT EXCLUSIF DES NOTIFICATIONS NON LUES (DISPARAISSENT DÈS QU'ELLES SONT LUES)
         $userNotifications = [];
         if ($user) {
             $userNotifications = $user->unreadNotifications()
@@ -57,6 +57,8 @@ class HandleInertiaRequests extends Middleware
             ? json_decode(file_get_contents($translationPath), true, 512, JSON_THROW_ON_ERROR)
             : [];
 
+        $activeRate = DailyExchangeRate::getActiveRate();
+
         return [
             ...parent::share($request),
             'auth' => [
@@ -65,6 +67,11 @@ class HandleInertiaRequests extends Middleware
             'notifications' => $userNotifications,
             'locale' => $locale,
             'translations' => $translations,
+            'activeExchangeRate' => $activeRate ? [
+                'date_taux' => $activeRate->date_taux?->format('d/m/Y'),
+                'taux_eur_usd' => (float) $activeRate->taux_eur_usd,
+                'taux_eur_cdf' => (float) $activeRate->taux_eur_cdf,
+            ] : null,
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),

@@ -38,19 +38,18 @@ class DailyExchangeRate extends Model
     }
 
     /**
-     * Convertit un montant donné dans la devise source vers l'Euro (€).
+     * Convertit un montant donné dans la devise source vers l'Euro (€)
+     * en utilisant exclusivement les taux enregistrés dans le système.
      *
-     * @param  string  $devise  (EUR, USD, FC/CDF)
-     * @param  DailyExchangeRate|null  $rate  (optionnel, prend le taux actif par défaut)
-     * @return array [montant_eur, taux_usd, taux_cdf]
+     * @throws \RuntimeException si le taux requis est absent ou invalide
      */
-    public static function convertToEur(float $montant, string $devise, ?self $rate = null): array
+    public static function convertToEur(float $montant, string $devise, ?self $rate = null, bool $requireValidRate = true): array
     {
         $rate = $rate ?? self::getActiveRate();
         $devise = strtoupper(trim($devise));
 
-        $tauxUsd = $rate ? (float) $rate->taux_eur_usd : 1.08;
-        $tauxCdf = $rate ? (float) $rate->taux_eur_cdf : 3050.0;
+        $tauxUsd = $rate && (float) $rate->taux_eur_usd > 0 ? (float) $rate->taux_eur_usd : null;
+        $tauxCdf = $rate && (float) $rate->taux_eur_cdf > 0 ? (float) $rate->taux_eur_cdf : null;
 
         if ($devise === 'EUR') {
             return [
@@ -61,7 +60,13 @@ class DailyExchangeRate extends Model
         }
 
         if ($devise === 'USD') {
-            $montantEur = $tauxUsd > 0 ? ($montant / $tauxUsd) : $montant;
+            if ($requireValidRate && $tauxUsd === null) {
+                throw new \RuntimeException(
+                    'Aucun taux de change EUR/USD valide n’est enregistré dans le système. Veuillez configurer le taux du jour en Direction Financière.'
+                );
+            }
+
+            $montantEur = $tauxUsd ? ($montant / $tauxUsd) : $montant;
 
             return [
                 'montant_eur' => round($montantEur, 2),
@@ -70,8 +75,14 @@ class DailyExchangeRate extends Model
             ];
         }
 
-        if (in_array($devise, ['FC', 'CDF'])) {
-            $montantEur = $tauxCdf > 0 ? ($montant / $tauxCdf) : $montant;
+        if (in_array($devise, ['FC', 'CDF'], true)) {
+            if ($requireValidRate && $tauxCdf === null) {
+                throw new \RuntimeException(
+                    'Aucun taux de change EUR/CDF valide n’est enregistré dans le système. Veuillez configurer le taux du jour en Direction Financière.'
+                );
+            }
+
+            $montantEur = $tauxCdf ? ($montant / $tauxCdf) : $montant;
 
             return [
                 'montant_eur' => round($montantEur, 2),
@@ -80,10 +91,6 @@ class DailyExchangeRate extends Model
             ];
         }
 
-        return [
-            'montant_eur' => round($montant, 2),
-            'taux_eur_usd' => $tauxUsd,
-            'taux_eur_cdf' => $tauxCdf,
-        ];
+        throw new \RuntimeException("Devise non prise en charge pour la conversion : {$devise}.");
     }
 }

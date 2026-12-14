@@ -165,12 +165,12 @@ class BudgetController extends Controller
             );
         }
 
-        $budgetInitial = (float) $validated['budget_initial'];
+        $budgetInitial = round((float) $validated['budget_initial'], 2);
 
         $existing = BudgetLine::where('code', $code)->where('project_id', $validated['project_id'])->first();
 
         if ($existing) {
-            $solde = max(0, $budgetInitial - (float) $existing->montant_engage);
+            $solde = max(0, round($budgetInitial - (float) $existing->montant_engage - (float) $existing->montant_decaisse, 2));
             $existing->update([
                 'donor_id' => $validated['donor_id'] ?? null,
                 'category_code' => $validated['category_code'] ?? null,
@@ -233,7 +233,6 @@ class BudgetController extends Controller
             );
         }
 
-        // On vérifie qu'il n'y a pas déjà ce code pour CE projet
         $duplicate = BudgetLine::where('code', $code)
             ->where('project_id', $validated['project_id'])
             ->where('id', '!=', $budgetLine->id)
@@ -243,8 +242,8 @@ class BudgetController extends Controller
             return Redirect::back()->with('error', "Une autre ligne avec le code {$code} existe déjà pour ce projet.");
         }
 
-        $budgetInitial = (float) $validated['budget_initial'];
-        $solde = max(0, $budgetInitial - (float) $budgetLine->montant_engage);
+        $budgetInitial = round((float) $validated['budget_initial'], 2);
+        $solde = max(0, round($budgetInitial - (float) $budgetLine->montant_engage - (float) $budgetLine->montant_decaisse, 2));
 
         $budgetLine->update([
             'project_id' => $validated['project_id'],

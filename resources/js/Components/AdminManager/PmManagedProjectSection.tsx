@@ -1,11 +1,17 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { PageProps } from '@/types';
 import RequisitionCorrectionForm, { type RequisitionCorrectionData } from '@/Components/RequisitionCorrectionForm';
 import SpecialSessionPanel, { type SpecialSessionItem, type SubmissionWindowProp } from '@/Components/SpecialSessionPanel';
 import {
+    convertToLineCurrency,
+    evaluateArticlesBudget,
+    normalizeCurrency,
+    type ExchangeRateInfo,
+} from '@/lib/currency';
+import {
     ShieldCheck,
     X,
-    Filter,
     Search,
     Check,
     AlertTriangle,
@@ -17,6 +23,9 @@ import {
     Plus,
     FolderKanban,
     MapPin,
+    Clock,
+    CheckCircle2,
+    Coins,
 } from 'lucide-react';
 
 interface Justificatif {
@@ -111,10 +120,9 @@ interface Props {
 }
 
 const money = (amount: number, currency: string) =>
-    `${amount.toLocaleString('fr-FR', { minimumFractionDigits: 2 })} ${currency}`;
+    `${amount.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
 
-const round = (num: number, decimals: number) =>
-    Math.round(num * Math.pow(10, decimals)) / Math.pow(10, decimals);
+const roundNum = (num: number) => Math.round(num * 100) / 100;
 
 function PmBudgetLinePicker({
     currentCode,
@@ -122,6 +130,7 @@ function PmBudgetLinePicker({
     budgetLines,
     lineTotal,
     devise,
+    activeRate,
     onSelectCode,
 }: {
     currentCode: string;
@@ -129,6 +138,7 @@ function PmBudgetLinePicker({
     budgetLines: PmBudgetLineOption[];
     lineTotal: number;
     devise: string;
+    activeRate?: ExchangeRateInfo | null;
     onSelectCode: (code: string) => void;
 }) {
     const [isOpen, setIsOpen] = useState(false);
@@ -194,13 +204,19 @@ function PmBudgetLinePicker({
         ) || null;
     }, [budgetLines, currentCode, projectId]);
 
-    const soldeRestant = activeLine ? activeLine.solde - lineTotal : null;
-    const isOverdraft = soldeRestant !== null && soldeRestant < 0;
+    const lineDevise = activeLine?.devise || 'EUR';
+    const conversion = activeLine
+        ? convertToLineCurrency(lineTotal, devise, lineDevise, activeRate)
+        : { converted: null, error: null };
+
+    const soldeRestant = activeLine && conversion.converted !== null ? roundNum(activeLine.solde - conversion.converted) : null;
+    const isOverdraft = soldeRestant !== null && soldeRestant < -0.01;
+    const isDiffCurrency = activeLine && normalizeCurrency(devise) !== normalizeCurrency(lineDevise);
 
     return (
         <div ref={containerRef} className="relative w-full space-y-1">
             <div className="relative">
-                <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                     type="text"
                     placeholder="Tapez (ex: 2.2)..."
@@ -227,7 +243,7 @@ function PmBudgetLinePicker({
                             updatePosition();
                             setIsOpen(true);
                         }}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                     >
                         <X className="w-3 h-3" />
                     </button>
@@ -240,44 +256,59 @@ function PmBudgetLinePicker({
                     style={{ position: 'fixed', top: coords.top, left: coords.left, width: coords.width }}
                     className="bg-white border-2 border-[#04326D] rounded shadow-2xl z-[9999] max-h-60 overflow-y-auto divide-y text-xs"
                 >
-                    {matchingLines.map((sug) => (
-                        <button
-                            key={sug.id}
-                            type="button"
-                            onClick={() => {
-                                setSearchTerm(sug.code);
-                                onSelectCode(sug.code);
-                                setIsOpen(false);
-                            }}
-                            className="w-full p-2.5 text-left hover:bg-blue-50 flex flex-col justify-between transition"
-                        >
-                            <div className="flex items-center justify-between mb-1">
-                                <div className="flex items-center gap-1.5">
-                                    <span className="font-mono font-black text-[#04326D] text-[13px]">{sug.code}</span>
-                                    {sug.code === currentCode && <Check className="w-3 h-3 text-[#04326D]" />}
+                    {matchingLines.map((sug) => {
+                        const conv = convertToLineCurrency(lineTotal, devise, sug.devise || 'EUR', activeRate);
+                        const isEnough = conv.converted !== null ? sug.solde + 0.01 >= conv.converted : false;
+                        return (
+                            <button
+                                key={sug.id}
+                                type="button"
+                                onClick={() => {
+                                    setSearchTerm(sug.code);
+                                    onSelectCode(sug.code);
+                                    setIsOpen(false);
+                                }}
+                                className="w-full p-2.5 text-left hover:bg-blue-50 flex flex-col justify-between transition"
+                            >
+                                <div className="flex items-center justify-between mb-1 gap-2">
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="font-mono font-black text-[#04326D] text-[13px]">{sug.code}</span>
+                                        {sug.code === currentCode && <Check className="w-3 h-3 text-[#04326D]" />}
+                                    </div>
+                                    <span className={`font-mono text-[11px] font-bold px-2 py-0.5 rounded ${
+                                        conv.error ? 'bg-amber-100 text-amber-800' : isEnough ? 'bg-emerald-50 text-emerald-700' : 'bg-red-100 text-red-800'
+                                    }`}>
+                                        Solde: {sug.solde.toLocaleString()} {sug.devise}
+                                    </span>
                                 </div>
-                                <span className="font-mono text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
-                                    Solde: {sug.solde.toLocaleString()} {sug.devise}
+                                <span className="text-[11px] text-slate-700 font-medium break-words leading-tight">
+                                    {sug.libelle}
                                 </span>
-                            </div>
-                            <span className="text-[11px] text-gray-700 font-medium break-words leading-tight">
-                                {sug.libelle}
-                            </span>
-                        </button>
-                    ))}
+                            </button>
+                        );
+                    })}
                 </div>
             )}
 
             {activeLine && (
-                <div className="p-1.5 rounded bg-gray-50 border border-gray-200 text-[10.5px] space-y-0.5">
-                    <p className="font-semibold text-gray-800 line-clamp-1" title={activeLine.libelle}>
+                <div className="p-1.5 rounded bg-slate-50 border border-slate-200 text-[10.5px] space-y-0.5">
+                    <p className="font-semibold text-slate-800 line-clamp-1" title={activeLine.libelle}>
                         {activeLine.libelle}
                     </p>
-                    <div className="flex items-center justify-between text-gray-600 pt-0.5 border-t border-gray-200">
-                        <span>Solde : <strong className="font-mono">{activeLine.solde.toLocaleString()} {activeLine.devise || devise}</strong></span>
-                        <span className={isOverdraft ? 'text-red-700 font-bold' : 'text-emerald-700 font-bold'}>
-                            {isOverdraft ? '⚠️ Dépassement' : '✓ Dispo'}
-                        </span>
+                    {isDiffCurrency && conversion.converted !== null && (
+                        <p className="text-[10px] text-[#04326D] font-mono">
+                            Équiv. ligne : <strong>{money(conversion.converted, lineDevise)}</strong>
+                        </p>
+                    )}
+                    <div className="flex items-center justify-between text-slate-600 pt-0.5 border-t border-slate-200">
+                        <span>Solde : <strong className="font-mono">{money(activeLine.solde, lineDevise)}</strong></span>
+                        {conversion.error ? (
+                            <span className="text-red-700 font-bold">⚠️ Taux manquant</span>
+                        ) : (
+                            <span className={isOverdraft ? 'text-red-700 font-bold' : 'text-emerald-700 font-bold'}>
+                                {isOverdraft ? `⚠️ Déficit : ${money(Math.abs(soldeRestant!), lineDevise)}` : `✓ Reste : ${money(soldeRestant ?? 0, lineDevise)}`}
+                            </span>
+                        )}
                     </div>
                 </div>
             )}
@@ -297,7 +328,14 @@ export default function PmManagedProjectSection({
     userName,
     onToast,
 }: Props) {
+    const { activeExchangeRate } = usePage<
+        PageProps & { activeExchangeRate?: ExchangeRateInfo | null }
+    >().props;
+
+    const [activeTab, setActiveTab] = useState<'pending' | 'validated'>('pending');
+    const [searchQuery, setSearchQuery] = useState('');
     const [filterStatut, setFilterStatut] = useState('all');
+
     const [selectedReq, setSelectedReq] = useState<PmRequisitionItem | null>(null);
     const [editedArticles, setEditedArticles] = useState<LigneDemande[]>([]);
     const [caisseChoisie, setCaisseChoisie] = useState('');
@@ -316,23 +354,37 @@ export default function PmManagedProjectSection({
 
     const [editingReq, setEditingReq] = useState<RequisitionCorrectionData | null>(null);
 
-    const getBudgetLineObject = (code: string, projectId?: string) => {
-        if (!code.trim()) return null;
-        const normalized = code.trim().toLowerCase();
-        return budgetLines.find(
-            (l) => l.normalizedCode === normalized && (!projectId || l.project_id === projectId)
-        ) || null;
-    };
+    const pendingList = useMemo(() => {
+        return requisitions.filter((r) => {
+            const isServicePrAction = r.nature?.toLowerCase() === 'service' && ['ready_for_payment_request', 'pr_draft'].includes(r.statusCode);
+            return r.canDecide || r.canCorrect || r.statut === 'en_attente_mp' || isServicePrAction;
+        });
+    }, [requisitions]);
+
+    const validatedList = useMemo(() => {
+        const pendingIds = new Set(pendingList.map((r) => r.id));
+        return requisitions.filter((r) => !pendingIds.has(r.id));
+    }, [requisitions, pendingList]);
 
     const filteredRequisitions = useMemo(() => {
-        return requisitions.filter((r) => {
-            if (filterStatut === 'all') return true;
-            if (filterStatut === 'pr_service') {
-                return r.nature?.toLowerCase() === 'service' && ['ready_for_payment_request', 'pr_draft'].includes(r.statusCode);
+        const base = activeTab === 'pending' ? pendingList : validatedList;
+        const q = searchQuery.toLowerCase().trim();
+
+        return base.filter((r) => {
+            if (activeTab === 'validated' && filterStatut !== 'all') {
+                if (filterStatut === 'valide_mp' && r.statut !== 'valide_mp') return false;
+                if (filterStatut === 'completed' && !['completed', 'decaisse', 'cloture'].includes(r.statusCode)) return false;
+                if (filterStatut === 'archive' && r.statut !== 'archive') return false;
             }
-            return r.statut === filterStatut;
+            if (q) {
+                const matchNum = r.numero.toLowerCase().includes(q);
+                const matchUser = r.initiateurNom.toLowerCase().includes(q);
+                const matchObs = r.observation?.toLowerCase().includes(q) ?? false;
+                if (!matchNum && !matchUser && !matchObs) return false;
+            }
+            return true;
         });
-    }, [requisitions, filterStatut]);
+    }, [activeTab, pendingList, validatedList, filterStatut, searchQuery]);
 
     const handleOpenArbitrage = (req: PmRequisitionItem) => {
         setSelectedReq(req);
@@ -354,7 +406,7 @@ export default function PmManagedProjectSection({
             const next = [...prev];
             (next[index] as any)[field] = value;
             if (field === 'quantiteOuDuree' || field === 'frais') {
-                next[index].total = round(Number(next[index].quantiteOuDuree) * Number(next[index].frais), 2);
+                next[index].total = roundNum(Number(next[index].quantiteOuDuree) * Number(next[index].frais));
             }
             return next;
         });
@@ -380,7 +432,7 @@ export default function PmManagedProjectSection({
         if (splitModalIdx === null) return;
         const targetTotal = editedArticles[splitModalIdx]?.total ?? 0;
         const sumSoFar = splitDraft.reduce((acc, s) => acc + (Number(s.montant) || 0), 0);
-        const remaining = Math.max(0, round(targetTotal - sumSoFar, 2));
+        const remaining = Math.max(0, roundNum(targetTotal - sumSoFar));
         setSplitDraft((prev) => [...prev, { code_allocation: '', montant: remaining }]);
         setSplitModalError(null);
     };
@@ -403,7 +455,7 @@ export default function PmManagedProjectSection({
         if (splitModalIdx === null) return;
         const targetTotal = editedArticles[splitModalIdx]?.total ?? 0;
         const othersSum = splitDraft.reduce((acc, s, idx) => (idx === spIdx ? acc : acc + (Number(s.montant) || 0)), 0);
-        updateDraftSplitRow(spIdx, 'montant', Math.max(0, round(targetTotal - othersSum, 2)));
+        updateDraftSplitRow(spIdx, 'montant', Math.max(0, roundNum(targetTotal - othersSum)));
     };
 
     const applySplitModal = () => {
@@ -424,7 +476,7 @@ export default function PmManagedProjectSection({
             setSplitModalError('Chaque montant ventilé doit être strictement supérieur à 0.');
             return;
         }
-        const sum = round(cleaned.reduce((acc, s) => acc + Number(s.montant), 0), 2);
+        const sum = roundNum(cleaned.reduce((acc, s) => acc + Number(s.montant), 0));
         if (Math.abs(sum - art.total) > 0.05) {
             setSplitModalError(`La somme (${money(sum, selectedReq.devise)}) doit égaler ${money(art.total, selectedReq.devise)}.`);
             return;
@@ -453,27 +505,31 @@ export default function PmManagedProjectSection({
         [editedArticles]
     );
 
-    const hasDepassement = useMemo(() => {
-        if (!selectedReq) return false;
-        return editedArticles.some((ligne) => {
-            if (ligne.splits && ligne.splits.length > 0) {
-                return ligne.splits.some((s) => {
-                    const bl = getBudgetLineObject(s.code_allocation, selectedReq.project_id);
-                    return bl ? s.montant > bl.solde : false;
-                });
-            }
-            const code = ligne.codeAllBudget || '';
-            const bLine = getBudgetLineObject(code, selectedReq.project_id);
-            const solde = bLine ? bLine.solde : ligne.budget_solde_actuel;
-            return solde !== null && solde !== undefined && ligne.total > solde;
-        });
-    }, [selectedReq, editedArticles, budgetLines]);
+    const budgetEval = useMemo(() => {
+        if (!selectedReq) {
+            return { hasOverdraft: false, rateError: null as string | null, byCode: {} as Record<string, any> };
+        }
+        return evaluateArticlesBudget(
+            editedArticles.map((l) => ({
+                total: l.total,
+                code: l.codeAllBudget || '',
+                splits: l.splits,
+            })),
+            selectedReq.devise,
+            budgetLines,
+            selectedReq.project_id,
+            activeExchangeRate
+        );
+    }, [selectedReq, editedArticles, budgetLines, activeExchangeRate]);
+
+    const hasDepassement = budgetEval.hasOverdraft;
+    const hasRateError = Boolean(budgetEval.rateError);
 
     const handleTriggerApprove = () => {
         if (!selectedReq) return;
         for (const art of editedArticles) {
             if (art.splits && art.splits.length > 0) {
-                const sum = round(art.splits.reduce((acc, s) => acc + s.montant, 0), 2);
+                const sum = roundNum(art.splits.reduce((acc, s) => acc + s.montant, 0));
                 if (Math.abs(sum - art.total) > 0.05) {
                     onToast('error', `Erreur de ventilation sur « ${art.activite} ».`);
                     return;
@@ -483,8 +539,12 @@ export default function PmManagedProjectSection({
                 return;
             }
         }
+        if (budgetEval.rateError) {
+            onToast('error', budgetEval.rateError);
+            return;
+        }
         if (hasDepassement) {
-            onToast('error', 'Blocage : une ou plusieurs lignes dépassent le solde budgétaire.');
+            onToast('error', 'Blocage : une ou plusieurs lignes dépassent le solde budgétaire après conversion.');
             return;
         }
         setPinSaisi('');
@@ -494,7 +554,7 @@ export default function PmManagedProjectSection({
 
     const handleConfirmSignature = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!selectedReq || !pinSaisi.trim()) return;
+        if (!selectedReq || !pinSaisi.trim() || hasDepassement || hasRateError) return;
 
         setSigningLoading(true);
         setPinError(null);
@@ -560,12 +620,12 @@ export default function PmManagedProjectSection({
     };
 
     const activeSplitLine = splitModalIdx !== null ? editedArticles[splitModalIdx] : null;
-    const splitDraftSum = useMemo(() => round(splitDraft.reduce((acc, s) => acc + (Number(s.montant) || 0), 0), 2), [splitDraft]);
-    const splitRemaining = activeSplitLine ? round(activeSplitLine.total - splitDraftSum, 2) : 0;
+    const splitDraftSum = useMemo(() => roundNum(splitDraft.reduce((acc, s) => acc + (Number(s.montant) || 0), 0)), [splitDraft]);
+    const splitRemaining = activeSplitLine ? roundNum(activeSplitLine.total - splitDraftSum) : 0;
 
     return (
         <section className="space-y-4">
-            <div className="bg-blue-50/70 border border-blue-200 rounded p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="bg-blue-50/70 border border-blue-200 rounded-lg p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div className="flex items-start gap-3">
                     <div className="p-2 bg-[#04326D] text-white rounded shrink-0">
                         <FolderKanban className="w-4 h-4" />
@@ -574,14 +634,14 @@ export default function PmManagedProjectSection({
                         <h2 className="text-xs font-bold uppercase tracking-wider text-[#04326D]">
                             Gestion Projet : {managedProject.name} (Double Visa MP + PAM)
                         </h2>
-                        <p className="text-[11px] text-slate-700 mt-0.5">
-                            Vos validations sur ce projet apposent simultanément les visas <strong>Manager de Projet</strong> et <strong>PAM</strong>, et transmettent directement aux Finances. Après accord de la Directrice, vous établissez les Payment Requests <strong>Service</strong>.
+                        <p className="text-[11px] text-slate-700 mt-0.5 leading-relaxed">
+                            Vos validations sur ce projet apposent simultanément les visas <strong>Manager de Projet</strong> et <strong>PAM</strong>, et transmettent directement aux Finances.
                         </p>
                     </div>
                 </div>
                 <Link
                     href={route('requisitions.create')}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#04326D] hover:bg-[#06428f] text-white rounded text-xs font-bold shrink-0"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-[#04326D] hover:bg-[#06428f] text-white rounded-md text-xs font-bold shrink-0"
                 >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Initier Réquisition ({managedProject.name})</span>
@@ -595,67 +655,157 @@ export default function PmManagedProjectSection({
                 canProjectSubmitNow={canSubmitNow}
             />
 
-            <div className="bg-white border border-[#B2BED6] rounded shadow-sm overflow-hidden">
-                <div className="p-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3 bg-gray-50/60">
-                    <div className="flex flex-wrap items-center gap-3">
-                        <h3 className="text-xs font-bold text-[#0B192C] uppercase tracking-wider">
-                            Réquisitions — {managedProject.name}
-                        </h3>
-                        {pmStats && (
-                            <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
-                                <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900">
-                                    À viser : {pmStats.req_en_attente}
-                                </span>
-                                <span className="px-2 py-0.5 rounded bg-red-100 text-red-800">
-                                    À corriger : {pmStats.req_a_corriger}
-                                </span>
-                                <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                                    Validées : {pmStats.req_validees}
-                                </span>
-                                {pmStats.pr_service_a_creer > 0 && (
-                                    <span className="px-2 py-0.5 rounded bg-orange-100 text-orange-900">
-                                        PR Service à créer : {pmStats.pr_service_a_creer}
-                                    </span>
-                                )}
-                            </div>
+            <div className="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
+                {/* Onglets */}
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 border-b border-slate-200 bg-slate-50/70">
+                    <div className="flex items-center gap-1 -mb-px overflow-x-auto">
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('pending')}
+                            className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-colors whitespace-nowrap ${
+                                activeTab === 'pending'
+                                    ? 'border-amber-500 text-[#0B192C] bg-white rounded-t-md'
+                                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                            }`}
+                        >
+                            <Clock className="w-3.5 h-3.5 text-amber-600" />
+                            <span>En attente ({managedProject.name})</span>
+                            <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-mono">
+                                {pendingList.length}
+                            </span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('validated')}
+                            className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-colors whitespace-nowrap ${
+                                activeTab === 'validated'
+                                    ? 'border-[#04326D] text-[#04326D] bg-white rounded-t-md'
+                                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                            }`}
+                        >
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                            <span>Validées &amp; suivies</span>
+                            <span className="px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-mono">
+                                {validatedList.length}
+                            </span>
+                        </button>
+                    </div>
+
+                    {pmStats && (
+                        <div className="hidden lg:flex items-center gap-2 pb-2 text-[10.5px] font-bold">
+                            <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Validées : {pmStats.req_validees}</span>
+                            {pmStats.pr_service_a_creer > 0 && (
+                                <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900">PR Service : {pmStats.pr_service_a_creer}</span>
+                            )}
+                        </div>
+                    )}
+                </div>
+
+                {/* Filtres */}
+                <div className="p-3.5 border-b border-slate-200 flex flex-wrap items-center gap-2 bg-white text-xs">
+                    <div className="relative flex-1 min-w-[180px] sm:max-w-xs">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                            type="text"
+                            placeholder="Rechercher N°, initiateur..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            className="w-full h-8 pl-8 pr-6 border border-slate-300 rounded-md text-xs bg-white focus:outline-none focus:border-[#04326D]"
+                        />
+                        {searchQuery && (
+                            <button type="button" onClick={() => setSearchQuery('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400">
+                                <X className="w-3 h-3" />
+                            </button>
                         )}
                     </div>
 
-                    <div className="flex items-center gap-1.5 text-xs">
-                        <Filter className="w-3.5 h-3.5 text-gray-400" />
+                    {activeTab === 'validated' && (
                         <select
                             value={filterStatut}
                             onChange={(e) => setFilterStatut(e.target.value)}
-                            className="border border-[#B2BED6] rounded px-2.5 py-1 text-xs bg-white font-semibold"
+                            className="h-8 border border-slate-300 rounded-md px-2.5 text-xs bg-white font-medium text-slate-700"
                         >
-                            <option value="all">Toutes ({requisitions.length})</option>
-                            <option value="en_attente_mp">À arbitrer (Visa MP + PAM)</option>
-                            <option value="a_corriger">À corriger</option>
-                            <option value="pr_service">PR Service à créer</option>
-                            <option value="valide_mp">Validées / Transmises</option>
+                            <option value="all">Tous statuts</option>
+                            <option value="valide_mp">En cours (Finances / DG)</option>
+                            <option value="completed">PR Validés / Terminés</option>
+                            <option value="archive">Archivées</option>
                         </select>
-                    </div>
+                    )}
                 </div>
 
-                <div className="overflow-x-auto">
+                {/* VUE MOBILE (CARTES) */}
+                <div className="md:hidden divide-y divide-slate-200">
+                    {filteredRequisitions.length === 0 ? (
+                        <div className="py-8 px-4 text-center text-xs text-slate-400 italic">
+                            Aucune réquisition dans cet onglet.
+                        </div>
+                    ) : (
+                        filteredRequisitions.map((req) => {
+                            const isDecidable = req.canDecide || req.statut === 'en_attente_mp';
+                            const isService = req.nature?.toLowerCase() === 'service';
+
+                            return (
+                                <div key={req.id} className={`p-4 space-y-2 ${req.is_delayed ? 'bg-red-50/70' : 'bg-white'}`}>
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div>
+                                            <div className="flex items-center gap-1.5">
+                                                <span className="font-mono font-bold text-xs text-[#04326D]">{req.numero}</span>
+                                                {req.is_urgent && <span className="bg-red-100 text-red-800 px-1.5 py-0.5 rounded font-bold text-[9px]">URGENT</span>}
+                                            </div>
+                                            <p className="text-[11px] font-semibold text-slate-900 mt-0.5">{req.initiateurNom} · {req.nature}</p>
+                                            <p className="text-[10px] text-slate-500">{req.dateSoumission}</p>
+                                        </div>
+                                        <div className="text-right">
+                                            <p className="font-mono font-bold text-xs">{money(req.montantTotal, req.devise)}</p>
+                                            <span className="inline-block mt-1 px-2 py-0.5 rounded bg-amber-50 text-amber-800 text-[9.5px] font-bold">
+                                                {req.statusLabel}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    {req.observation && (
+                                        <p className="text-[11px] text-slate-600 line-clamp-2 bg-slate-50 p-2 rounded">{req.observation}</p>
+                                    )}
+                                    <div className="flex flex-wrap gap-2 pt-1">
+                                        {isService && req.statusCode === 'ready_for_payment_request' && (
+                                            <Link href={route('payment-requests.create-from-requisition', req.id)} className="flex-1 h-8 bg-amber-600 text-white rounded text-[11px] font-bold inline-flex items-center justify-center">
+                                                Créer PR
+                                            </Link>
+                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={() => handleOpenArbitrage(req)}
+                                            className={`flex-1 h-8 px-3 rounded text-[11px] font-bold text-white ${isDecidable ? 'bg-[#04326D]' : 'bg-slate-700'}`}
+                                        >
+                                            {isDecidable ? 'Examiner & Viser (MP+PAM)' : 'Lignes'}
+                                        </button>
+                                    </div>
+                                </div>
+                            );
+                        })
+                    )}
+                </div>
+
+                {/* VUE DESKTOP (TABLEAU COMPACT) */}
+                <div className="hidden md:block overflow-x-auto">
                     <table className="w-full text-left text-xs border-collapse">
                         <thead>
                             <tr className="bg-[#0B192C] text-white uppercase text-[10px] font-bold tracking-wider">
-                                <th className="py-2.5 px-4">Numéro</th>
-                                <th className="py-2.5 px-4">Date</th>
-                                <th className="py-2.5 px-4">Initiateur & Site</th>
-                                <th className="py-2.5 px-4">Nature</th>
-                                <th className="py-2.5 px-4">Observation</th>
-                                <th className="py-2.5 px-4 text-right">Montant</th>
-                                <th className="py-2.5 px-4 text-center">Statut</th>
-                                <th className="py-2.5 px-4 text-right">Actions</th>
+                                <th className="py-2.5 px-3.5">Numéro</th>
+                                <th className="py-2.5 px-3.5">Date</th>
+                                <th className="py-2.5 px-3.5">Initiateur &amp; Site</th>
+                                <th className="py-2.5 px-3.5">Nature</th>
+                                <th className="py-2.5 px-3.5">Observation</th>
+                                <th className="py-2.5 px-3.5 text-right">Montant</th>
+                                <th className="py-2.5 px-3.5 text-center">Statut</th>
+                                <th className="py-2.5 px-3.5 text-right">Actions</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#E2E8F0] text-gray-700">
+                        <tbody className="divide-y divide-slate-200 text-slate-700">
                             {filteredRequisitions.length === 0 ? (
                                 <tr>
-                                    <td colSpan={8} className="py-8 text-center text-gray-400 italic">
-                                        Aucune réquisition sur le projet {managedProject.name}.
+                                    <td colSpan={8} className="py-8 text-center text-slate-400 italic">
+                                        Aucune réquisition sur le projet {managedProject.name} dans cet onglet.
                                     </td>
                                 </tr>
                             ) : (
@@ -664,11 +814,11 @@ export default function PmManagedProjectSection({
                                     const isService = req.nature?.toLowerCase() === 'service';
 
                                     return (
-                                        <tr key={req.id} className={`transition ${req.is_delayed ? 'bg-red-50 hover:bg-red-100' : 'hover:bg-[#F9F9FF]'}`}>
-                                            <td className="py-3 px-4 whitespace-nowrap">
+                                        <tr key={req.id} className={`transition ${req.is_delayed ? 'bg-red-50/70 hover:bg-red-100/70' : 'hover:bg-slate-50/80'}`}>
+                                            <td className="py-2.5 px-3.5 whitespace-nowrap">
                                                 <span className="font-mono font-bold text-[#04326D]">{req.numero}</span>
                                                 {req.is_urgent && (
-                                                    <span className="ml-1.5 bg-red-100 text-red-800 px-1.5 py-0.5 rounded font-black text-[9px] uppercase">URGENT</span>
+                                                    <span className="ml-1.5 bg-red-100 text-red-800 px-1.5 py-0.5 rounded font-bold text-[9px] uppercase">URGENT</span>
                                                 )}
                                                 {req.payment_request_voucher && (
                                                     <span className="block text-[10px] font-mono text-emerald-700 font-bold mt-0.5">
@@ -676,18 +826,20 @@ export default function PmManagedProjectSection({
                                                     </span>
                                                 )}
                                             </td>
-                                            <td className="py-3 px-4 whitespace-nowrap text-gray-600">{req.dateSoumission}</td>
-                                            <td className="py-3 px-4 whitespace-nowrap">
-                                                <p className="font-bold text-[#0B192C]">{req.initiateurNom}</p>
-                                                <div className="flex items-center gap-1 text-[10px] text-gray-500">
+                                            <td className="py-2.5 px-3.5 whitespace-nowrap text-slate-600">{req.dateSoumission}</td>
+                                            <td className="py-2.5 px-3.5 whitespace-nowrap">
+                                                <p className="font-semibold text-[#0B192C]">{req.initiateurNom}</p>
+                                                <div className="flex items-center gap-1 text-[10px] text-slate-500">
                                                     <MapPin className="w-2.5 h-2.5" />
                                                     <span>{req.initiateurSite || 'Général'}</span>
                                                 </div>
                                             </td>
-                                            <td className="py-3 px-4 font-semibold">{req.nature}</td>
-                                            <td className="py-3 px-4 max-w-xs truncate" title={req.observation}>{req.observation || '—'}</td>
-                                            <td className="py-3 px-4 text-right font-mono font-bold whitespace-nowrap">{money(req.montantTotal, req.devise)}</td>
-                                            <td className="py-3 px-4 text-center whitespace-nowrap">
+                                            <td className="py-2.5 px-3.5 font-semibold">{req.nature}</td>
+                                            <td className="py-2.5 px-3.5 max-w-[200px]" title={req.observation}>
+                                                <p className="line-clamp-2 text-[11px] text-slate-600">{req.observation || '—'}</p>
+                                            </td>
+                                            <td className="py-2.5 px-3.5 text-right font-mono font-bold whitespace-nowrap">{money(req.montantTotal, req.devise)}</td>
+                                            <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
                                                 <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                                                     req.canCorrect || req.statusCode.startsWith('returned_')
                                                         ? 'bg-red-100 text-red-800'
@@ -698,36 +850,24 @@ export default function PmManagedProjectSection({
                                                     {req.statusLabel}
                                                 </span>
                                             </td>
-                                            <td className="py-3 px-4 text-right whitespace-nowrap">
+                                            <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
                                                 <div className="inline-flex items-center gap-1.5">
                                                     {isService && req.statusCode === 'ready_for_payment_request' && (
-                                                        <Link
-                                                            href={route('payment-requests.create-from-requisition', req.id)}
-                                                            className="px-2.5 py-1 bg-[#F58F20] hover:bg-[#d97c18] text-white rounded font-bold text-[11px]"
-                                                        >
+                                                        <Link href={route('payment-requests.create-from-requisition', req.id)} className="px-2.5 py-1 bg-[#F58F20] hover:bg-[#d97c18] text-white rounded font-bold text-[11px]">
                                                             Créer PR
                                                         </Link>
                                                     )}
                                                     {isService && req.statusCode === 'pr_draft' && (
-                                                        <Link
-                                                            href={route('payment-requests.create-from-requisition', req.id)}
-                                                            className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded font-bold text-[11px]"
-                                                        >
+                                                        <Link href={route('payment-requests.create-from-requisition', req.id)} className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded font-bold text-[11px]">
                                                             Brouillon PR
                                                         </Link>
                                                     )}
                                                     {isService && req.statusCode === 'completed' && req.payment_request_id && (
                                                         <>
-                                                            <Link
-                                                                href={route('payment-requests.show', req.payment_request_id)}
-                                                                className="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded font-bold text-[11px]"
-                                                            >
+                                                            <Link href={route('payment-requests.show', req.payment_request_id)} className="px-2.5 py-1 bg-emerald-700 text-white rounded font-bold text-[11px]">
                                                                 Voir PR
                                                             </Link>
-                                                            <a
-                                                                href={route('payment-requests.pdf', req.payment_request_id)}
-                                                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#04326D] text-white rounded font-bold text-[11px]"
-                                                            >
+                                                            <a href={route('payment-requests.pdf', req.payment_request_id)} className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#04326D] text-white rounded font-bold text-[11px]">
                                                                 <Download className="w-3 h-3" /> PDF
                                                             </a>
                                                         </>
@@ -763,7 +903,7 @@ export default function PmManagedProjectSection({
                                                         type="button"
                                                         onClick={() => handleOpenArbitrage(req)}
                                                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded font-bold text-[11px] text-white ${
-                                                            isDecidable ? 'bg-[#04326D] hover:bg-[#06428f]' : 'bg-gray-700 hover:bg-gray-800'
+                                                            isDecidable ? 'bg-[#04326D] hover:bg-[#06428f]' : 'bg-slate-700 hover:bg-slate-800'
                                                         }`}
                                                     >
                                                         {isDecidable ? <ShieldCheck className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -782,73 +922,98 @@ export default function PmManagedProjectSection({
 
             {/* MODALE ARBITRAGE DOUBLE VISA MP + PAM */}
             {selectedReq && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-fade-in">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-4 animate-fade-in">
                     <div
-                        className="bg-white rounded border border-[#B2BED6] shadow-2xl max-w-[95vw] lg:max-w-7xl w-full p-6 space-y-4 max-h-[95vh] flex flex-col overflow-y-auto"
+                        className="bg-white rounded-lg border border-slate-200 shadow-2xl max-w-[96vw] lg:max-w-7xl w-full p-4 sm:p-6 space-y-4 max-h-[95vh] flex flex-col overflow-y-auto"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <header className="flex items-start justify-between border-b pb-3 shrink-0">
+                        <header className="flex items-start justify-between border-b pb-3 shrink-0 gap-3">
                             <div>
-                                <span className="text-[10px] text-amber-700 font-bold uppercase tracking-wider">
-                                    Validation Conjointe Manager de Projet + PAM ({managedProject.name})
-                                </span>
-                                <h2 className="text-base font-bold text-[#0B192C]">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="text-[10px] text-amber-700 font-bold uppercase tracking-wider">
+                                        Validation Conjointe Manager de Projet + PAM ({managedProject.name})
+                                    </span>
+                                    {activeExchangeRate && (
+                                        <span className="inline-flex items-center gap-1 text-[10px] font-mono bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
+                                            <Coins className="w-3 h-3" />
+                                            1 EUR = {activeExchangeRate.taux_eur_usd} USD · {activeExchangeRate.taux_eur_cdf.toLocaleString('fr-FR')} CDF
+                                        </span>
+                                    )}
+                                </div>
+                                <h2 className="text-base font-bold text-[#0B192C] mt-1">
                                     Réquisition N° {selectedReq.numero} ({selectedReq.nature})
                                 </h2>
-                                <p className="text-xs text-gray-500 mt-0.5">
-                                    Initiateur : <strong>{selectedReq.initiateurNom}</strong> • Date : {selectedReq.dateSoumission} • Statut : <strong>{selectedReq.statusLabel}</strong>
+                                <p className="text-xs text-slate-500 mt-0.5">
+                                    Initiateur : <strong>{selectedReq.initiateurNom}</strong> · Devise : <strong>{selectedReq.devise}</strong>
                                 </p>
                             </div>
-                            <button onClick={() => setSelectedReq(null)} className="text-gray-400 hover:text-gray-600">
+                            <button onClick={() => setSelectedReq(null)} className="text-slate-400 hover:text-slate-600">
                                 <X className="w-5 h-5" />
                             </button>
                         </header>
 
+                        {budgetEval.rateError && (
+                            <div className="p-3 bg-red-100 border border-red-400 rounded text-xs text-red-900 font-bold flex items-center gap-2 shrink-0">
+                                <AlertTriangle className="w-4 h-4 text-red-700 shrink-0" />
+                                <span>{budgetEval.rateError}</span>
+                            </div>
+                        )}
+
                         {hasDepassement && (
-                            <div className="p-3 bg-red-100 border-2 border-red-500 rounded text-xs text-red-900 font-bold flex items-center gap-2">
+                            <div className="p-3 bg-red-100 border-2 border-red-500 rounded text-xs text-red-900 font-bold flex items-center gap-2 shrink-0">
                                 <AlertTriangle className="w-5 h-5 text-red-700 shrink-0" />
-                                <span>BLOCAGE : Dépassement de crédit sur au moins une ligne budgétaire.</span>
+                                <span>BLOCAGE : Dépassement de crédit (après conversion) sur au moins un code budgétaire.</span>
                             </div>
                         )}
 
                         {selectedReq.motifRejet && (
-                            <div className="rounded border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+                            <div className="rounded border border-red-200 bg-red-50 p-3 text-xs text-red-900 shrink-0">
                                 <strong>Motif du retour :</strong> {selectedReq.motifRejet}
                             </div>
                         )}
 
-                        <div className="border border-[#B2BED6] rounded overflow-x-auto">
+                        <div className="border border-slate-300 rounded overflow-x-auto">
                             <table className="w-full text-left text-xs border-collapse">
                                 <thead className="bg-[#0B192C] text-white font-bold">
                                     <tr>
                                         <th className="p-2.5 min-w-[160px]">Désignation</th>
-                                        <th className="p-2.5 w-24 text-center">Qté/Durée</th>
-                                        <th className="p-2.5 w-28 text-right">P.U ({selectedReq.devise})</th>
-                                        <th className="p-2.5 w-32 text-right">Total ({selectedReq.devise})</th>
-                                        <th className="p-2.5 min-w-[260px] max-w-[310px]">Imputation & Ventilation</th>
-                                        <th className="p-2.5 min-w-[150px]">Justificatifs</th>
+                                        <th className="p-2.5 w-20 text-center">Qté/Durée</th>
+                                        <th className="p-2.5 w-24 text-right">P.U ({selectedReq.devise})</th>
+                                        <th className="p-2.5 w-28 text-right">Total ({selectedReq.devise})</th>
+                                        <th className="p-2.5 min-w-[260px] max-w-[310px]">Imputation &amp; Ventilation</th>
+                                        <th className="p-2.5 text-center whitespace-nowrap">Faisabilité</th>
+                                        <th className="p-2.5 min-w-[140px]">Justificatifs</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y text-gray-700">
+                                <tbody className="divide-y text-slate-700">
                                     {editedArticles.map((art, artIdx) => {
                                         const isDecidable = selectedReq.canDecide || selectedReq.statut === 'en_attente_mp';
                                         const hasSplits = Boolean(art.splits && art.splits.length > 0);
-                                        const sumSplits = hasSplits ? round(art.splits!.reduce((acc, s) => acc + s.montant, 0), 2) : 0;
-                                        const splitDiff = hasSplits ? round(art.total - sumSplits, 2) : 0;
+                                        const currentCode = art.codeAllBudget || '';
+                                        const codeNorm = currentCode.trim().toLowerCase();
+                                        const codeEval = codeNorm ? budgetEval.byCode[codeNorm] : undefined;
+
+                                        const sumSplits = hasSplits ? roundNum(art.splits!.reduce((acc, s) => acc + s.montant, 0)) : 0;
+                                        const splitDiff = hasSplits ? roundNum(art.total - sumSplits) : 0;
                                         const isSplitExact = hasSplits && Math.abs(splitDiff) <= 0.05;
+                                        const splitOverdraft = hasSplits && art.splits!.some((s) => {
+                                            const cn = s.code_allocation.trim().toLowerCase();
+                                            return Boolean(cn && budgetEval.byCode[cn]?.isOverdraft);
+                                        });
+                                        const isRowOverdraft = (!hasSplits && Boolean(codeEval?.isOverdraft)) || splitOverdraft;
 
                                         return (
-                                            <tr key={art.id}>
+                                            <tr key={art.id} className={isRowOverdraft ? 'bg-red-50/70' : ''}>
                                                 <td className="p-2.5 align-top">
                                                     {isDecidable ? (
                                                         <textarea
                                                             rows={2}
                                                             value={art.activite}
                                                             onChange={(e) => updateArticleField(artIdx, 'activite', e.target.value)}
-                                                            className="w-full border border-gray-300 rounded p-1.5 text-xs font-semibold resize-none"
+                                                            className="w-full border border-slate-300 rounded p-1.5 text-xs font-medium resize-none"
                                                         />
                                                     ) : (
-                                                        <span className="font-medium">{art.activite}</span>
+                                                        <span className="font-medium line-clamp-2">{art.activite}</span>
                                                     )}
                                                 </td>
                                                 <td className="p-2.5 align-top">
@@ -859,7 +1024,7 @@ export default function PmManagedProjectSection({
                                                             step="any"
                                                             value={art.quantiteOuDuree}
                                                             onChange={(e) => updateArticleField(artIdx, 'quantiteOuDuree', parseFloat(e.target.value) || 0)}
-                                                            className="w-full border border-gray-300 rounded p-1.5 text-xs text-center font-mono"
+                                                            className="w-full border border-slate-300 rounded p-1.5 text-xs text-center font-mono"
                                                         />
                                                     ) : (
                                                         <span className="font-mono">{art.quantiteOuDuree}</span>
@@ -873,7 +1038,7 @@ export default function PmManagedProjectSection({
                                                             step="any"
                                                             value={art.frais}
                                                             onChange={(e) => updateArticleField(artIdx, 'frais', parseFloat(e.target.value) || 0)}
-                                                            className="w-full border border-gray-300 rounded p-1.5 text-xs text-right font-mono"
+                                                            className="w-full border border-slate-300 rounded p-1.5 text-xs text-right font-mono"
                                                         />
                                                     ) : (
                                                         <span className="font-mono text-right block">{money(art.frais, selectedReq.devise)}</span>
@@ -888,11 +1053,12 @@ export default function PmManagedProjectSection({
                                                             {isDecidable ? (
                                                                 <>
                                                                     <PmBudgetLinePicker
-                                                                        currentCode={art.codeAllBudget || ''}
+                                                                        currentCode={currentCode}
                                                                         projectId={selectedReq.project_id}
                                                                         budgetLines={budgetLines}
                                                                         lineTotal={art.total}
                                                                         devise={selectedReq.devise}
+                                                                        activeRate={activeExchangeRate}
                                                                         onSelectCode={(code) => updateArticleField(artIdx, 'codeAllBudget', code)}
                                                                     />
                                                                     <button
@@ -935,40 +1101,57 @@ export default function PmManagedProjectSection({
                                                         </div>
                                                     )}
                                                 </td>
+                                                <td className="p-2.5 align-top text-center whitespace-nowrap">
+                                                    {hasSplits ? (
+                                                        splitOverdraft ? (
+                                                            <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-800 text-[10px] font-bold">Dépassement</span>
+                                                        ) : isSplitExact ? (
+                                                            <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Ventilé OK</span>
+                                                        ) : (
+                                                            <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">Écart</span>
+                                                        )
+                                                    ) : !codeEval ? (
+                                                        <span className="text-[10px] text-slate-400">À vérifier</span>
+                                                    ) : codeEval.rateError ? (
+                                                        <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-bold">Taux absent</span>
+                                                    ) : codeEval.isOverdraft ? (
+                                                        <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-800 text-[10px] font-bold">Dépassement</span>
+                                                    ) : (
+                                                        <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Solde suffisant</span>
+                                                    )}
+                                                </td>
                                                 <td className="p-2.5 align-top">
-                                                    {art.justif && art.justif.length > 0 ? (
+                                                    {art.justif?.length > 0 ? (
                                                         <div className="space-y-1">
                                                             {art.justif.map((f) => (
                                                                 <div key={f.id} className="flex items-center justify-between gap-1.5 text-[10px] bg-blue-50 border border-blue-200 text-[#04326D] px-2 py-1 rounded">
-                                                                    <span className="truncate max-w-[100px] font-semibold">{f.scan || f.description}</span>
-                                                                    {f.fileUrl && (
-                                                                        <a href={f.fileUrl} target="_blank" rel="noreferrer" className="underline font-bold shrink-0">Voir</a>
-                                                                    )}
+                                                                    <span className="truncate max-w-[95px] font-semibold">{f.scan || f.description}</span>
+                                                                    {f.fileUrl && <a href={f.fileUrl} target="_blank" rel="noreferrer" className="underline font-bold shrink-0">Voir</a>}
                                                                 </div>
                                                             ))}
                                                         </div>
                                                     ) : (
-                                                        <span className="text-gray-400 italic text-[10px]">Aucun justificatif</span>
+                                                        <span className="text-slate-400 italic text-[10px]">Aucun</span>
                                                     )}
                                                 </td>
                                             </tr>
                                         );
                                     })}
                                 </tbody>
-                                <tfoot className="bg-gray-50 font-bold border-t">
+                                <tfoot className="bg-slate-50 font-bold border-t">
                                     <tr>
                                         <td colSpan={3} className="p-2.5 text-right uppercase">Total Calculé :</td>
                                         <td className="p-2.5 text-right font-mono text-base text-[#04326D]">
                                             {money(totalGeneralCalcule, selectedReq.devise)}
                                         </td>
-                                        <td colSpan={2} />
+                                        <td colSpan={3} />
                                     </tr>
                                 </tfoot>
                             </table>
                         </div>
 
                         {(selectedReq.canDecide || selectedReq.statut === 'en_attente_mp') && (
-                            <div className="border-t pt-4 space-y-3">
+                            <div className="border-t pt-4 space-y-3 shrink-0">
                                 {!modeRejet ? (
                                     <>
                                         <div className="p-3 bg-blue-50 border border-blue-200 rounded text-xs space-y-1">
@@ -978,7 +1161,7 @@ export default function PmManagedProjectSection({
                                             <select
                                                 value={caisseChoisie}
                                                 onChange={(e) => setCaisseChoisie(e.target.value)}
-                                                className="w-full border border-[#B2BED6] rounded p-2 text-xs font-semibold bg-white"
+                                                className="w-full border border-slate-300 rounded p-2 text-xs font-semibold bg-white"
                                                 required
                                             >
                                                 {cashRegisters.map((c) => (
@@ -988,7 +1171,7 @@ export default function PmManagedProjectSection({
                                         </div>
 
                                         <div>
-                                            <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                                            <label className="block text-[11px] font-bold text-slate-700 mb-1">
                                                 Observation (Optionnel) :
                                             </label>
                                             <textarea
@@ -996,30 +1179,32 @@ export default function PmManagedProjectSection({
                                                 value={observationPM}
                                                 onChange={(e) => setObservationPM(e.target.value)}
                                                 placeholder="Ajouter une observation pour les Finances et la Direction..."
-                                                className="w-full border border-gray-300 rounded p-2 text-xs"
+                                                className="w-full border border-slate-300 rounded p-2 text-xs"
                                             />
                                         </div>
 
-                                        <div className="flex items-center justify-between pt-2">
-                                            <button
-                                                type="button"
-                                                onClick={() => setModeRejet(true)}
-                                                className="px-3 py-2 border border-red-300 text-red-600 rounded text-xs font-bold hover:bg-red-50"
-                                            >
+                                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                                            <button type="button" onClick={() => setModeRejet(true)} className="px-3 py-2 border border-red-300 text-red-600 rounded text-xs font-bold hover:bg-red-50">
                                                 Renvoyer à l’initiateur (Rejet)
                                             </button>
                                             <div className="flex gap-2">
-                                                <button type="button" onClick={() => setSelectedReq(null)} className="px-3 py-2 border rounded text-xs font-semibold text-gray-600">
+                                                <button type="button" onClick={() => setSelectedReq(null)} className="px-3 py-2 border rounded text-xs font-semibold text-slate-600">
                                                     Fermer
                                                 </button>
                                                 <button
                                                     type="button"
                                                     onClick={handleTriggerApprove}
-                                                    disabled={!caisseChoisie || hasDepassement}
+                                                    disabled={!caisseChoisie || hasDepassement || hasRateError}
                                                     className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#04326D] hover:bg-[#06428f] text-white rounded text-xs font-bold shadow disabled:opacity-50"
                                                 >
                                                     <ShieldCheck className="w-4 h-4" />
-                                                    <span>Signer MP + PAM & Transmettre aux Finances</span>
+                                                    <span>
+                                                        {hasRateError
+                                                            ? 'Taux de change requis'
+                                                            : hasDepassement
+                                                              ? 'Validation Bloquée (Dépassement)'
+                                                              : 'Signer MP + PAM & Transmettre aux Finances'}
+                                                    </span>
                                                 </button>
                                             </div>
                                         </div>
@@ -1027,13 +1212,7 @@ export default function PmManagedProjectSection({
                                 ) : (
                                     <div className="p-4 bg-red-50 border border-red-200 rounded space-y-3 text-xs">
                                         <h4 className="font-bold text-red-800 uppercase">Motif du Rejet (Retour à l’initiateur) *</h4>
-                                        <textarea
-                                            rows={3}
-                                            value={motifRejet}
-                                            onChange={(e) => setMotifRejet(e.target.value)}
-                                            className="w-full border border-red-300 rounded p-2 text-xs bg-white"
-                                            required
-                                        />
+                                        <textarea rows={3} value={motifRejet} onChange={(e) => setMotifRejet(e.target.value)} className="w-full border border-red-300 rounded p-2 text-xs bg-white" required />
                                         <div className="flex justify-end gap-2">
                                             <button type="button" onClick={() => setModeRejet(false)} className="px-3 py-1.5 border rounded bg-white">Annuler</button>
                                             <button type="button" onClick={handleReject} disabled={!motifRejet.trim()} className="px-4 py-1.5 bg-red-600 text-white rounded font-bold">
@@ -1050,20 +1229,20 @@ export default function PmManagedProjectSection({
 
             {/* MODALE DÉDIÉE À LA VENTILATION */}
             {selectedReq && activeSplitLine && splitModalIdx !== null && (
-                <div className="fixed inset-0 z-[65] flex items-center justify-center bg-black/70 p-4">
-                    <div className="bg-white rounded-lg border-2 border-purple-700 shadow-2xl max-w-2xl w-full p-6 space-y-4 max-h-[90vh] flex flex-col">
-                        <div className="flex items-start justify-between border-b pb-3">
+                <div className="fixed inset-0 z-[65] flex items-center justify-center bg-black/70 p-3 sm:p-4">
+                    <div className="bg-white rounded-lg border-2 border-purple-700 shadow-2xl max-w-2xl w-full p-4 sm:p-6 space-y-4 max-h-[90vh] flex flex-col">
+                        <div className="flex items-start justify-between border-b pb-3 shrink-0">
                             <div>
                                 <span className="text-[10px] font-bold uppercase text-purple-700">Ventilation Multi-Codes</span>
                                 <h3 className="text-sm font-bold text-[#0B192C] mt-1">{activeSplitLine.activite}</h3>
                             </div>
-                            <button type="button" onClick={() => setSplitModalIdx(null)}><X className="w-5 h-5 text-gray-400" /></button>
+                            <button type="button" onClick={() => setSplitModalIdx(null)}><X className="w-5 h-5 text-slate-400" /></button>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-3 bg-slate-50 border rounded p-3 text-xs">
-                            <div><span className="text-[10px] uppercase font-bold text-gray-500 block">Total</span><strong className="font-mono">{money(activeSplitLine.total, selectedReq.devise)}</strong></div>
-                            <div><span className="text-[10px] uppercase font-bold text-gray-500 block">Ventilé</span><strong className="font-mono text-purple-800">{money(splitDraftSum, selectedReq.devise)}</strong></div>
-                            <div><span className="text-[10px] uppercase font-bold text-gray-500 block">Reste</span><strong className={`font-mono ${Math.abs(splitRemaining) <= 0.05 ? 'text-emerald-700' : 'text-amber-700'}`}>{money(splitRemaining, selectedReq.devise)}</strong></div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-slate-50 border rounded p-3 text-xs shrink-0">
+                            <div><span className="text-[10px] uppercase font-bold text-slate-500 block">Total</span><strong className="font-mono">{money(activeSplitLine.total, selectedReq.devise)}</strong></div>
+                            <div><span className="text-[10px] uppercase font-bold text-slate-500 block">Ventilé</span><strong className="font-mono text-purple-800">{money(splitDraftSum, selectedReq.devise)}</strong></div>
+                            <div><span className="text-[10px] uppercase font-bold text-slate-500 block">Reste</span><strong className={`font-mono ${Math.abs(splitRemaining) <= 0.05 ? 'text-emerald-700' : 'text-amber-700'}`}>{money(splitRemaining, selectedReq.devise)}</strong></div>
                         </div>
 
                         {splitModalError && <div className="p-2 bg-red-50 border border-red-300 text-red-800 rounded text-xs font-semibold">{splitModalError}</div>}
@@ -1078,6 +1257,7 @@ export default function PmManagedProjectSection({
                                             budgetLines={budgetLines}
                                             lineTotal={split.montant}
                                             devise={selectedReq.devise}
+                                            activeRate={activeExchangeRate}
                                             onSelectCode={(code) => updateDraftSplitRow(spIdx, 'code_allocation', code)}
                                         />
                                     </div>
@@ -1101,7 +1281,7 @@ export default function PmManagedProjectSection({
                             </button>
                         </div>
 
-                        <div className="flex justify-between pt-3 border-t">
+                        <div className="flex flex-wrap justify-between gap-2 pt-3 border-t shrink-0">
                             <button type="button" onClick={() => clearSplitsOnLine(splitModalIdx)} className="px-3 py-1.5 text-xs font-semibold text-red-600 border border-red-200 rounded">Annuler ventilation</button>
                             <div className="flex gap-2">
                                 <button type="button" onClick={() => setSplitModalIdx(null)} className="px-3 py-1.5 border rounded text-xs">Fermer</button>
@@ -1115,32 +1295,32 @@ export default function PmManagedProjectSection({
             {/* MODALE PIN DOUBLE SIGNATURE MP + PAM */}
             {pinModalOpen && selectedReq && (
                 <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4">
-                    <div className="bg-white rounded border-2 border-[#04326D] shadow-2xl max-w-sm w-full p-6 space-y-4">
+                    <div className="bg-white rounded-lg border-2 border-[#04326D] shadow-2xl max-w-sm w-full p-6 space-y-4">
                         <div className="text-center border-b pb-3">
                             <ShieldCheck className="w-8 h-8 text-[#04326D] mx-auto mb-1" />
                             <h3 className="text-sm font-bold uppercase text-[#0B192C]">Double Signature Certifiée (MP + PAM)</h3>
-                            <p className="text-[11px] text-gray-500">Signataire : <strong>{userName}</strong></p>
+                            <p className="text-[11px] text-slate-500">Signataire : <strong>{userName}</strong></p>
                         </div>
                         {pinError && <div className="p-2 bg-red-50 border border-red-300 text-red-800 rounded text-xs font-bold text-center">{pinError}</div>}
                         <form onSubmit={handleConfirmSignature} className="space-y-3 text-xs">
                             <div>
-                                <label className="block font-bold text-gray-700 mb-1">Code PIN personnel (ou mot de passe) *</label>
+                                <label className="block font-bold text-slate-700 mb-1">Code PIN personnel (ou mot de passe) *</label>
                                 <input
                                     type="password"
                                     placeholder="••••"
                                     value={pinSaisi}
                                     onChange={(e) => setPinSaisi(e.target.value)}
-                                    className="w-full border border-[#B2BED6] rounded p-2 text-xl font-mono text-center tracking-widest"
+                                    className="w-full border border-slate-300 rounded p-2 text-xl font-mono text-center tracking-widest"
                                     autoFocus
                                     required
                                 />
                             </div>
-                            <p className="text-[10px] text-gray-500 leading-tight">
+                            <p className="text-[10px] text-slate-500 leading-tight">
                                 Votre validation apposera les signatures <strong>Manager de Projet</strong> et <strong>PAM</strong>, et transmettra le dossier directement aux Finances.
                             </p>
                             <div className="flex justify-end gap-2 pt-2 border-t">
                                 <button type="button" onClick={() => setPinModalOpen(false)} className="px-3 py-1.5 border rounded text-xs">Annuler</button>
-                                <button type="submit" disabled={signingLoading} className="px-4 py-1.5 bg-[#04326D] text-white rounded text-xs font-bold">
+                                <button type="submit" disabled={signingLoading || hasDepassement || hasRateError} className="px-4 py-1.5 bg-[#04326D] text-white rounded text-xs font-bold disabled:opacity-50">
                                     {signingLoading ? 'Signature...' : 'Signer (MP + PAM) & Envoyer'}
                                 </button>
                             </div>

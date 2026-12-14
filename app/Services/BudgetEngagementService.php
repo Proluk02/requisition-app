@@ -10,48 +10,73 @@ use App\Models\RequisitionBudgetEngagement;
 class BudgetEngagementService
 {
     /**
-     * Convertit un montant de la devise de la réquisition vers la devise de la ligne budgétaire.
+     * Normalise le libellé d'une devise (CDF -> FC).
+     */
+    public function normalizeCurrency(?string $devise): string
+    {
+        $clean = strtoupper(trim((string) ($devise ?: 'EUR')));
+
+        return $clean === 'CDF' ? 'FC' : $clean;
+    }
+
+    /**
+     * Convertit un montant de la devise de la réquisition vers la devise de la ligne budgétaire
+     * en utilisant exclusivement les taux enregistrés dans le système (pivot EUR haute précision, un seul arrondi final).
+     *
+     * @throws \RuntimeException si aucun taux valide n'est configuré
      */
     public function convertToLineCurrency(float $amount, string $fromDevise, string $toDevise, ?DailyExchangeRate $rate = null): float
     {
-        $from = strtoupper(trim($fromDevise));
-        $to = strtoupper(trim($toDevise ?: 'EUR'));
-
-        if ($from === 'CDF') {
-            $from = 'FC';
-        }
-        if ($to === 'CDF') {
-            $to = 'FC';
-        }
+        $from = $this->normalizeCurrency($fromDevise);
+        $to = $this->normalizeCurrency($toDevise ?: 'EUR');
 
         if ($from === $to) {
             return round($amount, 2);
         }
 
         $activeRate = $rate ?? DailyExchangeRate::getActiveRate();
-        $conv = DailyExchangeRate::convertToEur($amount, $from, $activeRate);
-        $amountEur = (float) $conv['montant_eur'];
-
-        if ($to === 'EUR') {
-            return round($amountEur, 2);
+        if (! $activeRate) {
+            throw new \RuntimeException(
+                "Impossible de convertir {$from} vers {$to} : aucun taux de change n’est enregistré dans le système."
+            );
         }
 
-        if ($to === 'USD') {
-            $tauxUsd = (float) ($conv['taux_eur_usd'] ?: 1.08);
-            return round($amountEur * $tauxUsd, 2);
+        $tauxUsd = (float) $activeRate->taux_eur_usd;
+        $tauxCdf = (float) $activeRate->taux_eur_cdf;
+
+        if (($from === 'USD' || $to === 'USD') && $tauxUsd <= 0) {
+            throw new \RuntimeException(
+                'Taux de change EUR/USD invalide ou non configuré dans le système.'
+            );
         }
 
-        if ($to === 'FC') {
-            $tauxCdf = (float) ($conv['taux_eur_cdf'] ?: 3000);
-            return round($amountEur * $tauxCdf, 2);
+        if (($from === 'FC' || $to === 'FC') && $tauxCdf <= 0) {
+            throw new \RuntimeException(
+                'Taux de change EUR/CDF invalide ou non configuré dans le système.'
+            );
         }
 
-        return round($amountEur, 2);
+        // Pivot EUR sans arrondi intermédiaire pour éviter toute dérive sur les conversions FC <-> USD
+        $amountInEur = match ($from) {
+            'EUR' => $amount,
+            'USD' => $amount / $tauxUsd,
+            'FC' => $amount / $tauxCdf,
+            default => throw new \RuntimeException("Devise source non supportée : {$from}"),
+        };
+
+        $converted = match ($to) {
+            'EUR' => $amountInEur,
+            'USD' => $amountInEur * $tauxUsd,
+            'FC' => $amountInEur * $tauxCdf,
+            default => throw new \RuntimeException("Devise cible non supportée : {$to}"),
+        };
+
+        return round($converted, 2);
     }
 
     /**
-     * Engage (réserve en "somme flottante") les montants d'une réquisition sur ses lignes budgétaires.
-     * Libère d'abord un éventuel engagement précédent pour garantir la cohérence après modification.
+     * Engage (réserve en "somme flottante") les montants d'une réquisition sur ses lignes budgétaires
+     * après conversion stricte dans la devise de chaque ligne et vérification du solde disponible.
      * À appeler dans une DB::transaction().
      */
     public function engageForRequisition(Requisition $requisition, ?DailyExchangeRate $rate = null): void
@@ -97,12 +122,20 @@ class BudgetEngagementService
                 continue;
             }
 
+            $lineDevise = $budgetLine->devise ?: 'EUR';
             $convertedAmount = $this->convertToLineCurrency(
                 $rawAmount,
                 $requisition->devise,
-                $budgetLine->devise ?: 'EUR',
+                $lineDevise,
                 $activeRate
             );
+
+            $soldeActuel = round((float) $budgetLine->solde, 2);
+            if ($convertedAmount > $soldeActuel + 0.01) {
+                throw new \RuntimeException(
+                    "Dépassement budgétaire sur la ligne {$budgetLine->code} : nécessite {$convertedAmount} {$lineDevise} (équivalent de {$rawAmount} {$requisition->devise}), solde disponible : {$soldeActuel} {$lineDevise}."
+                );
+            }
 
             $nouvelEngage = round((float) $budgetLine->montant_engage + $convertedAmount, 2);
             $nouveauSolde = round((float) $budgetLine->budget_initial - $nouvelEngage - (float) $budgetLine->montant_decaisse, 2);
@@ -166,7 +199,6 @@ class BudgetEngagementService
             ->lockForUpdate()
             ->get();
 
-        // Cas rare (ex: urgence directe ayant sauté le MP sans engagement préalable)
         if ($engagements->isEmpty()) {
             $this->engageForRequisition($requisition);
             $engagements = RequisitionBudgetEngagement::query()
