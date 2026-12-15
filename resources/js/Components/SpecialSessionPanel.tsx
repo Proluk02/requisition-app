@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { router } from '@inertiajs/react';
-import { CalendarClock, CheckCircle2, XCircle, Send, Clock, LockOpen, X } from 'lucide-react';
+import { CalendarClock, CheckCircle2, XCircle, Send, Clock, LockOpen, X, History, Search, Filter } from 'lucide-react';
 
 export interface SpecialSessionItem {
     id: string;
@@ -41,6 +41,8 @@ interface Props {
     canProjectSubmitNow?: boolean;
 }
 
+const PAGE_SIZE = 10;
+
 export default function SpecialSessionPanel({
     mode,
     submissionWindow,
@@ -60,6 +62,14 @@ export default function SpecialSessionPanel({
     const [durationHours, setDurationHours] = useState('24');
     const [financeComment, setFinanceComment] = useState('');
     const [financeReason, setFinanceReason] = useState('');
+
+    // UX : onglet actif + filtres historique
+    const [activeTab, setActiveTab] = useState<'actions' | 'history'>('actions');
+    const [historySearch, setHistorySearch] = useState('');
+    const [historyStatusFilter, setHistoryStatusFilter] = useState<'all' | 'rejected' | 'closed' | 'expired'>('all');
+    const [historyMonthFilter, setHistoryMonthFilter] = useState<string>('all');
+    const [historyPage, setHistoryPage] = useState(1);
+    const [showHistoryFilters, setShowHistoryFilters] = useState(false);
 
     const handlePmRequest = (e: React.FormEvent) => {
         e.preventDefault();
@@ -145,6 +155,144 @@ export default function SpecialSessionPanel({
         return null;
     }
 
+    // --- Classification des sessions ---
+    const liveStatuses = new Set<SpecialSessionItem['status']>(['pending_director', 'director_approved']);
+    const isLive = (s: SpecialSessionItem) => s.is_currently_active || liveStatuses.has(s.status);
+
+    // Mode director : pending_director = action immédiate, le reste va dans l'historique
+    const immediateSessions = mode === 'director'
+        ? relevantSessions.filter((s) => s.status === 'pending_director')
+        : [];
+
+    const liveSessions = mode === 'director'
+        ? relevantSessions.filter((s) => s.status !== 'pending_director')
+        : relevantSessions.filter(isLive);
+
+    const historySessions = mode === 'director'
+        ? relevantSessions.filter((s) => s.status !== 'pending_director')
+        : relevantSessions.filter((s) => !isLive(s));
+
+    // --- Filtrage de l'historique ---
+    const filteredHistory = useMemo(() => {
+        return historySessions.filter((s) => {
+            // Filtre statut
+            if (historyStatusFilter !== 'all') {
+                if (historyStatusFilter === 'expired') {
+                    // Expirée = ni active, ni rejected, ni pending, ni director_approved
+                    if (s.is_currently_active || s.status === 'rejected' || s.status === 'pending_director' || s.status === 'director_approved') {
+                        return false;
+                    }
+                } else {
+                    if (s.status !== historyStatusFilter) return false;
+                    if (historyStatusFilter === 'closed' && s.is_currently_active) return false;
+                }
+            }
+            // Filtre mois
+            if (historyMonthFilter !== 'all' && s.allowed_target_month !== historyMonthFilter) {
+                return false;
+            }
+            // Recherche texte
+            if (historySearch.trim()) {
+                const q = historySearch.trim().toLowerCase();
+                const hay = `${s.project_name} ${s.requester_name} ${s.reason}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+    }, [historySessions, historyStatusFilter, historyMonthFilter, historySearch]);
+
+    // Pagination
+    const totalPages = Math.max(1, Math.ceil(filteredHistory.length / PAGE_SIZE));
+    const safePage = Math.min(historyPage, totalPages);
+    const pagedHistory = filteredHistory.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+    // Reset page quand filtres changent
+    const applyHistoryFilter = (updater: () => void) => {
+        updater();
+        setHistoryPage(1);
+    };
+
+    // Mois disponibles pour le filtre (dérivés des sessions)
+    const availableMonths = useMemo(() => {
+        const set = new Set<string>();
+        historySessions.forEach((s) => {
+            if (s.allowed_target_month) set.add(s.allowed_target_month);
+        });
+        return Array.from(set).sort();
+    }, [historySessions]);
+
+    const renderSessionRow = (s: SpecialSessionItem) => (
+        <div key={s.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                    <strong className="text-[#0B192C]">{s.project_name}</strong>
+                    {statusBadge(s)}
+                    <span className="text-[10px] text-gray-400">par {s.requester_name} • {s.created_at}</span>
+                </div>
+                <p className="text-[11px] text-gray-600">{s.reason}</p>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+                {mode === 'director' && s.status === 'pending_director' && (
+                    <>
+                        <button
+                            type="button"
+                            onClick={() => handleDirectorDecision(s.id, 'approve')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[11px] font-bold transition"
+                        >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Autoriser
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => handleDirectorDecision(s.id, 'reject')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-[11px] font-bold transition"
+                        >
+                            <XCircle className="w-3.5 h-3.5" />
+                            Refuser
+                        </button>
+                    </>
+                )}
+
+                {mode === 'finance' && (s.status === 'director_approved' || s.status === 'pending_director') && (
+                    <button
+                        type="button"
+                        onClick={() => setOpenModalSession(s)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#04326D] hover:bg-[#06428f] text-white rounded text-[11px] font-bold transition"
+                    >
+                        <Clock className="w-3.5 h-3.5" />
+                        Définir durée &amp; Ouvrir
+                    </button>
+                )}
+
+                {mode === 'finance' && s.is_currently_active && (
+                    <button
+                        type="button"
+                        onClick={() => handleFinanceClose(s.id)}
+                        className="px-2.5 py-1 border border-red-300 text-red-700 hover:bg-red-50 rounded text-[11px] font-bold transition"
+                    >
+                        Clôturer
+                    </button>
+                )}
+            </div>
+        </div>
+    );
+
+    const renderHistoryBlock = (list: SpecialSessionItem[]) => {
+        if (list.length === 0) {
+            return (
+                <p className="text-[11px] text-gray-500 italic py-2">
+                    Aucune session dans l&apos;historique.
+                </p>
+            );
+        }
+        return (
+            <div className="max-h-72 overflow-y-auto divide-y divide-gray-100 text-xs pr-1">
+                {list.map(renderSessionRow)}
+            </div>
+        );
+    };
+
     return (
         <div className="bg-white border border-[#B2BED6] rounded shadow-sm p-4 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-2.5">
@@ -189,73 +337,303 @@ export default function SpecialSessionPanel({
                 )}
             </div>
 
-            {relevantSessions.length === 0 ? (
-                <p className="text-[11px] text-gray-500 italic">
-                    {mode === 'pm'
-                        ? canProjectSubmitNow
-                            ? 'Les soumissions sont actuellement ouvertes pour votre projet.'
-                            : 'Aucune demande de session spéciale enregistrée pour ce projet.'
-                        : 'Aucune demande ou session spéciale en cours.'}
-                </p>
-            ) : (
-                <div className="divide-y divide-gray-100 text-xs">
-                    {relevantSessions.map((s) => (
-                        <div key={s.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <div className="space-y-0.5">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <strong className="text-[#0B192C]">{s.project_name}</strong>
-                                    {statusBadge(s)}
-                                    <span className="text-[10px] text-gray-400">par {s.requester_name} • {s.created_at}</span>
-                                </div>
-                                <p className="text-[11px] text-gray-600">{s.reason}</p>
-                            </div>
-
-                            <div className="flex items-center gap-1.5 shrink-0">
-                                {mode === 'director' && s.status === 'pending_director' && (
-                                    <>
-                                        <button
-                                            type="button"
-                                            onClick={() => handleDirectorDecision(s.id, 'approve')}
-                                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[11px] font-bold transition"
-                                        >
-                                            <CheckCircle2 className="w-3.5 h-3.5" />
-                                            Autoriser
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => handleDirectorDecision(s.id, 'reject')}
-                                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-[11px] font-bold transition"
-                                        >
-                                            <XCircle className="w-3.5 h-3.5" />
-                                            Refuser
-                                        </button>
-                                    </>
-                                )}
-
-                                {mode === 'finance' && (s.status === 'director_approved' || s.status === 'pending_director') && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setOpenModalSession(s)}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#04326D] hover:bg-[#06428f] text-white rounded text-[11px] font-bold transition"
-                                    >
-                                        <Clock className="w-3.5 h-3.5" />
-                                        Définir durée &amp; Ouvrir
-                                    </button>
-                                )}
-
-                                {mode === 'finance' && s.is_currently_active && (
-                                    <button
-                                        type="button"
-                                        onClick={() => handleFinanceClose(s.id)}
-                                        className="px-2.5 py-1 border border-red-300 text-red-700 hover:bg-red-50 rounded text-[11px] font-bold transition"
-                                    >
-                                        Clôturer
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-                    ))}
+            {/* --- Mode director : actions immédiates --- */}
+            {mode === 'director' && immediateSessions.length > 0 && (
+                <div className="space-y-1">
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                        <span>À traiter</span>
+                        <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                            {immediateSessions.length}
+                        </span>
+                    </div>
+                    <div className="divide-y divide-gray-100 text-xs">
+                        {immediateSessions.map(renderSessionRow)}
+                    </div>
                 </div>
+            )}
+
+            {/* --- Mode pm/finance : onglets --- */}
+            {mode !== 'director' && (
+                <>
+                    {relevantSessions.length === 0 ? (
+                        <p className="text-[11px] text-gray-500 italic">
+                            {mode === 'pm'
+                                ? canProjectSubmitNow
+                                    ? 'Les soumissions sont actuellement ouvertes pour votre projet.'
+                                    : 'Aucune demande de session spéciale enregistrée pour ce projet.'
+                                : 'Aucune demande ou session spéciale en cours.'}
+                        </p>
+                    ) : (
+                        <>
+                            {/* Barre d'onglets */}
+                            <div className="flex items-center gap-1 border-b">
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('actions')}
+                                    className={`px-3 py-1.5 text-[11px] font-bold border-b-2 transition -mb-px ${
+                                        activeTab === 'actions'
+                                            ? 'border-[#04326D] text-[#04326D]'
+                                            : 'border-transparent text-gray-500 hover:text-gray-700'
+                                    }`}
+                                >
+                                    En cours
+                                    {liveSessions.length > 0 && (
+                                        <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-blue-50 text-[#04326D] border border-blue-200 text-[10px] leading-none">
+                                            {liveSessions.length}
+                                        </span>
+                                    )}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('history')}
+                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold border-b-2 transition -mb-px ${
+                                        activeTab === 'history'
+                                            ? 'border-[#04326D] text-[#04326D]'
+                                            : 'border-transparent text-gray-500 hover:text-gray-700'
+                                    }`}
+                                >
+                                    <History className="w-3.5 h-3.5" />
+                                    <span>Historique</span>
+                                    <span className="px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-200 text-[10px] leading-none">
+                                        {historySessions.length}
+                                    </span>
+                                </button>
+                            </div>
+
+                            {/* Onglet En cours */}
+                            {activeTab === 'actions' && (
+                                <div className="divide-y divide-gray-100 text-xs">
+                                    {liveSessions.length === 0 ? (
+                                        <p className="text-[11px] text-gray-500 italic py-2">
+                                            Aucune session active. Consultez l&apos;historique pour les sessions passées.
+                                        </p>
+                                    ) : (
+                                        liveSessions.map(renderSessionRow)
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Onglet Historique */}
+                            {activeTab === 'history' && (
+                                <div className="space-y-2">
+                                    {/* Barre recherche + toggle filtres */}
+                                    <div className="flex items-center gap-2">
+                                        <div className="relative flex-1">
+                                            <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2 top-1/2 -translate-y-1/2" />
+                                            <input
+                                                type="text"
+                                                value={historySearch}
+                                                onChange={(e) => applyHistoryFilter(() => setHistorySearch(e.target.value))}
+                                                placeholder="Rechercher (projet, demandeur, motif)..."
+                                                className="w-full pl-7 pr-2 py-1.5 border border-[#B2BED6] rounded text-[11px]"
+                                            />
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowHistoryFilters((v) => !v)}
+                                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 border rounded text-[11px] font-bold transition ${
+                                                showHistoryFilters
+                                                    ? 'bg-[#04326D] text-white border-[#04326D]'
+                                                    : 'bg-white text-gray-700 border-[#B2BED6] hover:bg-gray-50'
+                                            }`}
+                                        >
+                                            <Filter className="w-3.5 h-3.5" />
+                                            Filtres
+                                        </button>
+                                    </div>
+
+                                    {/* Filtres avancés */}
+                                    {showHistoryFilters && (
+                                        <div className="flex flex-wrap items-center gap-2 p-2 bg-gray-50 border border-gray-200 rounded text-[11px]">
+                                            <div className="flex items-center gap-1.5">
+                                                <label className="font-bold text-gray-700">Statut :</label>
+                                                <select
+                                                    value={historyStatusFilter}
+                                                    onChange={(e) => applyHistoryFilter(() => setHistoryStatusFilter(e.target.value as any))}
+                                                    className="border border-[#B2BED6] rounded px-2 py-1 text-[11px] bg-white"
+                                                >
+                                                    <option value="all">Tous</option>
+                                                    <option value="rejected">Refusées</option>
+                                                    <option value="closed">Clôturées</option>
+                                                    <option value="expired">Expirées</option>
+                                                </select>
+                                            </div>
+                                            <div className="flex items-center gap-1.5">
+                                                <label className="font-bold text-gray-700">Mois cible :</label>
+                                                <select
+                                                    value={historyMonthFilter}
+                                                    onChange={(e) => applyHistoryFilter(() => setHistoryMonthFilter(e.target.value))}
+                                                    className="border border-[#B2BED6] rounded px-2 py-1 text-[11px] bg-white"
+                                                >
+                                                    <option value="all">Tous</option>
+                                                    {availableMonths.map((m) => (
+                                                        <option key={m} value={m}>{m}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                            {(historySearch || historyStatusFilter !== 'all' || historyMonthFilter !== 'all') && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => applyHistoryFilter(() => {
+                                                        setHistorySearch('');
+                                                        setHistoryStatusFilter('all');
+                                                        setHistoryMonthFilter('all');
+                                                    })}
+                                                    className="text-[11px] text-red-600 hover:underline font-bold ml-auto"
+                                                >
+                                                    Réinitialiser
+                                                </button>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {/* Résultat filtré */}
+                                    {renderHistoryBlock(pagedHistory)}
+
+                                    {/* Pagination */}
+                                    {filteredHistory.length > PAGE_SIZE && (
+                                        <div className="flex items-center justify-between pt-2 border-t text-[11px]">
+                                            <span className="text-gray-500">
+                                                {filteredHistory.length} résultat{filteredHistory.length > 1 ? 's' : ''} — page {safePage}/{totalPages}
+                                            </span>
+                                            <div className="flex items-center gap-1">
+                                                <button
+                                                    type="button"
+                                                    disabled={safePage <= 1}
+                                                    onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
+                                                    className="px-2 py-1 border rounded disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50"
+                                                >
+                                                    Précédent
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={safePage >= totalPages}
+                                                    onClick={() => setHistoryPage((p) => Math.min(totalPages, p + 1))}
+                                                    className="px-2 py-1 border rounded disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50"
+                                                >
+                                                    Suivant
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </>
+                    )}
+                </>
+            )}
+
+            {/* --- Mode director : historique avec filtres (details) --- */}
+            {mode === 'director' && liveSessions.length > 0 && (
+                <details className="border-t pt-2 group">
+                    <summary className="cursor-pointer select-none text-[11px] font-bold text-gray-600 hover:text-[#04326D] inline-flex items-center gap-1.5">
+                        <History className="w-3.5 h-3.5" />
+                        <span>Historique des sessions</span>
+                        <span className="px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-200 text-[10px] leading-none">
+                            {liveSessions.length}
+                        </span>
+                    </summary>
+
+                    <div className="mt-2 space-y-2">
+                        {/* Recherche + filtres */}
+                        <div className="flex items-center gap-2">
+                            <div className="relative flex-1">
+                                <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2 top-1/2 -translate-y-1/2" />
+                                <input
+                                    type="text"
+                                    value={historySearch}
+                                    onChange={(e) => applyHistoryFilter(() => setHistorySearch(e.target.value))}
+                                    placeholder="Rechercher..."
+                                    className="w-full pl-7 pr-2 py-1.5 border border-[#B2BED6] rounded text-[11px]"
+                                />
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowHistoryFilters((v) => !v)}
+                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 border rounded text-[11px] font-bold transition ${
+                                    showHistoryFilters
+                                        ? 'bg-[#04326D] text-white border-[#04326D]'
+                                        : 'bg-white text-gray-700 border-[#B2BED6] hover:bg-gray-50'
+                                }`}
+                            >
+                                <Filter className="w-3.5 h-3.5" />
+                                Filtres
+                            </button>
+                        </div>
+
+                        {showHistoryFilters && (
+                            <div className="flex flex-wrap items-center gap-2 p-2 bg-gray-50 border border-gray-200 rounded text-[11px]">
+                                <div className="flex items-center gap-1.5">
+                                    <label className="font-bold text-gray-700">Statut :</label>
+                                    <select
+                                        value={historyStatusFilter}
+                                        onChange={(e) => applyHistoryFilter(() => setHistoryStatusFilter(e.target.value as any))}
+                                        className="border border-[#B2BED6] rounded px-2 py-1 text-[11px] bg-white"
+                                    >
+                                        <option value="all">Tous</option>
+                                        <option value="rejected">Refusées</option>
+                                        <option value="closed">Clôturées</option>
+                                        <option value="expired">Expirées</option>
+                                    </select>
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                    <label className="font-bold text-gray-700">Mois cible :</label>
+                                    <select
+                                        value={historyMonthFilter}
+                                        onChange={(e) => applyHistoryFilter(() => setHistoryMonthFilter(e.target.value))}
+                                        className="border border-[#B2BED6] rounded px-2 py-1 text-[11px] bg-white"
+                                    >
+                                        <option value="all">Tous</option>
+                                        {availableMonths.map((m) => (
+                                            <option key={m} value={m}>{m}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                {(historySearch || historyStatusFilter !== 'all' || historyMonthFilter !== 'all') && (
+                                    <button
+                                        type="button"
+                                        onClick={() => applyHistoryFilter(() => {
+                                            setHistorySearch('');
+                                            setHistoryStatusFilter('all');
+                                            setHistoryMonthFilter('all');
+                                        })}
+                                        className="text-[11px] text-red-600 hover:underline font-bold ml-auto"
+                                    >
+                                        Réinitialiser
+                                    </button>
+                                )}
+                            </div>
+                        )}
+
+                        {renderHistoryBlock(pagedHistory)}
+
+                        {filteredHistory.length > PAGE_SIZE && (
+                            <div className="flex items-center justify-between pt-2 border-t text-[11px]">
+                                <span className="text-gray-500">
+                                    {filteredHistory.length} résultat{filteredHistory.length > 1 ? 's' : ''} — page {safePage}/{totalPages}
+                                </span>
+                                <div className="flex items-center gap-1">
+                                    <button
+                                        type="button"
+                                        disabled={safePage <= 1}
+                                        onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
+                                        className="px-2 py-1 border rounded disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50"
+                                    >
+                                        Précédent
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={safePage >= totalPages}
+                                        onClick={() => setHistoryPage((p) => Math.min(totalPages, p + 1))}
+                                        className="px-2 py-1 border rounded disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50"
+                                    >
+                                        Suivant
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </details>
             )}
 
             {/* Modale demande PM */}
