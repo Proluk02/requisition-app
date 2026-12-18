@@ -1,18 +1,12 @@
 import { useState, useMemo, useEffect } from 'react';
 import type { ReactNode } from 'react';
-import { Head, router, usePage, Link } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import AppLayout from '@/Layouts/AppLayout';
 import { PageProps } from '@/types';
 import RequisitionCorrectionForm, { type RequisitionCorrectionData } from '@/Components/RequisitionCorrectionForm';
 import SignatureHistory from '@/Components/Director/SignatureHistory';
 import WorkflowStepper from '@/Components/Director/WorkflowStepper';
 import OfficialPrintSheet from '@/Components/OfficialPrintSheet';
-import PmManagedProjectSection, {
-    type PmBudgetLineOption,
-    type PmRequisitionItem,
-    type PmStatsInfo,
-} from '@/Components/AdminManager/PmManagedProjectSection';
-import type { SpecialSessionItem, SubmissionWindowProp } from '@/Components/SpecialSessionPanel';
 import { numberToWordsFR } from '@/lib/numberToWords';
 import { openPrintPreview } from '@/lib/printPreview';
 import type { RequisitionSuivi } from '@/types/requisitionsList';
@@ -33,6 +27,11 @@ import {
     TrendingUp,
     AlertTriangle,
     X,
+    ChevronLeft,
+    ChevronRight,
+    Calendar,
+    ClipboardCheck,
+    ListChecks,
 } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
 
@@ -135,15 +134,9 @@ interface Props extends PageProps {
     adminStats?: AdminStats;
     projectsStats?: ProjectStat[];
     isInterim?: boolean;
-    managedProject?: { id: string; name: string; full_name?: string | null } | null;
-    pmRequisitions?: PmRequisitionItem[];
-    pmBudgetLines?: PmBudgetLineOption[];
-    pmStats?: PmStatsInfo | null;
-    cashRegisters?: { id: string; name: string; devise: string }[];
-    submissionWindow?: SubmissionWindowProp;
-    canManagedProjectSubmitNow?: boolean;
-    pmSpecialSessions?: SpecialSessionItem[];
 }
+
+const PAGE_SIZE = 10;
 
 const money = (amount: number, currency: string) =>
     `${amount.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
@@ -154,14 +147,6 @@ export default function AdminManagerDashboard({
     adminStats,
     projectsStats = [],
     isInterim = false,
-    managedProject = null,
-    pmRequisitions = [],
-    pmBudgetLines = [],
-    pmStats = null,
-    cashRegisters = [],
-    submissionWindow,
-    canManagedProjectSubmitNow = false,
-    pmSpecialSessions = [],
 }: Props) {
     const { __ } = useTranslation();
     const { auth } = usePage<PageProps>().props;
@@ -173,14 +158,27 @@ export default function AdminManagerDashboard({
         setRequisitions(initialRequisitions);
     }, [initialRequisitions]);
 
+    // --- Onglet principal ---
+    const [mainTab, setMainTab] = useState<'pending' | 'tracking'>('pending');
+
+    // --- Filtres onglet "À valider" ---
     const [search, setSearch] = useState('');
     const [filterNature, setFilterNature] = useState<string>('All');
     const [filterUrgency, setFilterUrgency] = useState<string>('All');
     const [filterProject, setFilterProject] = useState<string>('All');
 
+    // --- Filtres onglet "Suivi global" ---
     const [historySearch, setHistorySearch] = useState('');
     const [historyStatusFilter, setHistoryStatusFilter] = useState<string>('All');
+    const [historyProjectFilter, setHistoryProjectFilter] = useState<string>('All');
+    const [historyDateFrom, setHistoryDateFrom] = useState<string>('');
+    const [historyDateTo, setHistoryDateTo] = useState<string>('');
 
+    // --- Pagination ---
+    const [pendingPage, setPendingPage] = useState(1);
+    const [historyPage, setHistoryPage] = useState(1);
+
+    // --- Modales ---
     const [selected, setSelected] = useState<RequisitionAdmin | null>(null);
     const [historySelected, setHistorySelected] = useState<HistoryRequisition | null>(null);
     const [correcting, setCorrecting] = useState<RequisitionCorrectionData | null>(null);
@@ -195,6 +193,7 @@ export default function AdminManagerDashboard({
     const [processing, setProcessing] = useState(false);
     const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
+    // --- Stats ---
     const stats = useMemo(() => {
         const pendingCount = requisitions.length;
         const urgentCount = requisitions.filter(r => r.is_urgent).length;
@@ -215,10 +214,16 @@ export default function AdminManagerDashboard({
     const projectOptions = useMemo(() => {
         const set = new Set<string>();
         requisitions.forEach(r => { if (r.projet) set.add(r.projet); });
-        projectsStats.forEach(p => { if (p.name) set.add(p.name); });
         return Array.from(set).sort();
-    }, [requisitions, projectsStats]);
+    }, [requisitions]);
 
+    const historyProjectOptions = useMemo(() => {
+        const set = new Set<string>();
+        historyRequisitions.forEach(r => { if (r.projet) set.add(r.projet); });
+        return Array.from(set).sort();
+    }, [historyRequisitions]);
+
+    // --- Filtrage onglet À valider ---
     const filteredRequisitions = useMemo(() => {
         const q = search.toLowerCase();
         return requisitions.filter(item => {
@@ -237,6 +242,7 @@ export default function AdminManagerDashboard({
         });
     }, [requisitions, search, filterNature, filterUrgency, filterProject]);
 
+    // --- Filtrage onglet Suivi global ---
     const filteredHistory = useMemo(() => {
         const q = historySearch.toLowerCase();
         return historyRequisitions.filter(item => {
@@ -249,10 +255,39 @@ export default function AdminManagerDashboard({
             else if (historyStatusFilter === 'Finalisé') matchesStatus = ['completed', 'decaisse', 'cloture'].includes(item.statusCode);
             else if (historyStatusFilter === 'En cours') matchesStatus = !item.statusCode.startsWith('returned_') && !['completed', 'decaisse', 'cloture', 'rejetee'].includes(item.statusCode);
 
-            return matchesSearch && matchesStatus;
-        });
-    }, [historyRequisitions, historySearch, historyStatusFilter]);
+            const matchesProject = historyProjectFilter === 'All' || item.projet === historyProjectFilter;
 
+            let matchesDate = true;
+            if (historyDateFrom || historyDateTo) {
+                const raw = item.dateSoumission ?? '';
+                // Format attendu : d/m/Y -> on convertit en Y-m-d pour comparaison
+                const parts = raw.split('/');
+                const d = parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : raw.slice(0, 10);
+                if (!d) {
+                    matchesDate = false;
+                } else {
+                    if (historyDateFrom && d < historyDateFrom) matchesDate = false;
+                    if (historyDateTo && d > historyDateTo) matchesDate = false;
+                }
+            }
+
+            return matchesSearch && matchesStatus && matchesProject && matchesDate;
+        });
+    }, [historyRequisitions, historySearch, historyStatusFilter, historyProjectFilter, historyDateFrom, historyDateTo]);
+
+    // --- Pagination ---
+    const pendingTotalPages = Math.max(1, Math.ceil(filteredRequisitions.length / PAGE_SIZE));
+    const pendingSafePage = Math.min(pendingPage, pendingTotalPages);
+    const pagedPending = filteredRequisitions.slice((pendingSafePage - 1) * PAGE_SIZE, pendingSafePage * PAGE_SIZE);
+
+    const historyTotalPages = Math.max(1, Math.ceil(filteredHistory.length / PAGE_SIZE));
+    const historySafePage = Math.min(historyPage, historyTotalPages);
+    const pagedHistory = filteredHistory.slice((historySafePage - 1) * PAGE_SIZE, historySafePage * PAGE_SIZE);
+
+    const applyPendingFilter = (updater: () => void) => { updater(); setPendingPage(1); };
+    const applyHistoryFilter = (updater: () => void) => { updater(); setHistoryPage(1); };
+
+    // --- Handlers (inchangés) ---
     const handleTriggerApprove = () => {
         if (!selected) return;
         setPasswordSaisi('');
@@ -434,12 +469,6 @@ export default function AdminManagerDashboard({
                                 </p>
                             </div>
                         </div>
-                        <Link
-                            href={route('director.dashboard')}
-                            className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded shadow transition whitespace-nowrap"
-                        >
-                            {__('Accéder au Dashboard Direction')} →
-                        </Link>
                     </div>
                 )}
 
@@ -456,13 +485,12 @@ export default function AdminManagerDashboard({
                         </h1>
                         <p className="text-[12px] text-gray-500 mt-1">
                             {__('Manager Admin :')} <strong className="text-[#0B192C]">{user.name}</strong>{' '}
-                            {managedProject
-                                ? `• PAM & Manager du projet ${managedProject.name}`
-                                : __('• Examen administratif après le contrôle financier.')}
+                            {__('• Examen administratif après le contrôle financier.')}
                         </p>
                     </div>
                 </header>
 
+                {/* --- KPI --- */}
                 <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <div className="bg-white border border-[#B2BED6] rounded shadow-sm p-4 flex flex-col justify-between">
                         <div className="flex justify-between items-start">
@@ -551,207 +579,460 @@ export default function AdminManagerDashboard({
                     </div>
                 )}
 
-                {/* SECTION PROJET GÉRÉ EN DOUBLE RÔLE MP + PAM (ex: Oussama Mizibora) */}
-                {managedProject && (
-                    <PmManagedProjectSection
-                        managedProject={managedProject}
-                        requisitions={pmRequisitions}
-                        budgetLines={pmBudgetLines}
-                        cashRegisters={cashRegisters}
-                        pmStats={pmStats}
-                        submissionWindow={submissionWindow}
-                        canSubmitNow={canManagedProjectSubmitNow}
-                        specialSessions={pmSpecialSessions}
-                        userName={user.name}
-                        onToast={(type, message) => {
-                            setToast({ type, message });
-                            setTimeout(() => setToast(null), 5000);
-                        }}
-                    />
-                )}
-
-                {/* TABLE PRINCIPALE : DOSSIERS DES AUTRES PROJETS EN ATTENTE DE VISA PAM */}
+                {/* --- ONGLETS PRINCIPAUX --- */}
                 <div className="bg-white border border-[#B2BED6] rounded shadow-sm overflow-hidden">
-                    <div className="p-4 border-b border-[#E2E8F0] flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-gray-50/50">
-                        <div>
-                            <h2 className="text-sm font-bold text-[#0B192C] uppercase tracking-wider flex items-center gap-2">
-                                {managedProject
-                                    ? __('Autres Projets — Dossiers en Attente de Visa PAM')
-                                    : __('Dossiers en Attente de Visa PAM')}
-                                <span className="bg-amber-500 text-white px-2 py-0.5 rounded-full text-[10px]">{filteredRequisitions.length}</span>
-                            </h2>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-3">
-                            <div className="flex items-center gap-1.5 bg-white border border-[#B2BED6] rounded px-2 py-1">
-                                <FolderKanban className="w-3.5 h-3.5 text-gray-400" />
-                                <select
-                                    value={filterProject}
-                                    onChange={(e) => setFilterProject(e.target.value)}
-                                    className="text-xs border-none bg-transparent focus:ring-0 py-0.5 pl-1 pr-6 cursor-pointer text-gray-700 font-medium"
-                                >
-                                    <option value="All">{__('Tous Projets')}</option>
-                                    {projectOptions.map(p => (
-                                        <option key={p} value={p}>{p}</option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div className="flex items-center gap-1.5 bg-white border border-[#B2BED6] rounded px-2 py-1">
-                                <Filter className="w-3.5 h-3.5 text-gray-400" />
-                                <select
-                                    value={filterNature}
-                                    onChange={(e) => setFilterNature(e.target.value)}
-                                    className="text-xs border-none bg-transparent focus:ring-0 py-0.5 pl-1 pr-6 cursor-pointer text-gray-700 font-medium"
-                                >
-                                    <option value="All">{__('Toutes Natures')}</option>
-                                    <option value="Achat">{__('Achats')}</option>
-                                    <option value="Service">{__('Services')}</option>
-                                </select>
-                            </div>
-                            <div className="flex items-center gap-1.5 bg-white border border-[#B2BED6] rounded px-2 py-1">
-                                <AlertCircle className="w-3.5 h-3.5 text-gray-400" />
-                                <select
-                                    value={filterUrgency}
-                                    onChange={(e) => setFilterUrgency(e.target.value)}
-                                    className="text-xs border-none bg-transparent focus:ring-0 py-0.5 pl-1 pr-6 cursor-pointer text-gray-700 font-medium"
-                                >
-                                    <option value="All">{__('Toutes Urgences')}</option>
-                                    <option value="Urgent">{__('Urgents Uniquement')}</option>
-                                    <option value="Normal">{__('Normaux')}</option>
-                                </select>
-                            </div>
-                            <div className="relative">
-                                <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                                <input
-                                    type="text"
-                                    placeholder={__('Recherche rapide...')}
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    className="pl-8 pr-3 py-1.5 border border-[#B2BED6] rounded text-xs focus:outline-none focus:border-[#04326D] focus:ring-1 focus:ring-[#04326D] w-52 bg-white transition-all shadow-sm"
-                                />
-                            </div>
-                        </div>
+                    <div className="flex items-center gap-1 border-b border-[#E2E8F0] px-2 bg-gray-50/70">
+                        <button
+                            type="button"
+                            onClick={() => setMainTab('pending')}
+                            className={`inline-flex items-center gap-2 px-4 py-3 text-xs font-bold border-b-2 transition-colors -mb-px ${
+                                mainTab === 'pending'
+                                    ? 'border-[#F58F20] text-[#0B192C] bg-white'
+                                    : 'border-transparent text-gray-500 hover:text-gray-800'
+                            }`}
+                        >
+                            <ClipboardCheck className="w-4 h-4 text-[#F58F20]" />
+                            <span>{__('À valider')}</span>
+                            <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-mono">
+                                {requisitions.length}
+                            </span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setMainTab('tracking')}
+                            className={`inline-flex items-center gap-2 px-4 py-3 text-xs font-bold border-b-2 transition-colors -mb-px ${
+                                mainTab === 'tracking'
+                                    ? 'border-[#04326D] text-[#04326D] bg-white'
+                                    : 'border-transparent text-gray-500 hover:text-gray-800'
+                            }`}
+                        >
+                            <ListChecks className="w-4 h-4 text-[#04326D]" />
+                            <span>{__('Suivi global')}</span>
+                            <span className="px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-mono">
+                                {historyRequisitions.length}
+                            </span>
+                        </button>
                     </div>
 
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs border-collapse">
-                            <thead>
-                                <tr className="bg-[#0B192C] text-white uppercase text-[10px] font-bold tracking-wider">
-                                    <th className="px-4 py-3">{__('Numéro')}</th>
-                                    <th className="px-4 py-3">{__('Demandeur')}</th>
-                                    <th className="px-4 py-3">{__('Projet')}</th>
-                                    <th className="px-4 py-3">{__('Observation')}</th>
-                                    <th className="px-4 py-3 text-right">{__('Montant')}</th>
-                                    <th className="px-4 py-3 text-center">{__('Urgence')}</th>
-                                    <th className="px-4 py-3 text-right">{__('Actions')}</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[#E2E8F0] text-gray-700">
-                                {filteredRequisitions.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={7} className="py-10 text-center text-gray-400 italic">
-                                            {__('Aucun dossier en attente de visa du PAM.')}
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    filteredRequisitions.map((item) => (
-                                        <tr key={item.id} className={`transition ${item.is_delayed ? 'bg-red-50 hover:bg-red-100' : 'hover:bg-[#F9F9FF]'}`}>
-                                            <td className="px-4 py-3.5 whitespace-nowrap">
-                                                <div className="flex items-center gap-1.5">
-                                                    {item.is_delayed && (
-                                                        <AlertTriangle className="w-4 h-4 text-red-600 animate-pulse" aria-label="Délai de traitement dépassé (> 48h)" />
-                                                    )}
-                                                    <span className={`font-mono font-bold ${item.is_delayed ? 'text-red-700' : 'text-[#04326D]'}`}>
-                                                        {item.numero}
-                                                    </span>
-                                                </div>
-                                            </td>
-                                            <td className="px-4 py-3.5 whitespace-nowrap">
-                                                <p className="font-bold text-[#0B192C]">{item.initiateurNom}</p>
-                                                <p className="text-[10px] text-gray-400">{item.initiateurRole}</p>
-                                            </td>
-                                            <td className="px-4 py-3.5 font-semibold text-gray-700">
-                                                {item.projet}
-                                            </td>
-                                            <td className="px-4 py-3.5 max-w-xs truncate" title={item.observation || ''}>
-                                                {item.observation || item.lignes.map(l => l.activite).join(', ')}
-                                            </td>
-                                            <td className="px-4 py-3.5 text-right font-mono font-bold whitespace-nowrap text-[#0B192C]">
-                                                {money(item.montantTotal, item.devise)}
-                                            </td>
-                                            <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                                                {item.is_urgent ? (
-                                                    <span className="bg-red-100 text-red-800 px-2 py-0.5 rounded font-black text-[9px] uppercase shadow-sm">
-                                                        {__('URGENT')}
-                                                    </span>
-                                                ) : (
-                                                    <span className="text-gray-400 text-[10px] font-medium">{__('Normal')}</span>
-                                                )}
-                                            </td>
-                                            <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                                                <div className="flex items-center justify-end gap-1">
-                                                    {item.canCorrect && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setCorrecting({
-                                                                id: item.id,
-                                                                numero: item.numero,
-                                                                nature: item.nature,
-                                                                devise: item.devise,
-                                                                caisse: item.caisseAttribuee || 'Caisse principale',
-                                                                observation: item.observation,
-                                                                motifRejet: item.motifRejet,
-                                                                lignes: item.lignes.map((line) => ({
-                                                                    id: line.id,
-                                                                    activite: line.activite,
-                                                                    codeBudget: line.codeBudget,
-                                                                    nature: line.nature,
-                                                                    quantiteOuDuree: line.quantiteOuDuree,
-                                                                    unite: line.unite,
-                                                                    prixUnitaire: line.prixUnitaire,
-                                                                })),
-                                                            })}
-                                                            className="rounded border border-amber-600 px-2.5 py-1 text-[11px] font-bold text-amber-800 hover:bg-amber-50 transition"
-                                                        >
-                                                            {__('Corriger')}
-                                                        </button>
-                                                    )}
-                                                    {item.canDecide && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => {
-                                                                setSelected(item);
-                                                                setRejecting(false);
-                                                                setRejectionReason('');
-                                                                setObservationApprobation('');
-                                                            }}
-                                                            className="px-2.5 py-1 bg-[#04326D] hover:bg-[#06428f] text-white rounded font-bold text-[11px] shadow-sm transition"
-                                                        >
-                                                            {__('Examiner & Viser')}
-                                                        </button>
-                                                    )}
-                                                    <div className="w-px h-4 bg-gray-300 mx-1" />
-                                                    <IconButton
-                                                        title="Aperçu avant impression (Paysage)"
-                                                        onClick={() => handlePrintPreview(item)}
-                                                        icon={<Printer className="w-4 h-4" />}
-                                                    />
-                                                    <IconButton
-                                                        title="Télécharger le PDF"
-                                                        onClick={() => handleDownloadPdf(item.id, item.numero)}
-                                                        icon={<Download className="w-4 h-4" />}
-                                                    />
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))
+                    {/* ===== ONGLET À VALIDER ===== */}
+                    {mainTab === 'pending' && (
+                        <>
+                            <div className="p-4 border-b border-[#E2E8F0] bg-gray-50/30 space-y-3">
+                                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+                                    <h2 className="text-sm font-bold text-[#0B192C] uppercase tracking-wider flex items-center gap-2">
+                                        {__('Dossiers en Attente de Visa PAM')}
+                                        <span className="bg-amber-500 text-white px-2 py-0.5 rounded-full text-[10px]">
+                                            {filteredRequisitions.length}
+                                        </span>
+                                    </h2>
+
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <div className="flex items-center gap-1.5 bg-white border border-[#B2BED6] rounded px-2 py-1">
+                                            <FolderKanban className="w-3.5 h-3.5 text-gray-400" />
+                                            <select
+                                                value={filterProject}
+                                                onChange={(e) => applyPendingFilter(() => setFilterProject(e.target.value))}
+                                                className="text-xs border-none bg-transparent focus:ring-0 py-0.5 pl-1 pr-6 cursor-pointer text-gray-700 font-medium"
+                                            >
+                                                <option value="All">{__('Tous Projets')}</option>
+                                                {projectOptions.map(p => (
+                                                    <option key={p} value={p}>{p}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 bg-white border border-[#B2BED6] rounded px-2 py-1">
+                                            <Filter className="w-3.5 h-3.5 text-gray-400" />
+                                            <select
+                                                value={filterNature}
+                                                onChange={(e) => applyPendingFilter(() => setFilterNature(e.target.value))}
+                                                className="text-xs border-none bg-transparent focus:ring-0 py-0.5 pl-1 pr-6 cursor-pointer text-gray-700 font-medium"
+                                            >
+                                                <option value="All">{__('Toutes Natures')}</option>
+                                                <option value="Achat">{__('Achats')}</option>
+                                                <option value="Service">{__('Services')}</option>
+                                            </select>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 bg-white border border-[#B2BED6] rounded px-2 py-1">
+                                            <AlertCircle className="w-3.5 h-3.5 text-gray-400" />
+                                            <select
+                                                value={filterUrgency}
+                                                onChange={(e) => applyPendingFilter(() => setFilterUrgency(e.target.value))}
+                                                className="text-xs border-none bg-transparent focus:ring-0 py-0.5 pl-1 pr-6 cursor-pointer text-gray-700 font-medium"
+                                            >
+                                                <option value="All">{__('Toutes Urgences')}</option>
+                                                <option value="Urgent">{__('Urgents Uniquement')}</option>
+                                                <option value="Normal">{__('Normaux')}</option>
+                                            </select>
+                                        </div>
+                                        <div className="relative">
+                                            <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                            <input
+                                                type="text"
+                                                placeholder={__('Recherche rapide...')}
+                                                value={search}
+                                                onChange={(e) => applyPendingFilter(() => setSearch(e.target.value))}
+                                                className="pl-8 pr-3 py-1.5 border border-[#B2BED6] rounded text-xs focus:outline-none focus:border-[#04326D] focus:ring-1 focus:ring-[#04326D] w-52 bg-white transition-all shadow-sm"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {(search || filterProject !== 'All' || filterNature !== 'All' || filterUrgency !== 'All') && (
+                                    <div className="flex items-center justify-between text-[11px] text-gray-500">
+                                        <span>
+                                            {filteredRequisitions.length} {__('dossier(s) correspondant aux filtres')}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => applyPendingFilter(() => {
+                                                setSearch('');
+                                                setFilterProject('All');
+                                                setFilterNature('All');
+                                                setFilterUrgency('All');
+                                            })}
+                                            className="text-red-600 hover:underline font-bold"
+                                        >
+                                            {__('Réinitialiser les filtres')}
+                                        </button>
+                                    </div>
                                 )}
-                            </tbody>
-                        </table>
-                    </div>
+                            </div>
+
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left text-xs border-collapse">
+                                    <thead className="sticky top-0 z-10">
+                                        <tr className="bg-[#0B192C] text-white uppercase text-[10px] font-bold tracking-wider">
+                                            <th className="px-4 py-3">{__('Numéro')}</th>
+                                            <th className="px-4 py-3">{__('Demandeur')}</th>
+                                            <th className="px-4 py-3">{__('Projet')}</th>
+                                            <th className="px-4 py-3">{__('Observation')}</th>
+                                            <th className="px-4 py-3 text-right">{__('Montant')}</th>
+                                            <th className="px-4 py-3 text-center">{__('Urgence')}</th>
+                                            <th className="px-4 py-3 text-right">{__('Actions')}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-[#E2E8F0] text-gray-700">
+                                        {pagedPending.length === 0 ? (
+                                            <tr>
+                                                <td colSpan={7} className="py-10 text-center text-gray-400 italic">
+                                                    {__('Aucun dossier en attente de visa du PAM.')}
+                                                </td>
+                                            </tr>
+                                        ) : (
+                                            pagedPending.map((item) => (
+                                                <tr key={item.id} className={`transition ${item.is_delayed ? 'bg-red-50 hover:bg-red-100' : 'hover:bg-[#F9F9FF]'}`}>
+                                                    <td className="px-4 py-3.5 whitespace-nowrap">
+                                                        <div className="flex items-center gap-1.5">
+                                                            {item.is_delayed && (
+                                                                <AlertTriangle className="w-4 h-4 text-red-600 animate-pulse" aria-label="Délai de traitement dépassé (> 48h)" />
+                                                            )}
+                                                            <span className={`font-mono font-bold ${item.is_delayed ? 'text-red-700' : 'text-[#04326D]'}`}>
+                                                                {item.numero}
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-4 py-3.5 whitespace-nowrap">
+                                                        <p className="font-bold text-[#0B192C]">{item.initiateurNom}</p>
+                                                        <p className="text-[10px] text-gray-400">{item.initiateurRole}</p>
+                                                    </td>
+                                                    <td className="px-4 py-3.5 font-semibold text-gray-700">
+                                                        {item.projet}
+                                                    </td>
+                                                    <td className="px-4 py-3.5 max-w-xs truncate" title={item.observation || ''}>
+                                                        {item.observation || item.lignes.map(l => l.activite).join(', ')}
+                                                    </td>
+                                                    <td className="px-4 py-3.5 text-right font-mono font-bold whitespace-nowrap text-[#0B192C]">
+                                                        {money(item.montantTotal, item.devise)}
+                                                    </td>
+                                                    <td className="px-4 py-3.5 text-center whitespace-nowrap">
+                                                        {item.is_urgent ? (
+                                                            <span className="bg-red-100 text-red-800 px-2 py-0.5 rounded font-black text-[9px] uppercase shadow-sm">
+                                                                {__('URGENT')}
+                                                            </span>
+                                                        ) : (
+                                                            <span className="text-gray-400 text-[10px] font-medium">{__('Normal')}</span>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                                                        <div className="flex items-center justify-end gap-1">
+                                                            {item.canCorrect && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setCorrecting({
+                                                                        id: item.id,
+                                                                        numero: item.numero,
+                                                                        nature: item.nature,
+                                                                        devise: item.devise,
+                                                                        caisse: item.caisseAttribuee || 'Caisse principale',
+                                                                        observation: item.observation,
+                                                                        motifRejet: item.motifRejet,
+                                                                        lignes: item.lignes.map((line) => ({
+                                                                            id: line.id,
+                                                                            activite: line.activite,
+                                                                            codeBudget: line.codeBudget,
+                                                                            nature: line.nature,
+                                                                            quantiteOuDuree: line.quantiteOuDuree,
+                                                                            unite: line.unite,
+                                                                            prixUnitaire: line.prixUnitaire,
+                                                                        })),
+                                                                    })}
+                                                                    className="rounded border border-amber-600 px-2.5 py-1 text-[11px] font-bold text-amber-800 hover:bg-amber-50 transition"
+                                                                >
+                                                                    {__('Corriger')}
+                                                                </button>
+                                                            )}
+                                                            {item.canDecide && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        setSelected(item);
+                                                                        setRejecting(false);
+                                                                        setRejectionReason('');
+                                                                        setObservationApprobation('');
+                                                                    }}
+                                                                    className="px-2.5 py-1 bg-[#04326D] hover:bg-[#06428f] text-white rounded font-bold text-[11px] shadow-sm transition"
+                                                                >
+                                                                    {__('Examiner & Viser')}
+                                                                </button>
+                                                            )}
+                                                            <div className="w-px h-4 bg-gray-300 mx-1" />
+                                                            <IconButton
+                                                                title="Aperçu avant impression (Paysage)"
+                                                                onClick={() => handlePrintPreview(item)}
+                                                                icon={<Printer className="w-4 h-4" />}
+                                                            />
+                                                            <IconButton
+                                                                title="Télécharger le PDF"
+                                                                onClick={() => handleDownloadPdf(item.id, item.numero)}
+                                                                icon={<Download className="w-4 h-4" />}
+                                                            />
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            ))
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            {filteredRequisitions.length > PAGE_SIZE && (
+                                <div className="flex items-center justify-between px-4 py-3 border-t bg-gray-50/50 text-[11px]">
+                                    <span className="text-gray-500">
+                                        {__('Affichage')} {(pendingSafePage - 1) * PAGE_SIZE + 1}–{Math.min(pendingSafePage * PAGE_SIZE, filteredRequisitions.length)} {__('sur')} {filteredRequisitions.length}
+                                    </span>
+                                    <div className="flex items-center gap-1">
+                                        <button
+                                            type="button"
+                                            disabled={pendingSafePage <= 1}
+                                            onClick={() => setPendingPage((p) => Math.max(1, p - 1))}
+                                            className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#B2BED6] rounded bg-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50 font-bold"
+                                        >
+                                            <ChevronLeft className="w-3.5 h-3.5" />
+                                            {__('Précédent')}
+                                        </button>
+                                        <span className="px-2 font-mono font-bold text-[#04326D]">
+                                            {pendingSafePage} / {pendingTotalPages}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            disabled={pendingSafePage >= pendingTotalPages}
+                                            onClick={() => setPendingPage((p) => Math.min(pendingTotalPages, p + 1))}
+                                            className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#B2BED6] rounded bg-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50 font-bold"
+                                        >
+                                            {__('Suivant')}
+                                            <ChevronRight className="w-3.5 h-3.5" />
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </>
+                    )}
+
+                    {/* ===== ONGLET SUIVI GLOBAL ===== */}
+                    {mainTab === 'tracking' && (
+                        <>
+                            <div className="p-4 border-b border-[#E2E8F0] bg-gray-50/30 space-y-3">
+                                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+                                    <h2 className="text-sm font-bold text-[#0B192C] uppercase tracking-wider flex items-center gap-2">
+                                        {__('Suivi Global des Réquisitions')}
+                                        <span className="bg-gray-200 text-gray-700 px-2 py-0.5 rounded-full text-[10px]">
+                                            {filteredHistory.length}
+                                        </span>
+                                    </h2>
+
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <div className="flex items-center gap-1.5 bg-white border border-[#B2BED6] rounded px-2 py-1">
+                                            <FolderKanban className="w-3.5 h-3.5 text-gray-400" />
+                                            <select
+                                                value={historyProjectFilter}
+                                                onChange={(e) => applyHistoryFilter(() => setHistoryProjectFilter(e.target.value))}
+                                                className="text-xs border-none bg-transparent focus:ring-0 py-0.5 pl-1 pr-6 cursor-pointer text-gray-700 font-medium max-w-[160px]"
+                                            >
+                                                <option value="All">{__('Tous Projets')}</option>
+                                                {historyProjectOptions.map(p => (
+                                                    <option key={p} value={p}>{p}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 bg-white border border-[#B2BED6] rounded px-2 py-1">
+                                            <Filter className="w-3.5 h-3.5 text-gray-400" />
+                                            <select
+                                                value={historyStatusFilter}
+                                                onChange={(e) => applyHistoryFilter(() => setHistoryStatusFilter(e.target.value))}
+                                                className="text-xs border-none bg-transparent focus:ring-0 py-0.5 pl-1 pr-6 cursor-pointer text-gray-700 font-medium"
+                                            >
+                                                <option value="All">{__('Tous les statuts')}</option>
+                                                <option value="En cours">{__('En cours de traitement')}</option>
+                                                <option value="Finalisé">{__('Finalisés (PR Validé)')}</option>
+                                                <option value="Rejeté">{__('Renvoyés / Rejetés')}</option>
+                                            </select>
+                                        </div>
+                                        <div className="relative">
+                                            <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                            <input
+                                                type="text"
+                                                placeholder={__('Rechercher...')}
+                                                value={historySearch}
+                                                onChange={(e) => applyHistoryFilter(() => setHistorySearch(e.target.value))}
+                                                className="pl-8 pr-3 py-1.5 border border-[#B2BED6] rounded text-xs focus:outline-none focus:border-[#04326D] focus:ring-1 focus:ring-[#04326D] w-52 bg-white transition shadow-sm"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <div className="flex items-center gap-1.5 bg-white border border-[#B2BED6] rounded px-2 py-1">
+                                        <Calendar className="w-3.5 h-3.5 text-gray-400" />
+                                        <span className="text-[11px] text-gray-500 font-semibold">{__('Du')}</span>
+                                        <input
+                                            type="date"
+                                            value={historyDateFrom}
+                                            onChange={(e) => applyHistoryFilter(() => setHistoryDateFrom(e.target.value))}
+                                            className="text-xs border-none bg-transparent focus:ring-0 py-0.5 px-1 text-gray-700 font-medium"
+                                        />
+                                    </div>
+                                    <div className="flex items-center gap-1.5 bg-white border border-[#B2BED6] rounded px-2 py-1">
+                                        <Calendar className="w-3.5 h-3.5 text-gray-400" />
+                                        <span className="text-[11px] text-gray-500 font-semibold">{__('Au')}</span>
+                                        <input
+                                            type="date"
+                                            value={historyDateTo}
+                                            onChange={(e) => applyHistoryFilter(() => setHistoryDateTo(e.target.value))}
+                                            className="text-xs border-none bg-transparent focus:ring-0 py-0.5 px-1 text-gray-700 font-medium"
+                                        />
+                                    </div>
+
+                                    {(historySearch || historyStatusFilter !== 'All' || historyProjectFilter !== 'All' || historyDateFrom || historyDateTo) && (
+                                        <button
+                                            type="button"
+                                            onClick={() => applyHistoryFilter(() => {
+                                                setHistorySearch('');
+                                                setHistoryStatusFilter('All');
+                                                setHistoryProjectFilter('All');
+                                                setHistoryDateFrom('');
+                                                setHistoryDateTo('');
+                                            })}
+                                            className="text-[11px] text-red-600 hover:underline font-bold"
+                                        >
+                                            {__('Réinitialiser les filtres')}
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left text-xs border-collapse">
+                                    <thead className="sticky top-0 z-10">
+                                        <tr className="bg-[#0B192C] text-white uppercase text-[10px] font-bold tracking-wider">
+                                            <th className="px-4 py-3">{__('Numéro')}</th>
+                                            <th className="px-4 py-3">{__('Initiateur')}</th>
+                                            <th className="px-4 py-3">{__('Projet')}</th>
+                                            <th className="px-4 py-3 text-right">{__('Montant')}</th>
+                                            <th className="px-4 py-3">{__('Statut')}</th>
+                                            <th className="px-4 py-3 text-right">{__('Historique & PDF')}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-[#E2E8F0] text-gray-700">
+                                        {pagedHistory.map((item) => (
+                                            <tr key={item.id} className="hover:bg-[#F9F9FF] transition">
+                                                <td className="px-4 py-3 font-mono font-bold text-[#04326D]">{item.numero}</td>
+                                                <td className="px-4 py-3 font-semibold">{item.initiateurNom}</td>
+                                                <td className="px-4 py-3">{item.projet}</td>
+                                                <td className="px-4 py-3 text-right font-mono font-bold">{money(item.montantTotal, item.devise)}</td>
+                                                <td className="px-4 py-3">
+                                                    <span className={`rounded px-2.5 py-1 text-[10px] font-bold border ${
+                                                        item.statusCode.startsWith('returned_') || item.statusCode === 'rejetee'
+                                                            ? 'bg-red-50 text-red-800 border-red-200'
+                                                            : ['completed', 'decaisse', 'cloture'].includes(item.statusCode)
+                                                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                                              : item.statusCode === 'archived_unprocessed'
+                                                                ? 'bg-slate-100 text-slate-700 border-slate-300'
+                                                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                                                    }`}>
+                                                        {item.is_urgent ? `${__('URGENT')} · ` : ''}{item.statusLabel}
+                                                    </span>
+                                                </td>
+                                                <td className="px-4 py-3 text-right whitespace-nowrap">
+                                                    <div className="flex items-center justify-end gap-1">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setHistorySelected(item)}
+                                                            className="rounded border border-[#04326D] px-2.5 py-1 text-[11px] font-bold text-[#04326D] hover:bg-blue-50 transition"
+                                                        >
+                                                            {__('Consulter Visas')}
+                                                        </button>
+                                                        <div className="w-px h-4 bg-gray-300 mx-1" />
+                                                        <IconButton
+                                                            title="Télécharger le PDF"
+                                                            onClick={() => handleDownloadPdf(item.id, item.numero)}
+                                                            icon={<Download className="w-4 h-4" />}
+                                                        />
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                        {pagedHistory.length === 0 && (
+                                            <tr><td colSpan={6} className="py-8 text-center text-gray-400 italic">{__("Aucune réquisition dans le suivi selon vos critères.")}</td></tr>
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            {filteredHistory.length > PAGE_SIZE && (
+                                <div className="flex items-center justify-between px-4 py-3 border-t bg-gray-50/50 text-[11px]">
+                                    <span className="text-gray-500">
+                                        {__('Affichage')} {(historySafePage - 1) * PAGE_SIZE + 1}–{Math.min(historySafePage * PAGE_SIZE, filteredHistory.length)} {__('sur')} {filteredHistory.length}
+                                    </span>
+                                    <div className="flex items-center gap-1">
+                                        <button
+                                            type="button"
+                                            disabled={historySafePage <= 1}
+                                            onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
+                                            className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#B2BED6] rounded bg-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50 font-bold"
+                                        >
+                                            <ChevronLeft className="w-3.5 h-3.5" />
+                                            {__('Précédent')}
+                                        </button>
+                                        <span className="px-2 font-mono font-bold text-[#04326D]">
+                                            {historySafePage} / {historyTotalPages}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            disabled={historySafePage >= historyTotalPages}
+                                            onClick={() => setHistoryPage((p) => Math.min(historyTotalPages, p + 1))}
+                                            className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#B2BED6] rounded bg-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50 font-bold"
+                                        >
+                                            {__('Suivant')}
+                                            <ChevronRight className="w-3.5 h-3.5" />
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </>
+                    )}
                 </div>
 
-                {/* SYNTHÈSE COMPACTE PAR PROJET */}
+                {/* --- SYNTHÈSE PAR PROJET (toujours visible sous les onglets) --- */}
                 {projectsStats.length > 0 && (
                     <div className="bg-white border border-[#B2BED6] rounded shadow-sm overflow-hidden">
                         <div className="p-3 border-b border-[#E2E8F0] bg-gray-50 flex justify-between items-center">
@@ -761,9 +1042,9 @@ export default function AdminManagerDashboard({
                             </h3>
                             <span className="text-[10px] text-gray-500 font-semibold">{projectsStats.length} {__('projets')}</span>
                         </div>
-                        <div className="max-h-56 overflow-y-auto">
+                        <div className="max-h-80 overflow-y-auto">
                             <table className="w-full text-left text-xs">
-                                <thead className="bg-[#0B192C] text-white text-[9px] uppercase font-bold sticky top-0">
+                                <thead className="bg-[#0B192C] text-white text-[9px] uppercase font-bold sticky top-0 z-10">
                                     <tr>
                                         <th className="px-3 py-2">{__('Projet')}</th>
                                         <th className="px-3 py-2 text-center">{__('Dossiers')}</th>
@@ -797,101 +1078,6 @@ export default function AdminManagerDashboard({
                         </div>
                     </div>
                 )}
-
-                {/* HISTORIQUE GLOBAL DES RÉQUISITIONS */}
-                <section className="bg-white border border-[#B2BED6] rounded shadow-sm overflow-hidden mt-6">
-                    <header className="p-4 border-b border-[#E2E8F0] flex flex-col md:flex-row justify-between items-center gap-4 bg-gray-50/50">
-                        <div>
-                            <h2 className="text-[13px] font-bold text-[#0B192C] uppercase tracking-wider flex items-center gap-2">
-                                {__('Historique Global des Réquisitions')}
-                                <span className="bg-gray-200 text-gray-700 px-2 py-0.5 rounded-full text-[10px]">{filteredHistory.length}</span>
-                            </h2>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-3">
-                            <div className="flex items-center gap-1.5 bg-white border border-[#B2BED6] rounded px-2 py-1">
-                                <Filter className="w-3.5 h-3.5 text-gray-400" />
-                                <select
-                                    value={historyStatusFilter}
-                                    onChange={(e) => setHistoryStatusFilter(e.target.value)}
-                                    className="text-xs border-none bg-transparent focus:ring-0 py-0.5 pl-1 pr-6 cursor-pointer text-gray-700 font-medium"
-                                >
-                                    <option value="All">{__('Tous les statuts')}</option>
-                                    <option value="En cours">{__('En cours de traitement')}</option>
-                                    <option value="Finalisé">{__('Finalisés (PR Validé)')}</option>
-                                    <option value="Rejeté">{__('Renvoyés / Rejetés')}</option>
-                                </select>
-                            </div>
-                            <div className="relative">
-                                <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                                <input
-                                    type="text"
-                                    placeholder={__('Rechercher historique...')}
-                                    value={historySearch}
-                                    onChange={(e) => setHistorySearch(e.target.value)}
-                                    className="pl-8 pr-3 py-1.5 border border-[#B2BED6] rounded text-xs focus:outline-none focus:border-[#04326D] focus:ring-1 focus:ring-[#04326D] w-52 bg-white transition shadow-sm"
-                                />
-                            </div>
-                        </div>
-                    </header>
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs border-collapse">
-                            <thead>
-                                <tr className="bg-[#0B192C] text-white uppercase text-[10px] font-bold tracking-wider">
-                                    <th className="px-4 py-3">{__('Numéro')}</th>
-                                    <th className="px-4 py-3">{__('Initiateur')}</th>
-                                    <th className="px-4 py-3">{__('Projet')}</th>
-                                    <th className="px-4 py-3 text-right">{__('Montant')}</th>
-                                    <th className="px-4 py-3">{__('Statut')}</th>
-                                    <th className="px-4 py-3 text-right">{__('Historique & PDF')}</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[#E2E8F0] text-gray-700">
-                                {filteredHistory.map((item) => (
-                                    <tr key={item.id} className="hover:bg-[#F9F9FF] transition">
-                                        <td className="px-4 py-3 font-mono font-bold text-[#04326D]">{item.numero}</td>
-                                        <td className="px-4 py-3 font-semibold">{item.initiateurNom}</td>
-                                        <td className="px-4 py-3">{item.projet}</td>
-                                        <td className="px-4 py-3 text-right font-mono font-bold">{money(item.montantTotal, item.devise)}</td>
-                                        <td className="px-4 py-3">
-                                            <span className={`rounded px-2.5 py-1 text-[10px] font-bold border ${
-                                                item.statusCode.startsWith('returned_') || item.statusCode === 'rejetee'
-                                                    ? 'bg-red-50 text-red-800 border-red-200'
-                                                    : ['completed', 'decaisse', 'cloture'].includes(item.statusCode)
-                                                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                                      : item.statusCode === 'archived_unprocessed'
-                                                        ? 'bg-slate-100 text-slate-700 border-slate-300'
-                                                        : 'bg-amber-50 text-amber-800 border-amber-200'
-                                            }`}>
-                                                {item.is_urgent ? `${__('URGENT')} · ` : ''}{item.statusLabel}
-                                            </span>
-                                        </td>
-                                        <td className="px-4 py-3 text-right whitespace-nowrap">
-                                            <div className="flex items-center justify-end gap-1">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setHistorySelected(item)}
-                                                    className="rounded border border-[#04326D] px-2.5 py-1 text-[11px] font-bold text-[#04326D] hover:bg-blue-50 transition"
-                                                >
-                                                    {__('Consulter Visas')}
-                                                </button>
-                                                <div className="w-px h-4 bg-gray-300 mx-1" />
-                                                <IconButton
-                                                    title="Télécharger le PDF"
-                                                    onClick={() => handleDownloadPdf(item.id, item.numero)}
-                                                    icon={<Download className="w-4 h-4" />}
-                                                />
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
-                                {filteredHistory.length === 0 && (
-                                    <tr><td colSpan={6} className="py-8 text-center text-gray-400 italic">{__("Aucune réquisition dans l'historique selon vos critères.")}</td></tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
             </div>
 
             {/* MODALE D'EXAMEN ET VISA ADMINISTRATIF PAM */}

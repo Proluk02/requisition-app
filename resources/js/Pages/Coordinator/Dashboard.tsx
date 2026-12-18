@@ -6,7 +6,6 @@ import {
     FolderKanban,
     ClipboardList,
     Plus,
-    Truck,
     ChevronRight,
     AlertTriangle,
     Eye,
@@ -88,13 +87,6 @@ export default function CoordinatorDashboard({ site, stats, requisitions }: Coor
                     >
                         <Plus className="w-4 h-4 text-emerald-400" strokeWidth={2.5} />
                         <span>{__('Demande de Fonds (Site)')}{' '}</span>
-                    </Link>
-                    <Link
-                        href={route("transport.index")}
-                        className="inline-flex items-center justify-center gap-2 bg-white border border-[#B2BED6] text-[#0B192C] hover:bg-gray-50 px-3.5 py-2 rounded-md text-xs font-semibold shadow-sm transition"
-                    >
-                        <Truck className="w-4 h-4 text-[#04326D]" />
-                        <span>{__('Transport')}{' '}</span>
                     </Link>
                 </div>
             </div>

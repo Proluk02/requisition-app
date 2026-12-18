@@ -26,6 +26,10 @@ import {
     Clock,
     CheckCircle2,
     Coins,
+    ChevronLeft,
+    ChevronRight,
+    Filter,
+    Flame,
 } from 'lucide-react';
 
 interface Justificatif {
@@ -118,6 +122,8 @@ interface Props {
     userName: string;
     onToast: (type: 'success' | 'error', message: string) => void;
 }
+
+const PAGE_SIZE = 10;
 
 const money = (amount: number, currency: string) =>
     `${amount.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
@@ -335,6 +341,10 @@ export default function PmManagedProjectSection({
     const [activeTab, setActiveTab] = useState<'pending' | 'validated'>('pending');
     const [searchQuery, setSearchQuery] = useState('');
     const [filterStatut, setFilterStatut] = useState('all');
+    const [filterNature, setFilterNature] = useState<'all' | 'Achat' | 'Service'>('all');
+    const [filterUrgency, setFilterUrgency] = useState<'all' | 'urgent' | 'normal'>('all');
+    const [filterPr, setFilterPr] = useState<'all' | 'with_pr' | 'without_pr'>('all');
+    const [currentPage, setCurrentPage] = useState(1);
 
     const [selectedReq, setSelectedReq] = useState<PmRequisitionItem | null>(null);
     const [editedArticles, setEditedArticles] = useState<LigneDemande[]>([]);
@@ -371,11 +381,30 @@ export default function PmManagedProjectSection({
         const q = searchQuery.toLowerCase().trim();
 
         return base.filter((r) => {
+            // Filtre statut (validated uniquement)
             if (activeTab === 'validated' && filterStatut !== 'all') {
                 if (filterStatut === 'valide_mp' && r.statut !== 'valide_mp') return false;
                 if (filterStatut === 'completed' && !['completed', 'decaisse', 'cloture'].includes(r.statusCode)) return false;
                 if (filterStatut === 'archive' && r.statut !== 'archive') return false;
             }
+
+            // Filtre nature (global)
+            if (filterNature !== 'all' && r.nature !== filterNature) return false;
+
+            // Filtre urgence (global)
+            if (filterUrgency !== 'all') {
+                if (filterUrgency === 'urgent' && !r.is_urgent) return false;
+                if (filterUrgency === 'normal' && r.is_urgent) return false;
+            }
+
+            // Filtre PR (validated uniquement)
+            if (activeTab === 'validated' && filterPr !== 'all') {
+                const hasPr = Boolean(r.payment_request_id || r.payment_request_voucher);
+                if (filterPr === 'with_pr' && !hasPr) return false;
+                if (filterPr === 'without_pr' && hasPr) return false;
+            }
+
+            // Recherche texte
             if (q) {
                 const matchNum = r.numero.toLowerCase().includes(q);
                 const matchUser = r.initiateurNom.toLowerCase().includes(q);
@@ -384,7 +413,35 @@ export default function PmManagedProjectSection({
             }
             return true;
         });
-    }, [activeTab, pendingList, validatedList, filterStatut, searchQuery]);
+    }, [activeTab, pendingList, validatedList, filterStatut, filterNature, filterUrgency, filterPr, searchQuery]);
+
+    // Pagination
+    const totalPages = Math.max(1, Math.ceil(filteredRequisitions.length / PAGE_SIZE));
+    const safePage = Math.min(currentPage, totalPages);
+    const pagedRequisitions = filteredRequisitions.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+    // Reset page à chaque changement de filtre/onglet
+    const applyFilter = (updater: () => void) => {
+        updater();
+        setCurrentPage(1);
+    };
+
+    // Nombre de filtres actifs (pour badge visuel)
+    const activeFiltersCount =
+        (searchQuery ? 1 : 0) +
+        (filterNature !== 'all' ? 1 : 0) +
+        (filterUrgency !== 'all' ? 1 : 0) +
+        (activeTab === 'validated' && filterStatut !== 'all' ? 1 : 0) +
+        (activeTab === 'validated' && filterPr !== 'all' ? 1 : 0);
+
+    const resetFilters = () => {
+        setSearchQuery('');
+        setFilterStatut('all');
+        setFilterNature('all');
+        setFilterUrgency('all');
+        setFilterPr('all');
+        setCurrentPage(1);
+    };
 
     const handleOpenArbitrage = (req: PmRequisitionItem) => {
         setSelectedReq(req);
@@ -661,7 +718,7 @@ export default function PmManagedProjectSection({
                     <div className="flex items-center gap-1 -mb-px overflow-x-auto">
                         <button
                             type="button"
-                            onClick={() => setActiveTab('pending')}
+                            onClick={() => applyFilter(() => setActiveTab('pending'))}
                             className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-colors whitespace-nowrap ${
                                 activeTab === 'pending'
                                     ? 'border-amber-500 text-[#0B192C] bg-white rounded-t-md'
@@ -677,7 +734,7 @@ export default function PmManagedProjectSection({
 
                         <button
                             type="button"
-                            onClick={() => setActiveTab('validated')}
+                            onClick={() => applyFilter(() => setActiveTab('validated'))}
                             className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-colors whitespace-nowrap ${
                                 activeTab === 'validated'
                                     ? 'border-[#04326D] text-[#04326D] bg-white rounded-t-md'
@@ -702,46 +759,116 @@ export default function PmManagedProjectSection({
                     )}
                 </div>
 
-                {/* Filtres */}
-                <div className="p-3.5 border-b border-slate-200 flex flex-wrap items-center gap-2 bg-white text-xs">
-                    <div className="relative flex-1 min-w-[180px] sm:max-w-xs">
-                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                            type="text"
-                            placeholder="Rechercher N°, initiateur..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="w-full h-8 pl-8 pr-6 border border-slate-300 rounded-md text-xs bg-white focus:outline-none focus:border-[#04326D]"
-                        />
-                        {searchQuery && (
-                            <button type="button" onClick={() => setSearchQuery('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400">
-                                <X className="w-3 h-3" />
-                            </button>
+                {/* Barre d'outils (recherche + filtres) */}
+                <div className="p-3.5 border-b border-slate-200 bg-white space-y-2.5">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                        {/* Recherche */}
+                        <div className="relative flex-1 min-w-[200px] sm:max-w-sm">
+                            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                                type="text"
+                                placeholder="Rechercher N°, initiateur, observation..."
+                                value={searchQuery}
+                                onChange={(e) => applyFilter(() => setSearchQuery(e.target.value))}
+                                className="w-full h-8 pl-8 pr-6 border border-slate-300 rounded-md text-xs bg-white focus:outline-none focus:border-[#04326D]"
+                            />
+                            {searchQuery && (
+                                <button type="button" onClick={() => applyFilter(() => setSearchQuery(''))} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400">
+                                    <X className="w-3 h-3" />
+                                </button>
+                            )}
+                        </div>
+
+                        {/* Filtre nature */}
+                        <div className="flex items-center gap-1.5 bg-white border border-slate-300 rounded-md px-2 py-0.5 h-8">
+                            <Filter className="w-3.5 h-3.5 text-slate-400" />
+                            <select
+                                value={filterNature}
+                                onChange={(e) => applyFilter(() => setFilterNature(e.target.value as any))}
+                                className="border-none bg-transparent text-xs font-medium text-slate-700 pr-1 focus:outline-none"
+                            >
+                                <option value="all">Toutes natures</option>
+                                <option value="Achat">Achats</option>
+                                <option value="Service">Services</option>
+                            </select>
+                        </div>
+
+                        {/* Filtre urgence */}
+                        <div className="flex items-center gap-1.5 bg-white border border-slate-300 rounded-md px-2 py-0.5 h-8">
+                            <Flame className="w-3.5 h-3.5 text-slate-400" />
+                            <select
+                                value={filterUrgency}
+                                onChange={(e) => applyFilter(() => setFilterUrgency(e.target.value as any))}
+                                className="border-none bg-transparent text-xs font-medium text-slate-700 pr-1 focus:outline-none"
+                            >
+                                <option value="all">Toutes urgences</option>
+                                <option value="urgent">Urgents uniquement</option>
+                                <option value="normal">Normaux</option>
+                            </select>
+                        </div>
+
+                        {/* Filtre statut (validated uniquement) */}
+                        {activeTab === 'validated' && (
+                            <div className="flex items-center gap-1.5 bg-white border border-slate-300 rounded-md px-2 py-0.5 h-8">
+                                <select
+                                    value={filterStatut}
+                                    onChange={(e) => applyFilter(() => setFilterStatut(e.target.value))}
+                                    className="border-none bg-transparent text-xs font-medium text-slate-700 pr-1 focus:outline-none"
+                                >
+                                    <option value="all">Tous statuts</option>
+                                    <option value="valide_mp">En cours (Finances / DG)</option>
+                                    <option value="completed">PR Validés / Terminés</option>
+                                    <option value="archive">Archivées</option>
+                                </select>
+                            </div>
+                        )}
+
+                        {/* Filtre PR (validated uniquement) */}
+                        {activeTab === 'validated' && (
+                            <div className="flex items-center gap-1.5 bg-white border border-slate-300 rounded-md px-2 py-0.5 h-8">
+                                <select
+                                    value={filterPr}
+                                    onChange={(e) => applyFilter(() => setFilterPr(e.target.value as any))}
+                                    className="border-none bg-transparent text-xs font-medium text-slate-700 pr-1 focus:outline-none"
+                                >
+                                    <option value="all">Avec/Sans PR</option>
+                                    <option value="with_pr">Avec Payment Request</option>
+                                    <option value="without_pr">Sans Payment Request</option>
+                                </select>
+                            </div>
                         )}
                     </div>
 
-                    {activeTab === 'validated' && (
-                        <select
-                            value={filterStatut}
-                            onChange={(e) => setFilterStatut(e.target.value)}
-                            className="h-8 border border-slate-300 rounded-md px-2.5 text-xs bg-white font-medium text-slate-700"
-                        >
-                            <option value="all">Tous statuts</option>
-                            <option value="valide_mp">En cours (Finances / DG)</option>
-                            <option value="completed">PR Validés / Terminés</option>
-                            <option value="archive">Archivées</option>
-                        </select>
+                    {/* Bandeau résultats + reset */}
+                    {(activeFiltersCount > 0 || filteredRequisitions.length !== (activeTab === 'pending' ? pendingList.length : validatedList.length)) && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                            <span>
+                                <strong>{filteredRequisitions.length}</strong> résultat{filteredRequisitions.length > 1 ? 's' : ''}
+                                {activeFiltersCount > 0 && (
+                                    <span className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 text-[#04326D] border border-blue-200 font-bold">
+                                        {activeFiltersCount} filtre{activeFiltersCount > 1 ? 's' : ''} actif{activeFiltersCount > 1 ? 's' : ''}
+                                    </span>
+                                )}
+                            </span>
+                            <button
+                                type="button"
+                                onClick={resetFilters}
+                                className="text-red-600 hover:underline font-bold"
+                            >
+                                Réinitialiser les filtres
+                            </button>
+                        </div>
                     )}
                 </div>
 
                 {/* VUE MOBILE (CARTES) */}
                 <div className="md:hidden divide-y divide-slate-200">
-                    {filteredRequisitions.length === 0 ? (
+                    {pagedRequisitions.length === 0 ? (
                         <div className="py-8 px-4 text-center text-xs text-slate-400 italic">
                             Aucune réquisition dans cet onglet.
                         </div>
                     ) : (
-                        filteredRequisitions.map((req) => {
+                        pagedRequisitions.map((req) => {
                             const isDecidable = req.canDecide || req.statut === 'en_attente_mp';
                             const isService = req.nature?.toLowerCase() === 'service';
 
@@ -789,7 +916,7 @@ export default function PmManagedProjectSection({
                 {/* VUE DESKTOP (TABLEAU COMPACT) */}
                 <div className="hidden md:block overflow-x-auto">
                     <table className="w-full text-left text-xs border-collapse">
-                        <thead>
+                        <thead className="sticky top-0 z-10">
                             <tr className="bg-[#0B192C] text-white uppercase text-[10px] font-bold tracking-wider">
                                 <th className="py-2.5 px-3.5">Numéro</th>
                                 <th className="py-2.5 px-3.5">Date</th>
@@ -802,14 +929,14 @@ export default function PmManagedProjectSection({
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200 text-slate-700">
-                            {filteredRequisitions.length === 0 ? (
+                            {pagedRequisitions.length === 0 ? (
                                 <tr>
                                     <td colSpan={8} className="py-8 text-center text-slate-400 italic">
                                         Aucune réquisition sur le projet {managedProject.name} dans cet onglet.
                                     </td>
                                 </tr>
                             ) : (
-                                filteredRequisitions.map((req) => {
+                                pagedRequisitions.map((req) => {
                                     const isDecidable = req.canDecide || req.statut === 'en_attente_mp';
                                     const isService = req.nature?.toLowerCase() === 'service';
 
@@ -918,6 +1045,38 @@ export default function PmManagedProjectSection({
                         </tbody>
                     </table>
                 </div>
+
+                {/* Pagination */}
+                {filteredRequisitions.length > PAGE_SIZE && (
+                    <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-slate-200 bg-slate-50/50 text-[11px]">
+                        <span className="text-slate-500">
+                            Affichage <strong>{(safePage - 1) * PAGE_SIZE + 1}</strong>–<strong>{Math.min(safePage * PAGE_SIZE, filteredRequisitions.length)}</strong> sur <strong>{filteredRequisitions.length}</strong>
+                        </span>
+                        <div className="flex items-center gap-1">
+                            <button
+                                type="button"
+                                disabled={safePage <= 1}
+                                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 border border-slate-300 rounded bg-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 font-bold text-slate-700"
+                            >
+                                <ChevronLeft className="w-3.5 h-3.5" />
+                                Précédent
+                            </button>
+                            <span className="px-2 font-mono font-bold text-[#04326D]">
+                                {safePage} / {totalPages}
+                            </span>
+                            <button
+                                type="button"
+                                disabled={safePage >= totalPages}
+                                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 border border-slate-300 rounded bg-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 font-bold text-slate-700"
+                            >
+                                Suivant
+                                <ChevronRight className="w-3.5 h-3.5" />
+                            </button>
+                        </div>
+                    </div>
+                )}
             </div>
 
             {/* MODALE ARBITRAGE DOUBLE VISA MP + PAM */}
